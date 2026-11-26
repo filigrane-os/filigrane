@@ -113,6 +113,16 @@ Every application keeps a log and shows it on demand; a real bug reaches Lia. Mo
 - **Incidents**: a panic, a QML error (TypeError, ReferenceError, binding loop...) or the user's "Ask Lia" writes `~/.local/state/filigrane/incidents/<id>.json` (signature, last 200 log lines, version, system) and starts `fili-incident notify ID`: a notification with the buttons Ask Lia and Ignore. One per signature a day, three a run, off with `[debug] incidents = "off"`.
 - **Lia** reads the incident (`fili-incident show`), finds the cause, checks GitHub for the same problem (`fili-incident check`, by signature, no account needed), and proposes a fix. The user decides what is sent: `fili-incident issue` shows the text (private details removed), `fili-incident submit --yes` creates the issue or adds a 👍 with `gh`; without `gh` or an account the prefilled issue form opens in the browser and the report is in the clipboard. When the fix works, Lia can also propose it as a pull request on the application's repository: `fili-incident pr ID --dir CLONE --body-file FILE` shows the text and the changed files, `--yes` pushes the branch (to the user's fork without write access) and opens the PR linked to the issue (needs `gh`). The machine of each reporter does the first draft; a maintainer reviews. Lia's instructions are in `agents/chat-prompt.md`.
 
+## Process names
+
+- **A service of an application never carries the window's name.** The window keeps the program name (`fili-mail`), every
+  other long-running mode names itself `<app>-<role>` at start (`prctl(PR_SET_NAME)`, module `process_name.rs` of Casier,
+  Conversations and Facteur): `fili-mail-daemon`, `fili-mail-backend`, `fili-im-daemon`, `fili-file-portal`, like the separate
+  binaries `fili-term-daemon` and `fili-ai-daemon`. Otherwise `pgrep -x fili-mail` finds a "window" when only the daemon runs
+  and `pkill fili-mail` closes both. The kernel keeps 15 bytes (`fili-mail-daemo` in `top`); the command line is unchanged, so
+  launchers, services and niri rules stay as they are. A spare window prepared in advance (`fili-file --spare`) is a window and
+  keeps the name.
+
 ## Check
 
 `tests/fili-shell/check-app-window.py SRC_DIR [SRC_DIR…]` checks an application source tree against this page: sizes in `theme.toml`, no local copy of a shared kit component (`FiliTheme`, scroll, window glyph, panels, Lia button, buttons), the `fili-ui` dependency in `Cargo.toml`, `toolbarHeight`/`statusHeight`/`sidebarWidth` used instead of literals, window buttons present, `KineticScroll` + `FiliScrollBar` and no Qt `ScrollBar`, fallback menu with About, foldable sidebar headers, tab tokens when the application has tabs. For the applications listed in its `DEBUG_PANEL` (each one joins when it gets the panel, with its chord): `src/logs.rs`, `logs::init` and `logs::capture_qt` called, the four invokables, `FiliDebugPanel` instantiated in `Main.qml` with its shortcut, View > Debug Logs on the same chord in the fallback menu.
