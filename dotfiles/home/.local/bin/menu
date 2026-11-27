@@ -611,7 +611,7 @@ menu_packages() {
                 elif confirm "$(t 'Remove %s' "$sel")"; then term "sudo xbps-remove -R $sel"
                 fi
                 ;;
-            "Update system") term "sudo xbps-install -Su" ;;
+            "Update system") term "sudo xbps-install -Su; $HOME/.local/bin/fili-restricted update" ;;
             "Clean cache") term "sudo xbps-remove -yO; df -h /" ;;
         esac
         [ -n "$arg" ] && return $BACK

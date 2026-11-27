@@ -166,6 +166,10 @@ if want 'fili-defaults|SettingsDefaults'; then
 # The fili-defaults command (default applications)
 "$ROOT/tests/fili-shell/check-fili-defaults.sh" || exit 1
 fi
+if want 'fili-restricted|bin/bar-update|bin/watch-void'; then
+# fili-restricted (updates of the restricted packages built with xbps-src)
+"$ROOT/tests/fili-shell/check-fili-restricted.sh" || exit 1
+fi
 if want 'bin/webapp-edit|check-webapp-edit\.sh'; then
 # webapp-edit (name, URL and icon of a web app)
 "$ROOT/tests/fili-shell/check-webapp-edit.sh" || exit 1

@@ -65,7 +65,7 @@ Built into niri, no extra software. Saved in `~/Screenshots` and copied to the c
 
 ## Background tasks
 
-There is no cron daemon. `cron-watch`, started by niri, is a sleeping shell (~3 MB) that runs periodic jobs from `~/.config/cron-watch/jobs.d/` and catches up after a reboot. `watch-void` notifies when xbps updates are available (every 6 hours).
+There is no cron daemon. `cron-watch`, started by niri, is a sleeping shell (~3 MB) that runs periodic jobs from `~/.config/cron-watch/jobs.d/` and catches up after a reboot. `watch-void` notifies when xbps updates are available (every 6 hours), restricted packages built with xbps-src included (`fili-restricted check`; the update of the bar runs `fili-restricted update` after `xbps-install -Su`).
 
 ## Packages
 

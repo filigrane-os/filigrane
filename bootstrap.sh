@@ -588,7 +588,7 @@ setup_apps_git() {
 
 # Restricted packages (packages/restricted.txt of the distribution or of the personal layer): built with
 # xbps-src in a clone of void-packages.
-# Update: git pull in the clone, ./xbps-src pkg <package>, then xbps-install -u -R <local repository> <package>
+# Update: fili-restricted update (also run by the system update of the bar and of the menu)
 VOID_PACKAGES="${VOID_PACKAGES:-$TARGET_HOME/Projects/void-packages}"
 
 setup_restricted() {

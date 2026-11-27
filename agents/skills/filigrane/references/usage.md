@@ -7,7 +7,7 @@ Paths are relative to `$FILIGRANE_DIR`. `<layer>` is `users/<login>/` from `.use
 - Search `xbps-query -Rs <word>`, details `xbps-query -R <pkg>`, files `xbps-query -f <pkg>`, who needs it `xbps-query -X <pkg>`.
 - Install: resource check first (SKILL.md), `sudo xbps-install <pkg>`, then add it to a list so `bootstrap.sh` replays it: `<layer>/packages/<name>.txt` (personal) or `packages/*.txt` (distribution: `base`, `desktop`, `dev`...).
 - Remove: `sudo xbps-remove <pkg>` (never `-R`/`-f` without asking) and delete it from its list. Orphans: `sudo xbps-remove -o`, cache: `sudo xbps-remove -O`.
-- Not in Void (`restricted`, e.g. proprietary): `<layer>/packages/restricted.txt`, built by `bootstrap.sh` with xbps-src. Anything else downloaded: in `<layer>/layer.sh` (`layer_system`), with a pinned version and checksum.
+- Not in Void (`restricted`, e.g. proprietary): `<layer>/packages/restricted.txt`, built by `bootstrap.sh` with xbps-src, updated by `fili-restricted update` (run by the system update of the bar and of the menu; `fili-restricted check` lists the outdated ones). Anything else downloaded: in `<layer>/layer.sh` (`layer_system`), with a pinned version and checksum.
 - GUI menu: `Mod+Space` › Packages.
 
 ## Services (runit)
@@ -31,7 +31,7 @@ Desktop: niri `<layer>/dotfiles/config/niri/local.kdl` (included last), bar/noti
 
 ## Updating
 
-- **Void packages**: `sudo xbps-install -Su` (ask first; `watch-void` notifies when updates exist). Mac T2: `void-update` instead (snapshots), kernels per `hardware/mac-t2/README.md`. After a kernel update, mention the reboot.
+- **Void packages**: `sudo xbps-install -Su` (ask first; `watch-void` notifies when updates exist), then `fili-restricted update` for the packages built with xbps-src (`google-chrome`…). Mac T2: `void-update` instead (snapshots), kernels per `hardware/mac-t2/README.md`. After a kernel update, mention the reboot.
 - **Filigrane** (repo): if `$FILIGRANE_DIR/.git` exists: `git -C "$FILIGRANE_DIR" status` (local changes must be committed or belong in `users/`), `git -C "$FILIGRANE_DIR" pull --ff-only`, summarise `git log --oneline ORIG_HEAD..`, then `./bootstrap.sh`. No `.git` (copy installed from the ISO): offer to turn it into a clone of `DISTRO_GIT` (`distro/distro.env`), asking first since distribution files edited in place are overwritten (`users/` survives): `git init -q && git remote add origin <DISTRO_GIT> && git fetch -q origin && git checkout -f -B main origin/main`.
 - **AI agent**: `fili-ai update` (Claude Code also updates itself).
 

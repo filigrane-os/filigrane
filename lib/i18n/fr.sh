@@ -205,6 +205,14 @@ _t_lookup() {
     'Captive portal') _t_fmt='Portail captif' ;;
     'Opening the login page') _t_fmt='Ouverture de la page de connexion' ;;
     'Void: %s updates') _t_fmt='Void: %s mises à jour' ;;
+    'Restricted packages: up to date') _t_fmt='Paquets restricted: à jour' ;;
+    'No void-packages clone in %s (run bootstrap.sh)') _t_fmt='Pas de clone void-packages dans %s (lancer bootstrap.sh)' ;;
+    'Local changes in %s: templates not updated') _t_fmt='Modifications locales dans %s: modèles non mis à jour' ;;
+    'Updating %s failed (network?)') _t_fmt='La mise à jour de %s a échoué (réseau ?)' ;;
+    'Building %s') _t_fmt='Construction de %s' ;;
+    'Build of %s failed') _t_fmt='La construction de %s a échoué' ;;
+    'Installing %s failed') _t_fmt='L'\''installation de %s a échoué' ;;
+    'usage: fili-restricted check [--refresh] | update') _t_fmt='usage: fili-restricted check [--refresh] | update' ;;
     '%s... Click the bar icon to update.') _t_fmt='%s... Clic sur l'\''icône de la barre pour mettre à jour.' ;;
     'No package owns %s\n') _t_fmt='Aucun paquet ne possède %s\n' ;;
     'Application: %s\n') _t_fmt='Application: %s\n' ;;
