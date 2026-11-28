@@ -136,6 +136,26 @@ section, merged to `main`, the CI tags).
    user**, then the release. After validated use: remove `imv` from `packages/desktop.txt` and the old MIME defaults.
 8. **v1.x**: redaction, "Reduce under N MB". Then v2 in its own plan section.
 
+## v2, shipped as 1.x versions (decided on 2026-11-28)
+
+The user chose to bring the v2 scope into the 1.x line, one release per piece, in this order (each one ends with `make check`,
+a capture, and the user's live test before its version):
+
+1. **Compare two versions** (Tools > Compare With…, the current tab against another tab or a file; PDF and pictures): a full
+   window sheet with three modes. *Changes*: the words removed and added over the whole document (word diff of the page texts,
+   crate `similar`), each change listed with its pages, a click shows it. *Overlay*: one page of each rendered at the same scale,
+   unchanged ink faded, ink only in the old version red, only in the new one green, the share of changed pixels per page, and
+   Previous / Next Change. *Side by side*: both pages at the same zoom. Rendering and diff on a thread of their own, never on the
+   interface thread.
+2. **Tables and fonts**: CSV / TSV shown as a table (separator guessed, sortable columns, read only, first lines at once for big
+   files); TTF / OTF / WOFF as a specimen (alphabet, sizes, the user's sentence, glyph count, licence from the name table).
+3. **Light table**: a folder of photos in a grid, keep (P) or reject (X) from the keyboard, the result applied through one
+   `fili-tx` transaction (rejected to the Trash, `fili-tx undo` brings them back); RAW files (CR2, NEF, ARW, DNG...) previewed from
+   their embedded JPEG, no libraw.
+4. **OCR on demand**: *Recognise Text* on a scanned PDF or a picture runs `tesseract` (optional package, warned before install:
+   engine and language data, no daemon) page by page on a thread, and writes a copy with an invisible text layer (searchable,
+   selectable) through `fili-tx made`. Nothing runs unless asked.
+
 ## Pitfalls known from the other apps
 
 - Read `tokens.md` before any QML (spacing 4/8/12); text never overflows (size menus and cards on their content, elide).
