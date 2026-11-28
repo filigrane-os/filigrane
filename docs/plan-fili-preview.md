@@ -148,5 +148,26 @@ section, merged to `main`, the CI tags).
 
 ## State
 
-- 2026-11-28: phase 0 done (result in *Phase 0 result* below): hand-written FFI against Void's static `libmupdf.a`. Next: phase 1
-  (ask the user before `gh repo create`).
+- 2026-11-28: phase 0 done (result in *Phase 0 result* above): hand-written FFI against Void's static `libmupdf.a`.
+- 2026-11-28: phases 1 to 6 done in `~/Projects/fili-preview` (branch `develop`, local commits, not pushed yet: the GitHub
+  repository and the kit release wait for the user). Phase 7 prepared on the branch `fili-preview` of this repository (pin
+  `apps/fili-preview/upstream` on `develop`, default applications in `dotfiles/config/mimeapps.list`, niri `Mod+Shift+6` /
+  `Shift+Print` = `fili-preview --shot`, `mupdf-devel` in the CI of the distribution and of the xbps repository, the bench of
+  `tests/fili-shell/run.sh`). Deployed locally (`~/.local/opt/fili-preview-dev`) for the live test.
+- Waiting for: the user's live test; then the kit release (`fili-ui` 0.8.0, branch `icons-epreuve`: 16 icons and
+  `FiliSidebar.flick`), the app back on the kit tag, `gh repo create filigrane-os/fili-preview --public`, push `develop`, merge
+  the `fili-preview` branch here, and one release (version raise + CHANGELOG section merged to `main` of the app).
+- After validated use: remove `imv` (`packages/desktop.txt`, `quicklook`), `pdfcraft` from the default PDF application.
+
+### Where the build differs from the plan above
+
+- Single instance through the existing `ctl` socket of the window (`$XDG_RUNTIME_DIR/fili-preview.<pid>.sock`, verb `open`), not
+  a separate `preview.sock`; `--new-window` for a tab moved out.
+- Pages are `PageView` items painted from Rust (`QQuickPaintedItem`, like PhotoCraft's canvas), not an image provider: no C++,
+  a ring of slots follows the scroll, tiles at big zooms, a frame cache of 96 MB.
+- Pictures are drawn by Qt's `Image` (decoded at the size shown, `sourceSize`), their operations by the `image` crate; markup of a
+  picture stays vector in QML until it is grabbed at full size for save, copy or export.
+- Undo / Redo through MuPDF's journal (`pdf_begin_operation`), so page operations and annotations undo in one step.
+- Redaction (v1.x) came with the Markup bar: boxes, then *Apply Redactions*. "Reduce under N MB" is still to do.
+- `kf6-kimageformats` (HEIC, AVIF, JPEG XL) is optional: it pulls libraw, OpenEXR, libheif, libjxl and the KF6 base.
+- Weight of the develop build: 81 MB empty, 152 MB with an A4 PDF at 146 %, 0 % CPU idle.

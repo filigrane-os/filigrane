@@ -791,6 +791,10 @@ binds {
     Print { screenshot; }
     Ctrl+Print { screenshot-screen; }
     Alt+Print { screenshot-window; }
+    // Screenshot then markup: niri's area tool, then the picture opens in Épreuve (arrows, text, blur; Ctrl+C copies it back,
+    // Ctrl+S saves it in the screenshot folder)
+    Mod+Shift+6 hotkey-overlay-title="Screenshot and mark it up" { spawn "fili-preview" "--shot"; }
+    Shift+Print hotkey-overlay-title="Screenshot and mark it up" { spawn "fili-preview" "--shot"; }
 
     // Applications such as remote-desktop clients and software KVM switches may
     // request that niri stops processing the keyboard shortcuts defined here

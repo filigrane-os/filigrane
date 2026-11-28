@@ -1,16 +1,22 @@
 [Default Applications]
 inode/directory=fili-file.desktop
-application/pdf=ai.storyteller.pdfcraft.desktop
+application/pdf=fili-preview.desktop
+application/epub+zip=fili-preview.desktop
+application/vnd.comicbook+zip=fili-preview.desktop
+application/x-cbz=fili-preview.desktop
 text/html=chromium.desktop
 x-scheme-handler/http=chromium.desktop
 x-scheme-handler/https=chromium.desktop
-image/png=imv.desktop
-image/jpeg=imv.desktop
-image/gif=imv.desktop
-image/webp=imv.desktop
-image/bmp=imv.desktop
-image/svg+xml=imv.desktop
-image/avif=imv.desktop
+image/png=fili-preview.desktop
+image/jpeg=fili-preview.desktop
+image/gif=fili-preview.desktop
+image/webp=fili-preview.desktop
+image/bmp=fili-preview.desktop
+image/svg+xml=fili-preview.desktop
+image/avif=fili-preview.desktop
+image/heic=fili-preview.desktop
+image/jxl=fili-preview.desktop
+image/tiff=fili-preview.desktop
 video/mp4=mpv.desktop
 video/x-matroska=mpv.desktop
 video/webm=mpv.desktop
@@ -39,5 +45,5 @@ x-scheme-handler/about=chromium.desktop
 x-scheme-handler/unknown=chromium.desktop
 
 [Added Associations]
-application/pdf=ai.storyteller.pdfcraft.desktop;
+application/pdf=fili-preview.desktop;ai.storyteller.pdfcraft.desktop;
 text/csv=ai.storyteller.gridcraft.desktop;

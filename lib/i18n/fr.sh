@@ -417,6 +417,7 @@ _t_lookup() {
     'Keyboard shortcuts') _t_fmt='Raccourcis clavier' ;;
     'AI agent in a terminal (fili-ai)') _t_fmt='Agent IA dans un terminal (fili-ai)' ;;
     'AI chat (fili-ai)') _t_fmt='Chat IA (fili-ai)' ;;
+    'Screenshot and mark it up') _t_fmt='Capture d’écran à annoter' ;;
     'Application menu') _t_fmt='Menu des applications' ;;
     'git missing: %s not built') _t_fmt='git absent: %s non compilé' ;;
     'icon-theme failed') _t_fmt='icon-theme a échoué' ;;
