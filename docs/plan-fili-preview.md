@@ -157,9 +157,12 @@ section, merged to `main`, the CI tags).
   (lossless clean-up, then 300 to 72 dpi and JPEG quality 85 to 40, fonts subset) in its own context and thread; picture as a
   lighter JPEG, then smaller (PNG kept with transparency); `fili-preview --reduce MB FILE [DEST]` without a window. Waits for
   the user's live test. A PDF whose weight is text and fonts stops at its floor (a real 3 MB lease: 1.5 MB), the dialog says so.
-- Next (v1.x): any installed font on a PDF (embedded subset and our own appearance stream); a text block
-  edited in place in one Undo step; the selection that grows while the view scrolls by itself; faster opening of very long
-  documents (page sizes read on demand); *Open in Épreuve* in Casier's Quick Look.
+- 2026-11-28, also on `develop`, not released: long documents (a 1,520-page PDF: under 1 s of CPU and 170 MB instead of
+  15 s+ and 520 MB; thumbnails made only near the view, a queued render dropped when its thumbnail leaves, page sizes from
+  the page tree), the selection that grows while the view scrolls, a text block opened again in one Undo step (none when
+  unchanged).
+- Next (v1.x): any installed font on a PDF (embedded subset and our own appearance stream); *Open in Épreuve* in Casier's
+  Quick Look.
 - After validated use: remove `imv` (`packages/desktop.txt`, `quicklook`) and `pdfcraft` from the default PDF application.
 
 ### Where the build differs from the plan above
