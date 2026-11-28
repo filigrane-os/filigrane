@@ -149,7 +149,7 @@ section, merged to `main`, the CI tags).
 ## State
 
 - 2026-11-28: phase 0 done (result in *Phase 0 result* above): hand-written FFI against Void's static `libmupdf.a`.
-- 2026-11-28: phases 1 to 7 done. Épreuve **1.0.0** released (`filigrane-os/fili-preview`, tag `v1.0.0` made by its CI), on the
+- 2026-11-28: phases 1 to 7 done. Épreuve **1.0.1** released (`filigrane-os/fili-preview`, tags `v1.0.0` and `v1.0.1` made by its CI; 1.0.1 fixes the package dependencies), on the
   kit `fili-ui` **0.8.0** (16 icons, `FiliSidebar.flick`). Pinned here (`apps/fili-preview/upstream`), default application of
   PDF, EPUB, comics and pictures (`dotfiles/config/mimeapps.list`), niri `Mod+Shift+6` / `Shift+Print` = `fili-preview --shot`.
   After the user's live test: text typed in place (font, size, alignment, a block opens again), responsive Markup bar.
