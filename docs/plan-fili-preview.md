@@ -153,7 +153,11 @@ section, merged to `main`, the CI tags).
   kit `fili-ui` **0.8.0** (16 icons, `FiliSidebar.flick`). Pinned here (`apps/fili-preview/upstream`), default application of
   PDF, EPUB, comics and pictures (`dotfiles/config/mimeapps.list`), niri `Mod+Shift+6` / `Shift+Print` = `fili-preview --shot`.
   After the user's live test: text typed in place (font, size, alignment, a block opens again), responsive Markup bar.
-- Next (v1.x): "Reduce under N MB"; any installed font on a PDF (embedded subset and our own appearance stream); a text block
+- 2026-11-28: *Reduce File Size…* on `develop` of fili-preview (not released): PDF through MuPDF's image rewriter on a ladder
+  (lossless clean-up, then 300 to 72 dpi and JPEG quality 85 to 40, fonts subset) in its own context and thread; picture as a
+  lighter JPEG, then smaller (PNG kept with transparency); `fili-preview --reduce MB FILE [DEST]` without a window. Waits for
+  the user's live test. A PDF whose weight is text and fonts stops at its floor (a real 3 MB lease: 1.5 MB), the dialog says so.
+- Next (v1.x): any installed font on a PDF (embedded subset and our own appearance stream); a text block
   edited in place in one Undo step; the selection that grows while the view scrolls by itself; faster opening of very long
   documents (page sizes read on demand); *Open in Épreuve* in Casier's Quick Look.
 - After validated use: remove `imv` (`packages/desktop.txt`, `quicklook`) and `pdfcraft` from the default PDF application.
@@ -167,6 +171,6 @@ section, merged to `main`, the CI tags).
 - Pictures are drawn by Qt's `Image` (decoded at the size shown, `sourceSize`), their operations by the `image` crate; markup of a
   picture stays vector in QML until it is grabbed at full size for save, copy or export.
 - Undo / Redo through MuPDF's journal (`pdf_begin_operation`), so page operations and annotations undo in one step.
-- Redaction (v1.x) came with the Markup bar: boxes, then *Apply Redactions*. "Reduce under N MB" is still to do.
+- Redaction (v1.x) came with the Markup bar: boxes, then *Apply Redactions*. "Reduce under N MB" is *Reduce File Size…*.
 - `kf6-kimageformats` (HEIC, AVIF, JPEG XL) is optional: it pulls libraw, OpenEXR, libheif, libjxl and the KF6 base.
 - Weight of the develop build: 81 MB empty, 152 MB with an A4 PDF at 146 %, 0 % CPU idle.
