@@ -6,7 +6,7 @@
 
 - niri starts from `tty1` through `~/.zprofile` (`dbus-run-session niri`). To get a plain console instead: `touch ~/.no-niri`, or log in on `tty2` to `tty6`.
 - Auto-login on `tty1` is controlled by `AUTOLOGIN` (on in VMs, off on physical machines by default, see [configuration.md](configuration.md)).
-- `Mod+L` locks the screen (swaylock).
+- `Mod+L` locks the screen (fili-lock: password, keyboard layouts clickable with the mouse or `Mod+Alt+Space`; swaylock as a fallback).
 
 ## Main shortcuts
 

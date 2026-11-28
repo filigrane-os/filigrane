@@ -736,7 +736,7 @@ action_needle() { # result in $NEEDLE (empty if no key)
         "Applications ›") NEEDLE="~menu apps" ;;
         "Windows ›"|"Windows: "*) NEEDLE="~menu windows" ;;
         "Shortcuts ›"|"Shortcuts: "*) NEEDLE="~menu keys" ;;
-        "System: Lock") NEEDLE="~swaylock" ;;
+        "System: Lock") NEEDLE="~bin/lock" ;;
         "System: Log out") NEEDLE="quit" ;;
         "Audio: Volume +") NEEDLE="~0.1+" ;;
         "Audio: Volume -") NEEDLE="~0.1-" ;;

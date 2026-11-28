@@ -1,0 +1,138 @@
+// Content of the lock screen on one screen: wallpaper, clock, password field (FiliTextField of the kit, eye to reveal),
+// keyboard layouts (one button each, clickable), Filigrane logo at the bottom
+import QtQuick
+import Quickshell
+import Fili.UI
+import qs
+
+Rectangle {
+    id: surface
+    color: FiliTheme.background
+    readonly property var root: LockState
+
+    Connections {
+        target: LockState
+        function onFailed() {
+            field.text = "";
+            field.focusField();
+        }
+    }
+
+    Image {
+        anchors.fill: parent
+        source: root.wallpaper ? "file://" + root.wallpaper : ""
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        smooth: false
+    }
+    // Darkens the wallpaper behind the text (no blur: software rendering)
+    Rectangle {
+        anchors.fill: parent
+        color: FiliTheme.background
+        opacity: 0.55
+    }
+
+    Column {
+        anchors.centerIn: parent
+        spacing: FiliTheme.space3
+
+        Text {
+            id: clock
+            anchors.horizontalCenter: parent.horizontalCenter
+            color: FiliTheme.text
+            font.family: FiliTheme.font
+            font.pixelSize: 56
+            font.weight: Font.Light
+            text: Qt.formatTime(new Date(), "HH:mm")
+            Timer {
+                interval: 1000
+                running: true
+                repeat: true
+                onTriggered: {
+                    clock.text = Qt.formatTime(new Date(), "HH:mm");
+                    date.text = new Date().toLocaleDateString(Qt.locale(root.locale), "dddd d MMMM");
+                }
+            }
+        }
+        Text {
+            id: date
+            anchors.horizontalCenter: parent.horizontalCenter
+            color: FiliTheme.textSecondary
+            font.family: FiliTheme.font
+            font.pixelSize: FiliTheme.size
+            text: new Date().toLocaleDateString(Qt.locale(root.locale), "dddd d MMMM")
+        }
+
+        Item {
+            width: 1
+            height: FiliTheme.space5
+        }
+
+        FiliTextField {
+            id: field
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 280
+            secret: true
+            placeholder: root.checking ? root.tr("Checking…") : root.tr("Password")
+            readOnly: root.checking
+            error: root.error !== ""
+            onTextEdited: root.error = ""
+            onAccepted: root.submit(text)
+            Keys.onEscapePressed: {
+                text = "";
+                root.error = "";
+            }
+            Component.onCompleted: focusField()
+        }
+
+        // Error, said in words (not only by the red border)
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            height: 18
+            color: FiliTheme.danger
+            font.family: FiliTheme.font
+            font.pixelSize: FiliTheme.sizeList
+            text: root.error
+        }
+
+        // How to switch the keyboard layout, then the current one, discreet (a click on it also goes to the next one)
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: root.layouts.length > 1
+            color: FiliTheme.textSecondary
+            font.family: FiliTheme.font
+            font.pixelSize: FiliTheme.sizeLabel
+            text: root.tr("Mod+Alt+Space switches the keyboard layout")
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: root.layouts.length > 1
+            color: layoutArea.containsMouse ? FiliTheme.text : FiliTheme.textSecondary
+            opacity: layoutArea.containsMouse ? 1 : 0.7
+            font.family: FiliTheme.font
+            font.pixelSize: FiliTheme.sizeLabel
+            text: root.layouts[root.layout] ?? ""
+            MouseArea {
+                id: layoutArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    root.selectLayout("next");
+                    field.focusField();
+                }
+            }
+        }
+    }
+
+    // Filigrane logo (brand/, linked into ~/.local/share/filigrane by bootstrap.sh): stacked version (name under the veils) for a dark background
+    Image {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 32
+        height: 72
+        sourceSize.height: 72
+        fillMode: Image.PreserveAspectFit
+        source: "file://" + Quickshell.env("HOME") + "/.local/share/filigrane/filigrane-empile-sombre.svg"
+    }
+}

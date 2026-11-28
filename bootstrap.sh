@@ -747,6 +747,13 @@ setup_dotfiles() {
     # Filigrane identity: master files of the logo (brand/) in ~/.local/share/filigrane (logo of the fili-bar),
     # Jost and JetBrains Mono fonts (dotfiles/home/.local/share/fonts, OFL, absent from the Void repositories)
     link_one "$ROOT/brand" "$TARGET_HOME/.local/share/filigrane"
+    # The fili-ui kit at its pinned version (libs/fili-ui/upstream) in ~/.local/share/fili-ui: the controls of the
+    # lock screen (fili-lock); without it ~/.local/bin/lock falls back to swaylock
+    if kit=$(run_as_user "$ROOT/scripts/upstream-dir" fili-ui); then
+        link_one "$kit" "$TARGET_HOME/.local/share/fili-ui"
+    else
+        warn 'fili-ui kit not fetched: the lock screen falls back to swaylock'
+    fi
     run_as_user fc-cache -f "$TARGET_HOME/.local/share/fonts" >/dev/null || warn 'fc-cache failed'
     # .desktop des applications web (liste ~/.config/webapps/list)
     HOME="$TARGET_HOME" sh "$ROOT/dotfiles/home/.local/bin/webapp-sync"
