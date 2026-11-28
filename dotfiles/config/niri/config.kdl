@@ -778,6 +778,8 @@ binds {
     // since it will switch twice upon pressing the hotkey (once by xkb, once by niri).
     // Mod+Space       { switch-layout "next"; }
     // Mod+Shift+Space { switch-layout "prev"; }
+    // Next keyboard layout (XKB_LAYOUT with several layouts), also on the lock screen to type the password (allow-when-locked only takes spawn binds).
+    Mod+Alt+Space allow-when-locked=true hotkey-overlay-title="Keyboard: next layout" { spawn "niri" "msg" "action" "switch-layout" "next"; }
 
     // Screenshots (niri's built-in tool, 0 MB). Saved in ~/Screenshots (local, outside any cloud-synced folder) and copied to the clipboard.
     // Alternatives without a Print key (Mac keyboards): Mod+Shift+3 screen, 4 area, 5 interface.

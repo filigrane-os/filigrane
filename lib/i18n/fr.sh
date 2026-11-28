@@ -550,6 +550,7 @@ _t_lookup() {
     'Sleep hooks (/etc/zzz.d, also run when elogind suspends)') _t_fmt='Crochets de mise en veille (/etc/zzz.d, lancés aussi quand elogind suspend)' ;;
     '%s-niri not installed: Void niri kept') _t_fmt='%s-niri non installé: niri de Void conservé' ;;
     'Terminals: tab them together') _t_fmt='Terminaux: les regrouper en onglets' ;;
+    'Keyboard: next layout') _t_fmt='Clavier: disposition suivante' ;;
     'The firewall refused these settings: nothing changed.') _t_fmt='Le pare-feu a refusé ces réglages: rien n'\''a changé.' ;;
     'The name and the command are on one line') _t_fmt='Le nom et la commande tiennent sur une ligne' ;;
     'The name and the command cannot contain a double quote or a backslash (use single quotes)') _t_fmt='Le nom et la commande ne peuvent pas contenir de guillemet double ni d'\''antislash (utiliser des guillemets simples)' ;;
