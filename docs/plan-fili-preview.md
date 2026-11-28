@@ -149,15 +149,14 @@ section, merged to `main`, the CI tags).
 ## State
 
 - 2026-11-28: phase 0 done (result in *Phase 0 result* above): hand-written FFI against Void's static `libmupdf.a`.
-- 2026-11-28: phases 1 to 6 done in `~/Projects/fili-preview` (branch `develop`, local commits, not pushed yet: the GitHub
-  repository and the kit release wait for the user). Phase 7 prepared on the branch `fili-preview` of this repository (pin
-  `apps/fili-preview/upstream` on `develop`, default applications in `dotfiles/config/mimeapps.list`, niri `Mod+Shift+6` /
-  `Shift+Print` = `fili-preview --shot`, `mupdf-devel` in the CI of the distribution and of the xbps repository, the bench of
-  `tests/fili-shell/run.sh`). Deployed locally (`~/.local/opt/fili-preview-dev`) for the live test.
-- Waiting for: the user's live test; then the kit release (`fili-ui` 0.8.0, branch `icons-epreuve`: 16 icons and
-  `FiliSidebar.flick`), the app back on the kit tag, `gh repo create filigrane-os/fili-preview --public`, push `develop`, merge
-  the `fili-preview` branch here, and one release (version raise + CHANGELOG section merged to `main` of the app).
-- After validated use: remove `imv` (`packages/desktop.txt`, `quicklook`), `pdfcraft` from the default PDF application.
+- 2026-11-28: phases 1 to 7 done. Épreuve **1.0.0** released (`filigrane-os/fili-preview`, tag `v1.0.0` made by its CI), on the
+  kit `fili-ui` **0.8.0** (16 icons, `FiliSidebar.flick`). Pinned here (`apps/fili-preview/upstream`), default application of
+  PDF, EPUB, comics and pictures (`dotfiles/config/mimeapps.list`), niri `Mod+Shift+6` / `Shift+Print` = `fili-preview --shot`.
+  After the user's live test: text typed in place (font, size, alignment, a block opens again), responsive Markup bar.
+- Next (v1.x): "Reduce under N MB"; any installed font on a PDF (embedded subset and our own appearance stream); a text block
+  edited in place in one Undo step; the selection that grows while the view scrolls by itself; faster opening of very long
+  documents (page sizes read on demand); *Open in Épreuve* in Casier's Quick Look.
+- After validated use: remove `imv` (`packages/desktop.txt`, `quicklook`) and `pdfcraft` from the default PDF application.
 
 ### Where the build differs from the plan above
 
