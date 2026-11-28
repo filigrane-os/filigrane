@@ -86,6 +86,31 @@ section, merged to `main`, the CI tags).
 0. **MuPDF spike** (half a day, in the scratchpad). Compare (a) the `mupdf` crate (vendored source, built by `cc`) and (b) a small
    hand-written FFI against Void's `mupdf-devel` 1.28. Criteria: build time in the Void CI container, binary size, one A4 page
    rendered at 2× in < 50 ms, EPUB opens. Pick one, write the result here.
+   **Phase 0 result (2026-11-28)**: choice **(b), hand-written FFI against Void's `mupdf-devel`**. Measured on this machine
+   (8 cores), `release` profile with thin LTO, same test files (20-page vector PDF, a real 3-page PDF, a small EPUB):
+
+   | | (a) `mupdf` crate 0.8 (vendored MuPDF 1.27.2) | (b) own FFI + `mupdf-devel` 1.28 |
+   |---|---|---|
+   | Clean build | 1 min 40 s (500 s CPU; MuPDF rebuilt at every clean build) | 6 s |
+   | Build needs | `libclang` + clang headers (`BINDGEN_EXTRA_CLANG_ARGS`), a C++ compiler (harfbuzz) | `mupdf-devel` (static `libmupdf.a`, `libmupdf-third.a`) |
+   | Binary (stripped) | 8.3 MB (base14 + SIL fonts only) | 41 MB (all MuPDF fonts, 24 MB of them CJK Source Han Serif) |
+   | Runtime libs | libc only | `libjpeg` (everything else is in `libmupdf-third.a`) |
+   | A4 page at 2× | 22-31 ms; first page of the real PDF 67 ms | same (same engine) |
+   | EPUB | opens (needs the `bundled-fonts-sil` feature) | opens |
+   | Max RSS of the test | 40 MB | 40 MB |
+
+   Why (b): a 6 s build instead of minutes in every CI run and xbps build, no libclang/bindgen nor C++ toolchain, MuPDF follows
+   Void (1.28, security fixes by rebuilding), and the extra 38 MB are disk only (font data is mapped on demand, never resident) and
+   give CJK documents out of the box. What (b) costs: our own bindings. MuPDF reports errors by `longjmp` (`fz_try`/`fz_catch`),
+   which Rust cannot cross, so the backend is a small **C shim** (`src/doc/mupdf_shim.c`, compiled by the `cc` crate; C, not C++)
+   where every call that can throw runs in `fz_try`, copies `fz_caught_message` to a thread-local buffer and calls
+   `fz_ignore_error` (since 1.24 a catch that neither reports nor ignores prints "UNHANDLED EXCEPTION" when the context is dropped);
+   Rust declares the shim with `extern "C"` and wraps it in safe types. Link: `static=mupdf`, `static=mupdf-third`, then `jpeg`,
+   `openjp2`, `jbig2dec`, `m`. `fz_new_context` is a macro (call it from the shim). Reflowable documents (EPUB, FB2) need
+   `fz_layout_document` before `fz_count_pages`. CI: add `mupdf-devel` to the `xbps-install` line; package: `makedepends` gets
+   `mupdf-devel`, `DEPENDS` gets `libjpeg-turbo`. The first page of a document is slower (fonts loaded): render on the worker and
+   show the thumbnail-scale page first. The spike lives in the scratchpad only (not kept).
+
 1. **Repository and skeleton**. Ask the user before `gh repo create filigrane-os/fili-preview --public`. Copy Cassette's skeleton:
    `Cargo.toml` (kit `fili-ui` at its latest tag, profiles `release` and `fast`), `build.rs`, `Makefile` (`build test check install
    install-data dev run`), `.github/workflows/ci.yml` and `bump-kit.yml`, `package.env` (DEPENDS: `qt6-declarative qt6-svg qt6-wayland
@@ -123,4 +148,5 @@ section, merged to `main`, the CI tags).
 
 ## State
 
-Nothing done yet (2026-11-28): this plan only.
+- 2026-11-28: phase 0 done (result in *Phase 0 result* below): hand-written FFI against Void's static `libmupdf.a`. Next: phase 1
+  (ask the user before `gh repo create`).
