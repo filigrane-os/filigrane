@@ -161,8 +161,8 @@ section, merged to `main`, the CI tags).
   15 s+ and 520 MB; thumbnails made only near the view, a queued render dropped when its thumbnail leaves, page sizes from
   the page tree), the selection that grows while the view scrolls, a text block opened again in one Undo step (none when
   unchanged).
-- Next (v1.x): any installed font on a PDF (embedded subset and our own appearance stream); *Open in Épreuve* in Casier's
-  Quick Look.
+- 2026-11-28: *Open in Épreuve* in Casier's Quick Look: pull request filigrane-os/fili-file#6 (not merged: live test first).
+- Next (v1.x): any installed font on a PDF (embedded subset and our own appearance stream), the last point of v1.x.
 - After validated use: remove `imv` (`packages/desktop.txt`, `quicklook`) and `pdfcraft` from the default PDF application.
 
 ### Where the build differs from the plan above
