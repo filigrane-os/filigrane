@@ -21,6 +21,7 @@
 # fili-shell ai [ACTION]                          forwarded to the assistant (`fili-ai act ACTION`; Mod+Y is `fili-ai toggle`, which also notes the active application)
 # fili-shell settings [PAGE]                        opens/closes the Settings window (fili-settings), on page PAGE (display, language, power, files, about)
 # fili-shell about                                  opens/closes the "About" window (fili-about: Filigrane, system, machine)
+# fili-shell forcequit                              opens/closes the "Force Quit Applications" window (Mod+Alt+Escape)
 # fili-shell lang                                   re-reads the chosen language (fili-lang)
 # fili-shell taskbar [hint|DIGIT]                    taskbar: type the number of a window (Mod+Alt+0..9), release the keys to go there
 # fili-shell reload                                 reloads the config
@@ -53,6 +54,7 @@ case "$1 $2" in
     "appmenu "*) send "appmenu ${2:-toggle}"; exit 0 ;;
     "hotkeys "*) send "hotkeys toggle"; exit 0 ;;
     "about "*) send "about toggle"; exit 0 ;;
+    "forcequit "*) send "forcequit toggle"; exit 0 ;;
     "settings "*) send "settings${2:+ $2}"; exit 0 ;;
     # The assistant is an application of its own (fili-ai package): its commands are forwarded to it
     "ai "*) shift; [ $# -gt 0 ] || set -- toggle

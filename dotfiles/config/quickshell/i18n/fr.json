@@ -362,5 +362,13 @@
  "No local model yet: run `ollama pull gpt-oss:20b` in a terminal (about 16 GB of memory).": "Aucun modèle local: lancer `ollama pull gpt-oss:20b` dans un terminal (environ 16 Go de mémoire).",
  "The change applies to the next conversation. Your sign-in files are never read by this page.": "Le changement vaut pour la prochaine conversation. Cette page ne lit jamais vos fichiers de connexion.",
  "Show password": "Afficher le mot de passe",
- "Hide password": "Masquer le mot de passe"
+ "Hide password": "Masquer le mot de passe",
+ "Force Quit Applications": "Forcer à quitter des applications",
+ "If an application doesn't respond for a while, select its name and click Force Quit.": "Si une application ne répond plus depuis un moment, sélectionnez son nom et cliquez sur Forcer à quitter.",
+ "Force Quit": "Forcer à quitter",
+ "Do you want to force “%1” to quit? Its unsaved changes will be lost.": "Voulez-vous forcer « %1 » à quitter ? Ses modifications non enregistrées seront perdues.",
+ "No application is running.": "Aucune application n’est ouverte.",
+ "Filigrane shell": "Shell de Filigrane",
+ "%1 windows": "%1 fenêtres",
+ "restarts by itself": "redémarre tout seul"
 }

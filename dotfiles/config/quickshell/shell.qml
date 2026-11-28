@@ -45,6 +45,8 @@ ShellRoot {
                 FiliHotkeys.toggle();
             else if (target === "about")
                 FiliAbout.toggle();
+            else if (target === "forcequit")
+                FiliForceQuit.toggle();
             else if (target === "settings")
                 FiliSettings.toggle(action);
             else if (target === "taskbar") {

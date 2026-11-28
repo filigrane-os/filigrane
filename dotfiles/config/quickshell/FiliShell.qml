@@ -8,6 +8,7 @@ pragma Singleton
 // appmenu toggle | close               menu of the active application from the keyboard (AppMenu, Mod+F10)
 // ai [ACTION]                           forwarded by fili-shell to the assistant (fili-ai act ACTION); the shell no longer handles it
 // hotkeys toggle | about toggle         shortcuts window (FiliHotkeys), "About" (FiliAbout)
+// forcequit toggle                      "Force Quit Applications" window (FiliForceQuit, Mod+Alt+Escape)
 // settings [PAGE]                       Settings window (FiliSettings), on the page PAGE (display...)
 // taskbar hint | taskbar DIGIT              hint mode of the taskbar (TaskbarHint): a digit (Mod+Alt+0..9) starts or continues the number of the window to go to
 // lang reload                           re-reads the language chosen with fili-lang (FiliI18n)

@@ -1651,6 +1651,31 @@ ShellRoot {
                 FiliShell.popupOpened("panel");
                 ok(!FiliAbout.open, "fili-about: closed when another panel opens");
             },
+            // fili-force-quit: one row per process owning windows (sorted), the fili-shell last; ask then confirm = kill -KILL;
+            // Escape leaves the confirmation first; another popup closes it
+            () => {
+                const saved = Niri.windows;
+                FiliForceQuit.shellPid = 4242;
+                Niri.setWindows({ 1: { id: 1, pid: 300, app_id: "zz.app", title: "z" }, 2: { id: 2, pid: 100, app_id: "aa.app", title: "a1" },
+                    3: { id: 3, pid: 100, app_id: "aa.app", title: "a2" }, 4: { id: 4, pid: 4242, app_id: "org.quickshell", title: "Settings" } });
+                const apps = FiliForceQuit.apps;
+                ok(apps.map(a => a.pid).join() === "100,300,4242" && apps[2].shell && apps[0].detail === FiliI18n.tr("%1 windows", 2),
+                    "fili-force-quit: one row per process, sorted, fili-shell last, window count", JSON.stringify(apps));
+                FiliForceQuit.show();
+                FiliForceQuit.move(1);
+                FiliForceQuit.ask(FiliForceQuit.current);
+                ok(FiliForceQuit.open && FiliForceQuit.confirming?.pid === 300, "fili-force-quit: Enter on a row asks to confirm", JSON.stringify(FiliForceQuit.confirming));
+                FiliForceQuit.back();
+                ok(FiliForceQuit.open && FiliForceQuit.confirming === null, "fili-force-quit: Escape leaves the confirmation, the window stays");
+                FiliTheme.ran = [];
+                FiliForceQuit.ask(0);
+                FiliForceQuit.confirm();
+                ok(FiliTheme.ran[0] === "kill -KILL 100" && !FiliForceQuit.open, "fili-force-quit: confirm kills the process (SIGKILL) and closes", JSON.stringify(FiliTheme.ran));
+                FiliForceQuit.toggle();
+                FiliShell.popupOpened("panel");
+                ok(!FiliForceQuit.open, "fili-force-quit: closed when another panel opens");
+                Niri.setWindows(saved);
+            },
             // fili-audio-switch: answer keeps or switches, the checkbox remembers the choice per device
             () => {
                 const fake = { id: -1, name: "bluez_output.AA", description: "Test headset", properties: { "api.bluez5.address": "AA" } };
