@@ -4,14 +4,16 @@
 // stat cpu|mem|temp|disk|net|remote|air|vpn|backup JSON   fili-bar modules (protocol of the custom Waybar modules)
 // stat display JSON                                       brightness (at start and on `bar refresh 23`), screen and kbd fields in %
 // ac 0|1                                                  charger plugged in or not (at start, then at every event)
-// info TOPIC JSON                                         card requested on the standard input (`info network|power|monitor`, see info.rs)
+// info TOPIC JSON                                         card requested on the standard input (`info network|traffic|power|monitor`, see
+//                                                         info.rs and traffic.rs)
 // any line written in PIPE (fili-shell client, scripts), copied as is
 // Kernel events (netlink uevent) for the charger, airplane mode and network interfaces: nothing is polled
 // for them. Ends when the bar closes the output or dies.
 mod i18n;
 mod info;
+mod traffic;
 
-use i18n::{num, tr, trf};
+use i18n::{num, tr, trf, unit};
 use info::js;
 
 use std::{
@@ -223,9 +225,9 @@ impl Temp {
     }
 }
 
-// Taille lisible en octets (base 1024, comme Waybar)
+// Readable size in bytes (base 1024, like Waybar), units written the way of the region
 fn human(b: f64) -> String {
-    let units = [tr("B"), tr("KiB"), tr("MiB"), tr("GiB"), tr("TiB")];
+    let units = ["B", "KiB", "MiB", "GiB", "TiB"].map(unit);
     let mut v = b;
     let mut i = 0;
     while v >= 1024.0 && i < units.len() - 1 {
@@ -662,6 +664,20 @@ fn nonblock(fd: i32) {
     unsafe { libc::fcntl(fd, libc::F_SETFL, libc::fcntl(fd, libc::F_GETFL) | libc::O_NONBLOCK) };
 }
 
+// Title of the throughput card: the Wi-Fi network (SSID known to Net, else asked to iw), else the interface
+fn traffic_title(ssid: &str) -> String {
+    let Some(i) = default_iface() else { return String::new() };
+    if fs::metadata(format!("/sys/class/net/{i}/wireless")).is_err() {
+        return format!("Ethernet {i}");
+    }
+    if !ssid.is_empty() {
+        return clean(ssid);
+    }
+    let out = process::Command::new("iw").args(["dev", &i, "link"]).output();
+    let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    text.lines().find_map(|l| l.trim().strip_prefix("SSID:").map(|v| clean(v.trim()))).unwrap_or(i)
+}
+
 // `bar-stats info TOPIC`: a card on the standard output (network with the ping, monitor over 1 s)
 fn info_cli(topic: &str, page_kb: u64, hz: f64) {
     let json = match topic {
@@ -673,6 +689,11 @@ fn info_cli(topic: &str, page_kb: u64, hz: f64) {
                 .unwrap_or_default();
             info::network(&ping)
         }
+        "traffic" => {
+            let first = traffic::sample();
+            std::thread::sleep(Duration::from_secs(2));
+            traffic::traffic(&traffic_title(""), Some(&first), &traffic::sample()).unwrap_or_default()
+        }
         "power" => info::power(),
         "display" => info::display(),
         "monitor" => {
@@ -683,7 +704,7 @@ fn info_cli(topic: &str, page_kb: u64, hz: f64) {
             info::monitor(&usage)
         }
         _ => {
-            eprintln!("usage: bar-stats info network|power|display|monitor");
+            eprintln!("usage: bar-stats info network|traffic|power|display|monitor");
             process::exit(2);
         }
     };
@@ -724,6 +745,9 @@ fn main() {
     stat("display", &info::display());
     // Gateway ping in progress for the network card (sent a second time with its result)
     let mut ping: Option<process::Child> = None;
+    // Throughput card: last sample (rates since then on the next request) and the second sample of a first hover
+    let mut traffic_prev: Option<traffic::Sample> = None;
+    let mut traffic_due: Option<Instant> = None;
 
     // Deadlines: CPU and memory 10 s (quick first display), temperature 15 s, disk 5 min, network and indicators 5 s
     let t0 = Instant::now();
@@ -745,7 +769,15 @@ fn main() {
             }
             *due = now + every[i];
         }
-        let wait = next.iter().min().map_or(Duration::ZERO, |d| d.saturating_duration_since(Instant::now()));
+        if traffic_due.is_some_and(|d| d <= Instant::now()) {
+            traffic_due = None;
+            let cur = traffic::sample();
+            if let Some(c) = traffic::traffic(&traffic_title(&net.ssid), traffic_prev.as_ref(), &cur) {
+                emit(&format!("info traffic {c}"));
+            }
+            traffic_prev = Some(cur);
+        }
+        let wait = next.iter().chain(traffic_due.iter()).min().map_or(Duration::ZERO, |d| d.saturating_duration_since(Instant::now()));
 
         let ping_fd = ping.as_ref().and_then(|c| c.stdout.as_ref()).map_or(-1, |o| o.as_raw_fd());
         let mut fds = [
@@ -805,6 +837,19 @@ fn main() {
                                     }
                                 }
                                 info::network("")
+                            }
+                            "traffic" => {
+                                // Rates since the previous request of this hover (re-asked every 5 s), else "measuring"
+                                // now and the card 2 s later
+                                let cur = traffic::sample();
+                                let title = traffic_title(&net.ssid);
+                                let recent = traffic_prev.take().filter(|p| cur.since(p) < Duration::from_secs(12));
+                                let card = traffic::traffic(&title, recent.as_ref(), &cur);
+                                if card.is_none() {
+                                    traffic_due = Some(Instant::now() + Duration::from_secs(2));
+                                }
+                                traffic_prev = Some(cur);
+                                card.unwrap_or_else(|| traffic::measuring(&title))
                             }
                             "power" => info::power(),
                             "monitor" => info::monitor(&usage),

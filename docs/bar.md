@@ -24,7 +24,7 @@ Left, from the edge: `logo`, `appmenu` (`workspaces` is off by default: the work
 | `keyboard` | layout | panel; middle: next layout |
 | `display` | screens | panel; wheel: brightness |
 | `bluetooth` | adapter and devices | panel; right: menu (open the Bluetooth manager) |
-| `network` | Wi-Fi | panel; right: network menu |
+| `network` | Wi-Fi; hover: throughput per application | panel; right: network menu |
 | `mail` | unread mail over every account (Facteur); hidden when there is none | open Facteur; right: menu (open Facteur) |
 | `notifications` | notification count | history; right: do not disturb |
 | `clock` | date and time | pinned calendar |

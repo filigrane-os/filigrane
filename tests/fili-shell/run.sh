@@ -164,6 +164,10 @@ if want 'fili-region|fili-lang|SettingsRegion|FiliI18n'; then
 # The fili-region command and what fili-lang writes for the applications (language and region formats)
 "$ROOT/tests/fili-shell/check-fili-region.sh" || exit 1
 fi
+if want '^apps/bar-stats/|check-bar-stats-units|quickshell/i18n/'; then
+# Sizes and rates of bar-stats in the units of the region (octets in a French region), one unit per throughput card
+"$ROOT/tests/fili-shell/check-bar-stats-units.sh" || exit 1
+fi
 if want 'fili-lock|bin/lock$|check-fili-lock'; then
 # The lock screen (fili-lock) and ~/.local/bin/lock with its swaylock fallback
 "$ROOT/tests/fili-shell/check-fili-lock.sh" || exit 1

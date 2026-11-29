@@ -115,13 +115,20 @@ Singleton {
         interval: 1000
         onTriggered: reader.running = true
     }
-    // Language change (fili-lang): bar-stats restarted (it reads the language at start), script modules re-read
+    // Language or region change (fili-lang, fili-region): bar-stats restarted (it reads both at start: texts, units and
+    // decimal separator), script modules re-read
     Connections {
         target: FiliI18n
         function onLangChanged() {
-            reader.running = false;
-            for (let n = 1; n <= 30; n++)
-                shell.refresh(n);
+            shell.relang();
         }
+        function onRegionChanged() {
+            shell.relang();
+        }
+    }
+    function relang() {
+        reader.running = false;
+        for (let n = 1; n <= 30; n++)
+            shell.refresh(n);
     }
 }

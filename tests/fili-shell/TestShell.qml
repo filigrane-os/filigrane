@@ -641,16 +641,20 @@ ShellRoot {
             // ───── FiliInfo: cards requested from bar-stats (standard input) or composed (displays, niri socket) ─────
             wait(() => {
                 t.cards = {};
-                for (const x of ["network", "power", "display", "monitor"])
+                for (const x of ["network", "traffic", "power", "display", "monitor"])
                     FiliInfo.request(x);
-            }, () => ["network", "power", "display", "monitor"].every(x => t.cards[x]), 10000),
+            }, () => ["network", "traffic", "power", "display", "monitor"].every(x => t.cards[x]), 10000),
             () => {
-                for (const topic of ["network", "power", "display"]) {
+                for (const topic of ["network", "traffic", "power", "display"]) {
                     const c = t.cards[topic];
                     ok(c && c.title && Array.isArray(c.rows) && c.hint, "FiliInfo " + topic + ": title, rows, hint", JSON.stringify(c));
                 }
                 ok(t.cards.monitor.title === "System" && t.cards.monitor.rows.length > 4, "FiliInfo monitor: fiche", JSON.stringify(t.cards.monitor));
                 ok(t.cards.display.rows.length > 0, "FiliInfo display: sorties de niri", JSON.stringify(t.cards.display));
+                const tr = t.cards.traffic.rows;
+                ok(tr.length > 0 && tr.every(r => r[1] !== ""), "FiliInfo traffic: throughput per application", JSON.stringify(t.cards.traffic));
+                const net = t.find(t.bar.contentItem, "network");
+                ok(net && net.tipInfo === "traffic" && net.tipEvery > 0, "network tooltip: throughput per application, refreshed while hovered", net ? net.tipInfo + " " + net.tipEvery : "no module");
             },
 
             // ───── fili-panel: every view loads without an error, then fili-net ─────

@@ -43,6 +43,7 @@ BarModule {
     property string title
     // Card read on hover (replaces the text of the script), see BarHover
     property string tipInfo
+    property int tipEvery: 0
     property bool pending: false
 
     // Drawer (trayMode): "idle" shows the module in the bar only while it is in use (not in the "idle" class)
@@ -183,6 +184,7 @@ BarModule {
             return mod.tip;
         }
         tipInfo: mod.tipInfo
+        tipEvery: mod.tipEvery
         click: mod.click
         rclick: mod.rclick
         mclick: mod.mclick
