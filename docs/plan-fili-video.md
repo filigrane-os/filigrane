@@ -1,6 +1,6 @@
-# Plan: fili-video (Projecteur)
+# Plan: fili-video (Cinema)
 
-A video player of Filigrane in its own repository, `filigrane-os/fili-video`, displayed name **Projecteur** (proposed). Épreuve
+A video player of Filigrane in its own repository, `filigrane-os/fili-video`, displayed name **Cinema** (`cinema` in a terminal). Épreuve
 shows fixed pages; video needs another engine and is not added to it.
 
 ## Why another player
@@ -42,6 +42,25 @@ H.264 test videos generated for the test, no audio, CPU in % of one core over 15
 - Not tested: sound, HEVC / AV1 / VP9, fractional scaling, resizing, a second screen, full screen.
 
 Decision: **go**.
+
+## Phase 1: built on 2026-11-29, waiting for the user's live test
+
+Repository `~/Projects/fili-video` (version 0.1.0, not yet on GitHub nor pinned here). Done: the window anatomy (header with the
+title, picture size, codec and length; transport band; footer with the state and the decoder), open by argument, File > Open,
+drag and drop and a second launch (`ctl open`), several files in a row, play / pause, seek bar with chapter notches and the time
+under the pointer (keyframe seeks while dragging, exact on release), volume, speed, frame by frame, audio and subtitle tracks
+(the menu of the band, A / S), subtitle files, chapters, full screen (F, double click; the band and the pointer hide), the
+position remembered per file (`~/.local/state/filigrane/fili-video/positions`, not near the start or the end) and the list
+"Continue watching" of the empty window; `shell/appmenu`, `shell/ctl`, `shell/lia`, logs, Debug panel, About and shortcuts cards,
+French catalog. `make check` and `check-app-window.py` pass; `ctl` checked: state, seek, subtitles found next to the file, resume.
+
+Found on the way: Qt Quick leaves its OpenGL state (depth and stencil tests, scissor, masks) from one frame to the next, and mpv
+then draws nothing visible as soon as an item is on screen (the prototype had the same black picture once its overlay was there).
+The player resets that state before each picture (`GlReset` in `src/player.rs`); `FILI_VIDEO_TRACE=1` prints the colour of the
+middle of each frame, a check of the composition without a screenshot.
+
+Still to check live: sound while the window is hidden, other codecs (HEVC, AV1, VP9), fractional scaling, resizing, a second
+screen, full screen, the weight on a 1080p video for the README.
 
 ## Phases
 

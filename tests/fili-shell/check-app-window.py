@@ -22,12 +22,14 @@ KIT_ONLY = ["FiliTheme.qml", "FiliScrollBar.qml", "KineticScroll.qml", "WindowGl
 # Applications that have the Debug panel and the incident pipeline (app-window.md, "Debug panel and incidents"), with the
 # chord that opens the panel. An application joins this list when it gets the panel; it can never leave it.
 DEBUG_PANEL = {"fili-music": "Ctrl+Shift+L", "fili-recorder": "Ctrl+Shift+L", "fili-im": "Ctrl+Shift+L",
-               "fili-term": "Ctrl+Shift+L", "fili-preview": "Ctrl+Shift+L"}
+               "fili-term": "Ctrl+Shift+L", "fili-preview": "Ctrl+Shift+L",
+               "fili-video": "Ctrl+Shift+L"}
 # Applications that have the "Ask Lia" header button (app-window.md, "Ask Lia button"), with the first version that has
 # it: a pinned older version (apps/<name>/upstream) is not held to it, and the check starts by itself when the pin reaches
 # that version. An application joins this list when it gets the button; it can never leave it.
 ROB_BUTTON = {"fili-file": (1, 14, 0), "fili-recorder": (0, 1, 0), "fili-music": (0, 1, 1), "fili-im": (0, 1, 5),
-              "fili-mail": (1, 5, 0), "fili-term": (3, 2, 0), "fili-preview": (0, 1, 0)}
+              "fili-mail": (1, 5, 0), "fili-term": (3, 2, 0), "fili-preview": (0, 1, 0),
+              "fili-video": (0, 1, 0)}
 ROOT = Path(__file__).resolve().parents[2]
 
 
