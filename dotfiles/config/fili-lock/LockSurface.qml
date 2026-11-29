@@ -75,7 +75,10 @@ Rectangle {
             secret: true
             placeholder: root.checking ? root.tr("Checking…") : root.tr("Password")
             readOnly: root.checking
-            error: root.error !== ""
+            // Integrated in the wallpaper: no background, a neutral border (no accent on focus, no red on error: the
+            // error is said in words below)
+            color: "transparent"
+            border.color: Qt.rgba(FiliTheme.text.r, FiliTheme.text.g, FiliTheme.text.b, 0.35)
             onTextEdited: root.error = ""
             onAccepted: root.submit(text)
             Keys.onEscapePressed: {

@@ -19,6 +19,9 @@ done)
 # timer that calls Qt.quit() (Qt.quit() in onLockedChanged left the process running)
 if grep -q 'quit.start()' "$DIR/shell.qml" && grep -q 'onTriggered: Qt.quit()' "$DIR/shell.qml"; then ok "quits after the unlock"; else ko "does not quit after the unlock"; fi
 
+# The password field blends into the wallpaper: no background, a neutral border (no accent, no red: error in words)
+if grep -q 'color: "transparent"' "$DIR/LockSurface.qml" && ! grep -q 'error: root.error' "$DIR/LockSurface.qml"; then ok "neutral password field without background"; else ko "password field coloured or with a background"; fi
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/home/.config/fili-lock" "$tmp/run"

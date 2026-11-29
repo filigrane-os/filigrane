@@ -28,8 +28,18 @@ Singleton {
         property string accent: "default"
         property int settingsRev: 0
         property bool keyNav: false
+        // On the wallpaper (the field has no background) the kit's `muted` (placeholder, eye) is unreadable: the
+        // lighter `text_secondary` takes its place
         function themeJson() {
-            return themeFile.text() || "{}";
+            let t;
+            try {
+                t = JSON.parse(themeFile.text());
+            } catch (e) {
+                return "{}";
+            }
+            if (t.dark)
+                t.dark.muted = t.dark.text_secondary;
+            return JSON.stringify(t);
         }
         function tr(text) {
             return root.tr(text);
