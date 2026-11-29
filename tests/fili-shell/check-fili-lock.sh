@@ -22,6 +22,39 @@ if grep -q 'quit.start()' "$DIR/shell.qml" && grep -q 'onTriggered: Qt.quit()' "
 # The password field blends into the wallpaper: no background, a neutral border (no accent, no red: error in words)
 if grep -q 'color: "transparent"' "$DIR/LockSurface.qml" && ! grep -q 'error: root.error' "$DIR/LockSurface.qml"; then ok "neutral password field without background"; else ko "password field coloured or with a background"; fi
 
+# Readable whatever the wallpaper: with the veil and the band of LockSurface.qml over a white and a black
+# wallpaper, the dimmest text (text_secondary) keeps a 4.5:1 contrast; no text is made translucent
+kit=$("$ROOT/scripts/upstream-dir" fili-ui 2>/dev/null)
+if [ -f "$kit/demo/theme.json" ]; then
+    res=$(python3 -I - "$DIR/LockSurface.qml" "$kit/demo/theme.json" <<'PY'
+import json, re, sys
+qml = open(sys.argv[1]).read()
+veil = float(re.search(r"property real veil: ([0-9.]+)", qml).group(1))
+band = float(re.search(r"property real band: ([0-9.]+)", qml).group(1))
+theme = json.load(open(sys.argv[2]))["dark"]
+rgb = lambda h: [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+mix = lambda a, b, t: [x * (1 - t) + y * t for x, y in zip(a, b)]
+def lum(c):
+    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+def contrast(a, b):
+    la, lb = sorted((lum(a), lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+night, secondary = rgb(theme["background"]), rgb(theme["text_secondary"])
+worst = 99
+for wall in ([1, 1, 1], [0, 0, 0]):
+    under = mix(mix(wall, night, veil), night, band)
+    worst = min(worst, contrast(secondary, under))
+if re.search(r"^\s*opacity:", qml.split("Column {", 1)[1], re.M):
+    worst = 0
+print("%.2f" % worst)
+PY
+)
+    if python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1]) >= 4.5 else 1)' "$res"; then ok "texts keep $res:1 on a white or black wallpaper"; else ko "contrast $res:1 below 4.5 on a white or black wallpaper"; fi
+else
+    ko "fili-ui kit theme not found (contrast check)"
+fi
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/home/.config/fili-lock" "$tmp/run"

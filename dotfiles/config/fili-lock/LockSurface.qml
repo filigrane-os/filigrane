@@ -1,5 +1,5 @@
 // Content of the lock screen on one screen: wallpaper, clock, password field (FiliTextField of the kit, eye to reveal),
-// keyboard layouts (one button each, clickable), Filigrane logo at the bottom
+// current keyboard layout (a click goes to the next), Filigrane logo at the bottom
 import QtQuick
 import Quickshell
 import Fili.UI
@@ -9,6 +9,12 @@ Rectangle {
     id: surface
     color: FiliTheme.background
     readonly property var root: LockState
+    // Readable whatever the wallpaper: a light veil on the whole picture, and under the text (centre block, logo)
+    // a band dense enough for 4.5:1 with text_secondary even on a white wallpaper (checked by check-fili-lock.sh)
+    readonly property real veil: 0.35
+    readonly property real band: 0.85
+    // The band is dense from this far above the clock
+    readonly property int margin: FiliTheme.space6
 
     Connections {
         target: LockState
@@ -25,14 +31,26 @@ Rectangle {
         asynchronous: true
         smooth: false
     }
-    // Darkens the wallpaper behind the text (no blur: software rendering)
+    // Darkens the wallpaper (no blur: software rendering)
     Rectangle {
         anchors.fill: parent
         color: FiliTheme.background
-        opacity: 0.55
+        opacity: surface.veil
+    }
+    // Darker and darker from the top of the screen down to just above the clock, then dense down to the bottom
+    // (centre block and logo): one continuous gradient, no visible band
+    Rectangle {
+        id: band
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.rgba(FiliTheme.background.r, FiliTheme.background.g, FiliTheme.background.b, 0) }
+            GradientStop { position: Math.max(0, Math.min(1, (block.y - surface.margin) / band.height)); color: Qt.rgba(FiliTheme.background.r, FiliTheme.background.g, FiliTheme.background.b, surface.band) }
+            GradientStop { position: 1; color: Qt.rgba(FiliTheme.background.r, FiliTheme.background.g, FiliTheme.background.b, surface.band) }
+        }
     }
 
     Column {
+        id: block
         anchors.centerIn: parent
         spacing: FiliTheme.space3
 
@@ -111,7 +129,6 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: root.layouts.length > 1
             color: layoutArea.containsMouse ? FiliTheme.text : FiliTheme.textSecondary
-            opacity: layoutArea.containsMouse ? 1 : 0.7
             font.family: FiliTheme.font
             font.pixelSize: FiliTheme.sizeLabel
             text: root.layouts[root.layout] ?? ""
@@ -130,6 +147,7 @@ Rectangle {
 
     // Filigrane logo (brand/, linked into ~/.local/share/filigrane by bootstrap.sh): stacked version (name under the veils) for a dark background
     Image {
+        id: logo
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 32
