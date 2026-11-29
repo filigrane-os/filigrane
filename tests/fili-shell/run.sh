@@ -108,6 +108,7 @@ if want "$SHELL_RE|^apps/fili-recorder/upstream|^apps/fili-file/upstream"; then 
 if want "$SHELL_RE|^apps/fili-music/upstream|^apps/fili-file/upstream"; then app_parity fili-music Baladeur; app_anatomy fili-music; fi
 if want "$SHELL_RE|^apps/fili-term/upstream|^apps/fili-file/upstream"; then app_anatomy fili-term; fi
 if want "$SHELL_RE|^apps/fili-preview/upstream|^apps/fili-file/upstream"; then app_anatomy fili-preview; fi
+if want "$SHELL_RE|^apps/fili-video/upstream|^apps/fili-file/upstream"; then app_parity fili-video Cinema; app_anatomy fili-video; fi
 if want "$SHELL_RE|^apps/fili-ai/upstream|^apps/fili-file/upstream"; then app_parity fili-ai Lia; fi
 app_suite fili-file Casier check
 app_suite fili-ai Lia check
@@ -118,6 +119,7 @@ app_suite fili-im Conversations test
 app_suite fili-mail Facteur test
 app_suite fili-cal Agenda test
 app_suite fili-preview Epreuve test
+app_suite fili-video Cinema test
 # Agenda (fili-cal), pinned in apps/fili-cal/upstream: the command line the fili-bar and Lia use (tick, list, add...)
 if want '^apps/fili-cal/|check-fili-cal'; then "$ROOT/tests/fili-shell/check-fili-cal.sh" || exit 1; fi
 if want '^apps/fili-incident/'; then
