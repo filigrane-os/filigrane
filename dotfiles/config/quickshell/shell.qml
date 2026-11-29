@@ -30,6 +30,7 @@ ShellRoot {
         FiliPlacement.columns;
         FiliAudioSwitch.open;
         FiliPolkit.open;
+        FiliSwitcher.open;
         FiliShell.fifo;
         FiliHotkeys.startup();
     }
@@ -55,6 +56,8 @@ ShellRoot {
                 else
                     TaskbarHint.type(action);
             }
+            else if (target === "switcher")
+                FiliSwitcher.step(action, args[0] === "app");
             else if (target === "reload")
                 Quickshell.reload(false);
         }

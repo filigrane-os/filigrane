@@ -16,7 +16,8 @@
 | `Mod+D` | Application launcher, most used first |
 | `Mod+Return` | Terminal (Aéroport, foot if not installed) |
 | `Mod+Y` | AI agent (`fili-ai`), see [ai-agent.md](ai-agent.md) |
-| `Mod+Tab` | Go to a window |
+| `Mod+Tab` / `Alt+Tab` | Window switcher, one icon per window (hold, Tab to walk recent windows, release to go) |
+| ``Mod+` `` | Same, windows of the current application only |
 | `Mod+O` | Overview of all workspaces |
 | `Mod+Q` | Close the window |
 | `Mod+Arrows` | Move the focus; with `Ctrl`, move the window; with `Shift`, change monitor |

@@ -372,6 +372,7 @@
  "Force Quit Applications": "Forcer à quitter des applications",
  "If an application doesn't respond for a while, select its name and click Force Quit.": "Si une application ne répond plus depuis un moment, sélectionnez son nom et cliquez sur Forcer à quitter.",
  "Force Quit": "Forcer à quitter",
+ "needs attention": "demande votre attention",
  "Do you want to force “%1” to quit? Its unsaved changes will be lost.": "Voulez-vous forcer « %1 » à quitter ? Ses modifications non enregistrées seront perdues.",
  "No application is running.": "Aucune application n’est ouverte.",
  "Filigrane shell": "Shell de Filigrane",

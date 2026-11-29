@@ -24,6 +24,7 @@
 # fili-shell forcequit                              opens/closes the "Force Quit Applications" window (Mod+Alt+Escape)
 # fili-shell lang                                   re-reads the chosen language (fili-lang)
 # fili-shell taskbar [hint|DIGIT]                    taskbar: type the number of a window (Mod+Alt+0..9), release the keys to go there
+# fili-shell switcher next|prev [app]               window switcher (Mod+Tab / Alt+Tab, hold and release); app: current application only
 # fili-shell reload                                 reloads the config
 D="${XDG_RUNTIME_DIR:-/tmp}"
 F="$D/fili-shell"
@@ -41,7 +42,7 @@ request() {
     cat "$r"
     rm -f "$r"
 }
-usage() { sed -n '6,24p' "$0" >&2; exit 2; }
+usage() { sed -n '6,25p' "$0" >&2; exit 2; }
 
 case "$1 $2" in
     "bar refresh") shift 2; send "bar refresh $*"; exit 0 ;;
@@ -61,6 +62,7 @@ case "$1 $2" in
         case "$1" in toggle | here | ask | show | hide) exec fili-ai "$@" ;; *) exec fili-ai act "$@" ;; esac ;;
     "lang "*) send "lang reload"; exit 0 ;;
     "taskbar "*) send "taskbar ${2:-hint}"; exit 0 ;;
+    "switcher "*) send "switcher ${2:-next}${3:+ $3}"; exit 0 ;;
     "reload "*) send reload; exit 0 ;;
     "launcher "*) shift ;;
     *) usage ;;

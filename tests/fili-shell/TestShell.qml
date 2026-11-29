@@ -1680,6 +1680,45 @@ ShellRoot {
                 ok(!FiliForceQuit.open, "fili-force-quit: closed when another panel opens");
                 Niri.setWindows(saved);
             },
+            // fili-switcher (Mod+Tab): most recently used first, the first press picks the previous window, presses walk on,
+            // the commit focuses the chosen window; "app" keeps the current application; Escape and other popups close it
+            () => {
+                const saved = Niri.windows, savedFocus = Niri.focusedId;
+                Niri.setWindows({ 1: { id: 1, app_id: "a.app", title: "one" }, 2: { id: 2, app_id: "b.app", title: "two" },
+                    3: { id: 3, app_id: "a.app", title: "three" } });
+                Niri.setFocused(1);
+                Niri.setFocused(3);
+                Niri.setFocused(2);
+                FiliSwitcher.step("next", false);
+                ok(FiliSwitcher.open && FiliSwitcher.items.map(i => i.id).join() === "2,3,1" && FiliSwitcher.current === 1,
+                    "fili-switcher: windows by recent use, first press on the previous one", JSON.stringify(FiliSwitcher.items.map(i => i.id)));
+                FiliSwitcher.step("next", false);
+                FiliSwitcher.step("next", false);
+                ok(FiliSwitcher.current === 0, "fili-switcher: presses walk on and wrap around");
+                FiliSwitcher.step("prev", false);
+                FiliTheme.ran = [];
+                FiliSwitcher.commit();
+                ok(!FiliSwitcher.open && FiliTheme.ran[0] === "niri msg action focus-window --id 1", "fili-switcher: commit focuses the chosen window", JSON.stringify(FiliTheme.ran));
+                Niri.setFocused(3);
+                FiliSwitcher.step("next", true);
+                ok(FiliSwitcher.items.map(i => i.id).join() === "3,1", "fili-switcher: app keeps the windows of the current application", JSON.stringify(FiliSwitcher.items.map(i => i.id)));
+                FiliTheme.ran = [];
+                FiliSwitcher.close();
+                ok(!FiliSwitcher.open && FiliTheme.ran.length === 0, "fili-switcher: Escape closes without switching");
+                // Quick tap: bar-stats says Mod / Alt is up (`info mods`) -> go at once; held or unknown -> stay open
+                FiliSwitcher.step("next", false);
+                FiliShell.info("mods", { held: true });
+                FiliShell.info("mods", { held: null });
+                ok(FiliSwitcher.open, "fili-switcher: stays open while the keys are held or unknown");
+                FiliTheme.ran = [];
+                FiliShell.info("mods", { held: false });
+                ok(!FiliSwitcher.open && FiliTheme.ran[0] === "niri msg action focus-window --id 2", "fili-switcher: keys up (quick tap) -> goes to the previous window", JSON.stringify(FiliTheme.ran));
+                FiliSwitcher.step("next", false);
+                FiliShell.popupOpened("panel");
+                ok(!FiliSwitcher.open, "fili-switcher: closed when another panel opens");
+                Niri.setWindows(saved);
+                Niri.setFocused(savedFocus);
+            },
             // fili-audio-switch: answer keeps or switches, the checkbox remembers the choice per device
             () => {
                 const fake = { id: -1, name: "bluez_output.AA", description: "Test headset", properties: { "api.bluez5.address": "AA" } };

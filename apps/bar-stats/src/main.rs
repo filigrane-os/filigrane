@@ -4,13 +4,14 @@
 // stat cpu|mem|temp|disk|net|remote|air|vpn|backup JSON   fili-bar modules (protocol of the custom Waybar modules)
 // stat display JSON                                       brightness (at start and on `bar refresh 23`), screen and kbd fields in %
 // ac 0|1                                                  charger plugged in or not (at start, then at every event)
-// info TOPIC JSON                                         card requested on the standard input (`info network|traffic|power|monitor`, see
+// info TOPIC JSON                                         card requested on the standard input (`info network|traffic|power|monitor|mods`, see
 //                                                         info.rs and traffic.rs)
 // any line written in PIPE (fili-shell client, scripts), copied as is
 // Kernel events (netlink uevent) for the charger, airplane mode and network interfaces: nothing is polled
 // for them. Ends when the bar closes the output or dies.
 mod i18n;
 mod info;
+mod mods;
 mod traffic;
 
 use i18n::{num, tr, trf, unit};
@@ -696,6 +697,7 @@ fn info_cli(topic: &str, page_kb: u64, hz: f64) {
         }
         "power" => info::power(),
         "display" => info::display(),
+        "mods" => mods::json(),
         "monitor" => {
             let mut usage = Usage::new(page_kb, hz);
             std::thread::sleep(Duration::from_secs(1));
@@ -777,7 +779,8 @@ fn main() {
             }
             traffic_prev = Some(cur);
         }
-        let wait = next.iter().chain(traffic_due.iter()).min().map_or(Duration::ZERO, |d| d.saturating_duration_since(Instant::now()));
+        let wait =
+            next.iter().chain(traffic_due.iter()).min().map_or(Duration::ZERO, |d| d.saturating_duration_since(Instant::now()));
 
         let ping_fd = ping.as_ref().and_then(|c| c.stdout.as_ref()).map_or(-1, |o| o.as_raw_fd());
         let mut fds = [
@@ -853,6 +856,7 @@ fn main() {
                             }
                             "power" => info::power(),
                             "monitor" => info::monitor(&usage),
+                            "mods" => mods::json(),
                             _ => continue,
                         };
                         emit(&format!("info {} {json}", topic.trim()));

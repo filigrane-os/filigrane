@@ -115,9 +115,14 @@ input {
 }
 
 // Settings that influence how windows are positioned and sized.
-// Vue d'ensemble (Mod+O): fond nuit profond (brand.md)
+// Overview (Mod+O): deep night backdrop (brand.md)
 overview {
     backdrop-color "#181d25"
+}
+
+// niri's own window switcher (thumbnails) is off: Mod+Tab / Alt+Tab open the fili-switcher (icons, FiliSwitcher.qml)
+recent-windows {
+    off
 }
 
 // No hot corner: moving the mouse to the top-left corner must not open the Overview (Mod+O does).
@@ -528,7 +533,14 @@ binds {
     // Keyboard backlight (Mac T2: apple::kbd_backlight); no effect if it does not exist
     XF86KbdBrightnessUp   allow-when-locked=true { spawn "brightnessctl" "-d" "*kbd_backlight" "set" "+10%"; }
     XF86KbdBrightnessDown allow-when-locked=true { spawn "brightnessctl" "-d" "*kbd_backlight" "set" "10%-"; }
-    Mod+Tab hotkey-overlay-title="Windows: go to" { spawn-sh "$HOME/.local/bin/menu windows"; }
+    // Window switcher (fili-switcher), as on macOS and Windows: hold Mod (or Alt), press Tab to walk the windows from the
+    // most recently used, release to go there; Shift goes back, Escape cancels. Mod+` walks the current application only.
+    Mod+Tab hotkey-overlay-title="Windows: switch (hold Mod, Tab, release)" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher next"; }
+    Mod+Shift+Tab hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher prev"; }
+    Alt+Tab hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher next"; }
+    Alt+Shift+Tab hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher prev"; }
+    Mod+grave hotkey-overlay-title="Windows: switch within the application" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher next app"; }
+    Mod+Shift+grave hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher prev app"; }
     // Taskbar (Quai): every window has a number (shown in the bar). Hold Mod+Alt, type the number, release to go there
     // (fili-shell taskbar N: a digit starts or continues the number; TaskbarHint reads the release)
     Mod+Alt+1 hotkey-overlay-title="Windows: go to by number (hold Mod+Alt, type it)" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 1"; }
