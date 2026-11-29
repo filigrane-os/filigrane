@@ -1763,6 +1763,10 @@ ShellRoot {
                 ok(BarLayout.nextLevel(4, 100, 700, seen) === 4, "bar squeeze: last level holds");
                 ok(BarLayout.nextLevel(2, 650, 560, [700, 640]) === 2 && BarLayout.nextLevel(2, 660, 560, [700, 640]) === 1, "bar squeeze: back down only when the lower level fits with room to spare");
                 ok(BarLayout.nextLevel(1, 900, 500, []) === 1, "bar squeeze: unknown lower width = no step down");
+                // The widths are remembered per drawer state: a measure with the drawer folded leaves the open one alone
+                const r = BarLayout.remember({ open: [900, 800], closed: [] }, false, 2, 700);
+                ok(r.closed[2] === 700 && r.open.join() === "900,800" && BarLayout.remember(r, true, 0, 950).open.join() === "950,800",
+                    "bar squeeze: widths remembered per drawer state (folded measure, open ones untouched)", JSON.stringify(r));
                 ok(BarLayout.level("agent", "compact_at") === 2, "bar squeeze: the agent module compacts at level 2");
                 ok(BarLayout.level("media", "compact_at") === 1 && BarLayout.level("clock", "compact_at") === 2 && BarLayout.level("resources", "drawer_at") === 3 && BarLayout.level("logo", "compact_at") === 0, "bar squeeze: levels of the manifests (media 1, clock 2, resources drawer 3)");
                 t.bar.level = 1;
@@ -1776,16 +1780,33 @@ ShellRoot {
             wait(() => {}, () => t.find(t.bar.contentItem, "clock")?.parent.compact === true, 3000),
             () => {
                 ok(t.find(t.bar.contentItem, "clock").parent.compact, "bar squeeze 2: clock without the date");
+                // BarRow outside any window (the bar windows of the bench are hidden, so nothing has a width there): its
+                // size follows its visible children only, a positioner otherwise keeps its last size (gap in the bar)
+                const row = Qt.createQmlObject('import QtQuick; import qs.bar; BarRow { property bool shown: true; Rectangle { visible: parent.shown; implicitWidth: 100; implicitHeight: 10 } Rectangle { visible: parent.shown; implicitWidth: 50; implicitHeight: 10 } }', t);
+                const before = row.width;
+                row.shown = false;
+                ok(before === 150 && row.width === 0 && row.height === 0, "fili-bar: a module whose parts are all hidden (folded drawer) leaves no gap", before + " -> " + row.width);
+                row.shown = true;
+                ok(row.width === 150, "fili-bar: the module takes its room back when its parts show again", row.width);
+                row.destroy();
                 t.bar.level = 3;
             },
             wait(() => {}, () => t.find(t.bar.contentItem, "cpu")?.trayMode === "always", 3000),
             () => {
                 ok(t.find(t.bar.contentItem, "cpu").trayMode === "always" && !t.find(t.bar.contentItem, "cpu").inDrawer, "bar squeeze 3: resources go into the drawer (hidden while it is folded)");
-                BarLayout.parsed = FiliTheme.parseToml('[modules.media]\ndisplay = "value"\n[modules.resources]\ntray = "idle"\n');
+                t.bar.level = BarLayout.maxLevel;
+            },
+            wait(() => {}, () => t.bar.level === BarLayout.maxLevel, 3000),
+            () => {
+                const p = t.find(t.bar.contentItem, "power");
+                ok(p && p.display !== "icon" && BarLayout.level("power", "compact_at") === 0, "bar squeeze max: the battery keeps its percentage", p ? p.display : "absent");
+                t.bar.level = 3;
+                BarLayout.parsed = FiliTheme.parseToml('[modules.media]\ndisplay = "value"\n[modules.resources]\ntray = "idle"\n[modules.power]\ndisplay = "icon"\n');
             },
             wait(() => {}, () => t.find(t.bar.contentItem, "cpu")?.trayMode === "idle", 3000),
             () => {
                 ok(t.find(t.bar.contentItem, "media").display === "value", "bar squeeze: what the user chose (display, tray) wins over the squeeze");
+                ok(t.find(t.bar.contentItem, "power").display === "both", "fili-bar: the battery keeps its percentage even with display = \"icon\"", t.find(t.bar.contentItem, "power").display);
                 BarLayout.parsed = ({});
                 t.bar.level = 0;
             },

@@ -130,6 +130,13 @@ Singleton {
     // Next level of a bar: `right` = width of its right row at the current level, `avail` = width the row may use,
     // `seen[l]` = width of the right row last measured at level l (to know what a lower level needs before going back)
     // (max: the highest level, the taskbar has fewer)
+    // Width of the right row measured at a level, remembered for the drawer state it was measured in ({ open, closed })
+    function remember(seen, open, level, right) {
+        const key = open ? "open" : "closed";
+        const s = (seen?.[key] ?? []).slice();
+        s[level] = right;
+        return Object.assign({ open: [], closed: [] }, seen, { [key]: s });
+    }
     function nextLevel(level, avail, right, seen, max) {
         if (right > avail && level < (max ?? maxLevel))
             return level + 1;

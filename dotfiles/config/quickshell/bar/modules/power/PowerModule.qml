@@ -16,6 +16,8 @@ BarItem {
     tipInfo: "power"
     hover.onLeftClicked: togglePanel()
     hover.rclick: "setsid -f " + FiliTheme.bin + "/menu system"
+    // The percentage always shows: no squeeze level (no compact_at) and no "icon" display, even if fili-bar.toml asks for it
+    onDisplayChanged: if (display === "icon") display = "both"
     readonly property string dir: "/sys/class/power_supply/BAT0"
     property int capacity: -1
     property string status: ""
