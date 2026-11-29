@@ -183,10 +183,14 @@ a capture, and the user's live test before its version):
   unchanged).
 - 2026-11-28: *Open in Épreuve* in Casier's Quick Look: pull request filigrane-os/fili-file#6 (not merged: live test first).
 - 2026-11-29: the four pieces of *v2, shipped as 1.x versions* done on `develop` of fili-preview, not released (waiting for the
-  user's live test, then one version): Compare With (changes, overlay with changed places framed, side by side), CSV/TSV tables
+  user's live test, then one version): Compare With (changes as a GitHub-style line diff, side by side; the overlay was dropped by the user, not precise enough), CSV/TSV tables
   and font specimens, Light Table (F7) with RAW previews from their embedded JPEG, Recognise Text (tesseract, optional; installed
   on this machine on 2026-11-29: tesseract-ocr, -fra, -eng, about 55 MB, no daemon). Test verbs: `ctl action compare FILE`,
-  `ctl compare MODE [PAGE]`, `ctl light keep|reject|none|big [N]`, `ctl action ocr LANGUAGES`.
+  `ctl compare MODE [PAGE]`, `ctl light keep|reject|none|big [N]`, `ctl action ocr LANGUAGES`. A picture's text is also
+  selectable in place (Live Text, tesseract word boxes).
+- 2026-11-29: version bump to **1.1.0** on `develop` of fili-preview (all of the above, redaction at once, Reduce File Size),
+  tested live by the user; released when `develop` is merged to `main` (its CI tags `v1.1.0`), then pinned here. WOFF fonts
+  are not read (ttf-parser does not decompress them).
 - Later: any installed font on a PDF (embedded subset and our own appearance stream), left aside by the user on 2026-11-28.
 - After validated use: remove `imv` (`packages/desktop.txt`, `quicklook`) and `pdfcraft` from the default PDF application.
 
@@ -199,6 +203,8 @@ a capture, and the user's live test before its version):
 - Pictures are drawn by Qt's `Image` (decoded at the size shown, `sourceSize`), their operations by the `image` crate; markup of a
   picture stays vector in QML until it is grabbed at full size for save, copy or export.
 - Undo / Redo through MuPDF's journal (`pdf_begin_operation`), so page operations and annotations undo in one step.
-- Redaction (v1.x) came with the Markup bar: boxes, then *Apply Redactions*. "Reduce under N MB" is *Reduce File Size…*.
+- Redaction (v1.x) came with the Markup bar: a box or the selected words are removed at once, checked, and a page MuPDF 1.28
+  would get wrong (text drawn with `TL` and `T*`) is redacted as a 300 dpi picture; *Apply Redactions* stays for boxes made
+  by other programs. "Reduce under N MB" is *Reduce File Size…*.
 - `kf6-kimageformats` (HEIC, AVIF, JPEG XL) is optional: it pulls libraw, OpenEXR, libheif, libjxl and the KF6 base.
 - Weight of the develop build: 81 MB empty, 152 MB with an A4 PDF at 146 %, 0 % CPU idle.
