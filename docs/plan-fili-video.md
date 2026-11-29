@@ -43,9 +43,9 @@ H.264 test videos generated for the test, no audio, CPU in % of one core over 15
 
 Decision: **go**.
 
-## Phase 1: built on 2026-11-29, waiting for the user's live test
+## Phase 1: done on 2026-11-29 (v0.1.0, pinned in apps/fili-video/upstream)
 
-Repository `~/Projects/fili-video` (version 0.1.0, not yet on GitHub nor pinned here). Done: the window anatomy (header with the
+Repository `filigrane-os/fili-video` (clone `~/Projects/fili-video`), v0.1.0 tagged by its CI and pinned here. Done: the window anatomy (header with the
 title, picture size, codec and length; transport band; footer with the state and the decoder), open by argument, File > Open,
 drag and drop and a second launch (`ctl open`), several files in a row, play / pause, seek bar with chapter notches and the time
 under the pointer (keyframe seeks while dragging, exact on release), volume, speed, frame by frame, audio and subtitle tracks
@@ -59,8 +59,11 @@ then draws nothing visible as soon as an item is on screen (the prototype had th
 The player resets that state before each picture (`GlReset` in `src/player.rs`); `FILI_VIDEO_TRACE=1` prints the colour of the
 middle of each frame, a check of the composition without a screenshot.
 
-Still to check live: sound while the window is hidden, other codecs (HEVC, AV1, VP9), fractional scaling, resizing, a second
-screen, full screen, the weight on a 1080p video for the README.
+Checked on 2026-11-29 on 1080p clips: H.264, HEVC and VP9 decode with VA-API, AV1 falls back to software decoding (no AV1 in
+this GPU, said in the footer); playback goes on while the window sits on another workspace (Qt Quick does not render it, mpv keeps
+the time); full screen at a 1.75 scale covers the output and keeps the picture. Weight: 240 MB, 7 % of a core (mpv alone: 161 MB,
+8 %). The tracks menu near the right edge had its submenus over the menu itself: fixed in the kit (fili-ui 0.8.1).
+Not checked: a second screen, a machine without VA-API.
 
 ## Phases
 
@@ -77,4 +80,5 @@ Each phase ends with `make check`, a capture and the user's live test before a v
 
 ## Weight to watch
 
-207 MB with a 1080p video against 159 MB for mpv alone (Qt Quick and its GPU context). Measured on each release in the README.
+Prototype: 207 MB with a 1080p video against 159 MB for mpv alone (Qt Quick and its GPU context). v0.1.0: 240 MB against 161 MB.
+Measured on each release in the README.
