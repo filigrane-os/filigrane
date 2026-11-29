@@ -182,7 +182,12 @@ a capture, and the user's live test before its version):
   the page tree), the selection that grows while the view scrolls, a text block opened again in one Undo step (none when
   unchanged).
 - 2026-11-28: *Open in Épreuve* in Casier's Quick Look: pull request filigrane-os/fili-file#6 (not merged: live test first).
-- Next (v1.x): any installed font on a PDF (embedded subset and our own appearance stream), the last point of v1.x.
+- 2026-11-29: the four pieces of *v2, shipped as 1.x versions* done on `develop` of fili-preview, not released (waiting for the
+  user's live test, then one version): Compare With (changes, overlay with changed places framed, side by side), CSV/TSV tables
+  and font specimens, Light Table (F7) with RAW previews from their embedded JPEG, Recognise Text (tesseract, optional; installed
+  on this machine on 2026-11-29: tesseract-ocr, -fra, -eng, about 55 MB, no daemon). Test verbs: `ctl action compare FILE`,
+  `ctl compare MODE [PAGE]`, `ctl light keep|reject|none|big [N]`, `ctl action ocr LANGUAGES`.
+- Later: any installed font on a PDF (embedded subset and our own appearance stream), left aside by the user on 2026-11-28.
 - After validated use: remove `imv` (`packages/desktop.txt`, `quicklook`) and `pdfcraft` from the default PDF application.
 
 ### Where the build differs from the plan above
