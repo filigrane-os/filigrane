@@ -29,11 +29,16 @@ for d in "USB_VENDOR_ID_APPLE 0x05ac" "USB_DEVICE_ID_APPLE_TOUCHBAR_BACKLIGHT 0x
     fi
 done
 
-if ! sha256sum -c --quiet SHA256SUMS; then
-    echo "appletb: les sources $tag diffèrent des sommes épinglées (SHA256SUMS)." >&2
-    echo "appletb: relire le diff ($cache), mettre à jour hardware/mac-t2/appletb/SHA256SUMS et PACKAGE_VERSION." >&2
-    exit 1
-fi
+# SHA256SUMS lists every reviewed version of each driver (one line per version), so that older
+# kernels still installed keep building after a newer reviewed version is added.
+for f in hid-appletb-kbd.c hid-appletb-bl.c appletbdrm.c; do
+    sum=$(sha256sum "$f" | cut -d' ' -f1)
+    if ! grep -qx "$sum  $f" SHA256SUMS; then
+        echo "appletb: $f of $tag ($sum) is not a reviewed version (SHA256SUMS)." >&2
+        echo "appletb: review the diff ($cache), add its sum to hardware/mac-t2/appletb/SHA256SUMS and bump PACKAGE_VERSION." >&2
+        exit 1
+    fi
+done
 
 # Local patches (e.g. listening to the virtual keyboard of keyd), after verifying the upstream sources
 for p in 0*.patch; do
