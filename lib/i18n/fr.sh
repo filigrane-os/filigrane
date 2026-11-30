@@ -4,6 +4,13 @@
 # printf format, with the same placeholders in the same order. A missing entry falls back to English.
 _t_lookup() {
     case $1 in
+    '%s: running (pid %s)\n') _t_fmt='%s: en marche (pid %s)\n' ;;
+    '%s: stopped\n') _t_fmt='%s: arrêté\n' ;;
+    'Restarts this session:\n') _t_fmt='Relances de cette session:\n' ;;
+    'No restart this session\n') _t_fmt='Aucune relance dans cette session\n' ;;
+    'usage: fili-audio-guard [run|status]\n') _t_fmt='usage: fili-audio-guard [run|status]\n' ;;
+    'Sound: %s keeps stopping') _t_fmt='Son: %s s'\''arrête sans cesse' ;;
+    'Restarted %s times in 2 minutes; trying again every 5 minutes. Log: %s') _t_fmt='Relancé %s fois en 2 minutes; nouvel essai toutes les 5 minutes. Journal: %s' ;;
     'local models') _t_fmt='modèles locaux' ;;
     'No assistant') _t_fmt='Aucun assistant' ;;
     'usage: fili-assistant set agent|model|agent-model VALUE') _t_fmt='usage: fili-assistant set agent|model|agent-model VALEUR' ;;

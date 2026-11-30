@@ -310,6 +310,8 @@ environment {
 // must know which display to use: the D-Bus session is created before niri.
 spawn-at-startup "dbus-update-activation-environment" "WAYLAND_DISPLAY" "XDG_CURRENT_DESKTOP" "XDG_SESSION_TYPE" "DISPLAY" "LANG"
 spawn-at-startup "pipewire"
+// Restarts wireplumber, pipewire-pulse or pipewire when one stops (nothing else would: no systemd), see fili-audio-guard
+spawn-at-startup "sh" "-c" "exec $HOME/.local/bin/fili-audio-guard"
 // Speaker DSP settings (sound-tune), applied again when the filter appears
 spawn-at-startup "sh" "-c" "$HOME/.local/bin/sound-tune --apply"
 // fili-shell (Quickshell, ~/.config/quickshell): fili-bar, fili-notification and fili-launcher in one process.
