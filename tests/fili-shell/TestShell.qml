@@ -122,6 +122,8 @@ ShellRoot {
 
     // Test shell command (fili-shell client, fili-net...), output and exit code collected
     property var shellOut: null
+    // Values kept between two steps (restarts of the bar-stats reader...)
+    property var mark: ({})
     Process {
         id: sh
         property string out: ""
@@ -311,6 +313,44 @@ ShellRoot {
                 ok(Niri.playerWindow(mw, "org.mpris.MediaPlayer2.spotify", "spotify", "x") === 3, "niri: player by desktop entry");
                 ok(Niri.playerWindow(mw, "org.mpris.MediaPlayer2.mpv", "mpv", "x") === null, "niri: player without a window -> null");
             },
+            // ───── Every element of the fili-bar, the modules shipped by the applications included (BarLayout.report) ─────
+            () => {
+                const r = BarLayout.report();
+                const bad = r.modules.filter(m => m.problem !== "");
+                ok(r.modules.length > 0 && bad.length === 0, "fili-bar: every module loaded, fed and not empty (" + r.modules.map(m => m.name).join(" ") + ")", JSON.stringify(bad.map(m => m.name + ": " + m.problem)));
+                const names = r.modules.map(m => m.name);
+                const lost = [...BarLayout.left, ...BarLayout.right].filter(n => names.indexOf(n) < 0);
+                ok(lost.length === 0, "fili-bar: every module of the rows is in the bar", lost.join(" "));
+                const apps = names.filter(n => BarLayout.manifests[n] && ["mail", "agent", "messages", "recorder", "baladeur"].indexOf(n) >= 0);
+                ok(apps.length > 0, "fili-bar: the modules of the pinned applications are in the bar", names.join(" "));
+                ok(r.feed.age >= 0 && !r.feed.stale, "fili-bar: feed of bar-stats fresh", JSON.stringify(r.feed));
+                const net = r.modules.find(m => m.name === "network");
+                ok(net && net.shown && net.width > 0 && net.text !== "", "fili-bar: network module shown with its text", JSON.stringify(net));
+            },
+            wait(() => t.shell(t.bin + "/fili-shell bar check"), () => t.shellOut !== null, 8000),
+            () => {
+                let j = null;
+                try {
+                    j = JSON.parse(t.shellOut.out);
+                } catch (e) {}
+                ok(t.shellOut.code === 0 && j && j.modules.length > 0, "fili-shell bar check: state of the bar as JSON", t.shellOut.out.slice(0, 300));
+            },
+            wait(() => t.shell(t.bin + "/fili-bar check"), () => t.shellOut !== null, 10000),
+            () => ok(t.shellOut.code === 0, "fili-bar check: the running bar passes", t.shellOut.out),
+            // bar-stats lost (it vanished from the session on 2026-11-30: no Wi-Fi, no CPU, no fili-shell command): the
+            // reader comes back by itself and fills the network module again
+            wait(() => {
+                t.mark = { restarts: FiliShell.restarts, at: Date.now() };
+                t.shell("pkill -f 'bar-stats " + FiliShell.fifo + "'");
+            }, () => FiliShell.restarts > t.mark.restarts && FiliShell.lastStat > t.mark.at && FiliShell.stats.net !== undefined, 15000),
+            () => ok(t.find(t.bar.contentItem, "network").text !== "", "bar-stats killed: reader restarted, network module filled again", FiliShell.restarts),
+            // bar-stats silent (alive but saying nothing): the watchdog restarts it
+            wait(() => {
+                t.mark = { restarts: FiliShell.restarts, at: Date.now() };
+                FiliShell.lastStat = Date.now() - FiliShell.staleAfter - 1000;
+                FiliShell.watch();
+            }, () => FiliShell.restarts > t.mark.restarts && FiliShell.lastStat > t.mark.at, 15000),
+            () => ok(BarLayout.report().feed.stale === false, "bar-stats silent: watchdog restarted the reader", JSON.stringify(BarLayout.report().feed)),
             // AppMenu (global menu): fallback per application (pid 0 = no AT-SPI request), then simulated AT-SPI menus
             () => {
                 Niri.setWindows({ 7: { id: 7, pid: 0, app_id: "foot", title: "foot" } });

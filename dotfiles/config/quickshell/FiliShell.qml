@@ -2,6 +2,7 @@ pragma Singleton
 // fili-shell: command channel of the shell. One line per command in the named pipe $XDG_RUNTIME_DIR/fili-shell,
 // written by the client ~/.local/bin/fili-shell or by the scripts:
 // bar refresh N...                      refreshes the fili-bar modules subscribed to N
+// bar check REPLY                      state of every module of every bar, as JSON (BarLayout.report, fili-bar check)
 // notification dnd on|off|toggle | dismiss-all | dismiss SUMMARY | center | history REPLY
 // launcher open OPTIONS.json REPLY | launcher close REPLY      (fili-launcher)
 // panel NAME | close                   opens/closes a fili-panel
@@ -19,6 +20,8 @@ pragma Singleton
 // ac 0|1                                charger (FiliSound)
 // info TOPIC JSON                       card requested by request("info TOPIC") on its standard input (FiliInfo)
 // Without bar-stats (apps/ not compiled): a `cat` opened read-write. The replies go to the REPLY pipe.
+// The reader is watched: restarted one second after it exits, and also when bar-stats stops talking (it sends the CPU every 10 s;
+// a silent reader also drops every command above). bar check REPLY answers the state of the bar (BarLayout.report, fili-bar check).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -60,6 +63,15 @@ Singleton {
     // stat NAME JSON: new state of a module; last state kept for the bars created later (screen plugged in)
     signal stat(string name, var data)
     readonly property var stats: ({})
+    // Feed of bar-stats: instant (ms) of its last stat line, 0 before the first one (none with the `cat` fallback, which
+    // never sends any: the watchdog then stays quiet); restarts of the reader since the start (tests, fili-bar check)
+    property double lastStat: 0
+    property int restarts: 0
+    // Silence after which bar-stats counts as lost (ms): three periods of the CPU stat
+    readonly property int staleAfter: 30000
+    function feedAge(now) {
+        return lastStat > 0 ? (now ?? Date.now()) - lastStat : -1;
+    }
     // info TOPIC JSON: reply to request("info TOPIC")
     signal info(string topic, var data)
 
@@ -91,6 +103,7 @@ Singleton {
                     try {
                         const data = JSON.parse(line.slice(i + 1));
                         if (line.startsWith("stat ")) {
+                            shell.lastStat = Date.now();
                             shell.stats[line.slice(j + 1, i)] = data;
                             shell.stat(line.slice(j + 1, i), data);
                         } else {
@@ -114,7 +127,30 @@ Singleton {
     Timer {
         id: again
         interval: 1000
-        onTriggered: reader.running = true
+        onTriggered: {
+            shell.restarts++;
+            reader.running = true;
+        }
+    }
+    // Restart the reader (stopped first; the start does not rely on onExited, which a reader lost without a signal never sends)
+    function restart(why) {
+        console.warn("fili-shell: reader restarted: " + why);
+        lastStat = 0;
+        reader.running = false;
+        again.restart();
+    }
+    // Watchdog: a reader that stopped without restarting, or a bar-stats that went silent
+    function watch(now) {
+        if (!reader.running && !again.running)
+            restart("not running");
+        else if (feedAge(now) > staleAfter)
+            restart("bar-stats silent for " + Math.round(feedAge(now) / 1000) + " s");
+    }
+    Timer {
+        interval: 10000
+        running: true
+        repeat: true
+        onTriggered: shell.watch()
     }
     // Language or region change (fili-lang, fili-region): bar-stats restarted (it reads both at start: texts, units and
     // decimal separator), script modules re-read
@@ -128,7 +164,7 @@ Singleton {
         }
     }
     function relang() {
-        reader.running = false;
+        restart("language or region changed");
         for (let n = 1; n <= 30; n++)
             shell.refresh(n);
     }

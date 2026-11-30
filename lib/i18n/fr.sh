@@ -524,7 +524,14 @@ _t_lookup() {
     'the script prints plain text: %s') _t_fmt='le script écrit du texte brut: %s' ;;
     'This plugin needs api %s, this bar has api %s') _t_fmt='Ce plugin demande l’api %s, cette barre a l’api %s' ;;
     'unknown value') _t_fmt='valeur inconnue' ;;
-    'Usage: fili-bar check DIR|NAME') _t_fmt='Usage: fili-bar check DOSSIER|NOM' ;;
+    'x the fili-shell is not running') _t_fmt='x le fili-shell ne tourne pas' ;;
+    'x no reply from the fili-shell: its command pipe is not read (bar-stats lost); restart the shell: pkill -x quickshell') _t_fmt='x pas de réponse du fili-shell: son tuyau de commandes n’est plus lu (bar-stats perdu); relancer le shell: pkill -x quickshell' ;;
+    'bar-stats silent for %s s (restarts: %s)') _t_fmt='bar-stats muet depuis %s s (relances: %s)' ;;
+    'no data from bar-stats yet (restarts: %s)') _t_fmt='encore aucune donnée de bar-stats (relances: %s)' ;;
+    'no bar-stats: modules fed by a script only') _t_fmt='pas de bar-stats: modules nourris par script seulement' ;;
+    'bar-stats: last data %s s ago (restarts: %s)') _t_fmt='bar-stats: dernière donnée il y a %s s (relances: %s)' ;;
+    'no bar on any screen') _t_fmt='aucune barre sur aucun écran' ;;
+    '%s: in the row but in no bar') _t_fmt='%s: dans la rangée mais dans aucune barre' ;;
     'Usage: fili-bar install URL [--commit REV] [--yes]') _t_fmt='Usage: fili-bar install URL [--commit REV] [--yes]' ;;
     'Usage: fili-bar move NAME left|right [ORDER]') _t_fmt='Usage: fili-bar move NOM left|right [ORDRE]' ;;
     'Usage: fili-bar screens all|NAME...') _t_fmt='Usage: fili-bar screens all|NOM...' ;;

@@ -5,6 +5,7 @@
 # commands without a reply are ignored.
 # Usage:
 # fili-shell bar refresh N...                       refreshes the fili-bar modules (ex-`pkill -RTMIN+N waybar`)
+# fili-shell bar check                             state of the modules of the running bars, as JSON (code 1 without a reply in 5 s)
 # fili-shell notification dnd on|off|toggle         do not disturb
 # fili-shell notification dismiss-all | dismiss SUMMARY | center (opens/closes the fili-notification-center)
 # fili-shell panel network|audio|bluetooth|power|monitor|keyboard|display|close   opens/closes a fili-panel (under its module)
@@ -42,10 +43,15 @@ request() {
     cat "$r"
     rm -f "$r"
 }
-usage() { sed -n '6,25p' "$0" >&2; exit 2; }
+usage() { sed -n '6,26p' "$0" >&2; exit 2; }
 
 case "$1 $2" in
     "bar refresh") shift 2; send "bar refresh $*"; exit 0 ;;
+    # A reader that no longer copies the pipe (bar-stats lost) leaves the request unanswered: give up after 5 s
+    "bar check") [ -p "$F" ] && pgrep -x quickshell >/dev/null || exit 1
+        r="$(mktemp -u "$D/fili-shell.XXXXXX")"; mkfifo -m 600 "$r" || exit 1
+        send "bar check $r"
+        timeout 5 cat "$r"; rc=$?; rm -f "$r"; [ "$rc" = 0 ]; exit ;;
     "notification dnd") send "notification dnd ${3:-toggle}"; exit 0 ;;
     "notification dismiss-all"|"notification center") send "$1 $2"; exit 0 ;;
     "notification dismiss") send "notification dismiss $(printf '%s' "$3" | tr '\n' ' ')"; exit 0 ;;

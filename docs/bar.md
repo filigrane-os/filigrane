@@ -154,6 +154,7 @@ fili-bar move NAME left|right [ORDER]  side and position
 fili-bar edge [top|bottom|left|right]   edge of the screen the bar sits on
 fili-bar screens [all|NAME...]         screens that get a bar
 fili-bar new NAME [--qml]              skeleton of a plugin (script, or QML module)
+fili-bar check                         check the running bars: bar-stats feed, every module loaded, fed, not empty
 fili-bar check DIR|NAME                check a manifest and its script
 fili-bar install URL [--commit REV]    clone a plugin (a repository `fili-bar-NAME` installs as `NAME`); shows its manifest, then --yes
 fili-bar setup NAME                    run the install.sh of a plugin again

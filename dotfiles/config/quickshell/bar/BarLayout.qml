@@ -195,4 +195,60 @@ Singleton {
         const type = name.split("-").map(s => s.charAt(0).toUpperCase() + s.slice(1)).join("");
         return Qt.resolvedUrl("modules/" + name + "/" + type + "Module.qml");
     }
+    // Live modules, for `fili-bar check` and the tests: every BarSlot of every bar registers here (a plain list, not
+    // bound to anything)
+    property var slots: []
+    function attach(slot) {
+        slots.push(slot);
+    }
+    function detach(slot) {
+        const i = slots.indexOf(slot);
+        if (i >= 0)
+            slots.splice(i, 1);
+    }
+    // What is wrong with one module of a bar ("" = nothing): not loaded, no data from bar-stats, empty while it must
+    // show, or a text with no room
+    function problem(slot) {
+        const m = slot.item;
+        if (!m)
+            return slot.status === Loader.Loading ? "" : "not loaded (QML error, see the log of the shell)";
+        if (m.stat && FiliShell.stats[m.stat] === undefined)
+            return "no data from bar-stats (stat " + m.stat + ")";
+        if (m.hideEmpty === false && m.text === "" && (m.stat || m.cmd))
+            return "empty";
+        if (m.visible && typeof m.text === "string" && m.text !== "" && m.implicitWidth <= 0)
+            return "no width";
+        return "";
+    }
+    // fili-shell bar check REPLY (fili-bar check)
+    Connections {
+        target: FiliShell
+        function onCommand(target, action, args) {
+            if (target === "bar" && action === "check")
+                FiliShell.reply(args[0], JSON.stringify(layout.report()));
+        }
+    }
+    // State of every bar: its modules (row, shown, width, text, problem) and the feed of bar-stats
+    function report() {
+        const now = Date.now();
+        const mods = slots.map(s => {
+            const m = s.item;
+            return {
+                screen: s.bar?.screen?.name ?? "",
+                name: s.modelData,
+                side: left.indexOf(s.modelData) >= 0 ? "left" : "right",
+                loaded: !!m,
+                shown: !!m && m.visible && (m.trayMode === "never" || BarState.trayOpen),
+                width: m ? Math.round(m.implicitWidth) : 0,
+                text: m && typeof m.text === "string" ? m.text : "",
+                tray: m ? m.trayMode : "",
+                problem: problem(s)
+            };
+        });
+        return {
+            feed: { age: FiliShell.feedAge(now), stale: FiliShell.feedAge(now) > FiliShell.staleAfter, restarts: FiliShell.restarts },
+            expected: { left: left, right: right },
+            modules: mods
+        };
+    }
 }

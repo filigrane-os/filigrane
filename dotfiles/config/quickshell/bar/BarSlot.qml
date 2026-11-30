@@ -22,7 +22,11 @@ Loader {
     // drawer): left unset, a layout falls back to the item's current size for a 0 implicit size and the place stays empty
     Layout.preferredWidth: FiliTheme.barVertical ? -1 : implicitWidth
     Layout.preferredHeight: FiliTheme.barVertical ? implicitHeight : -1
-    Component.onCompleted: setSource(BarLayout.source(modelData), BarLayout.isScript(modelData) ? { bar: slot.bar, name: modelData, conf: BarLayout.manifests[modelData] } : { bar: slot.bar })
+    Component.onDestruction: BarLayout.detach(slot)
+    Component.onCompleted: {
+        BarLayout.attach(slot);
+        setSource(BarLayout.source(modelData), BarLayout.isScript(modelData) ? { bar: slot.bar, name: modelData, conf: BarLayout.manifests[modelData] } : { bar: slot.bar });
+    }
     onLoaded: {
         if (!item)
             return;
