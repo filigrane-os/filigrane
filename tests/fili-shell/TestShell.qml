@@ -1262,6 +1262,7 @@ ShellRoot {
                 ok(d !== null && FiliSettings.pages.some(p => p.id === "lock"), "fili-settings lock: page listed");
                 d.loadStatus('{"sign":{"enabled":false,"set":false},"fingerprint":{"enabled":false,"pam":false},"password":"restart","failures":0,"max_failures":5}');
                 ok(!d.signSet && !d.signOn && d.ready, "fili-settings lock: status read");
+                ok(d.passwordReason === "restart", "fili-settings lock: password required since the restart, said on the page", d.passwordReason);
                 d.startRecording();
                 d.drawn("1478");
                 ok(d.recording === 2, "fili-settings lock: first drawing, then the confirmation", d.recording);

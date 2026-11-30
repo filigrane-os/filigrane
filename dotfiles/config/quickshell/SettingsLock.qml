@@ -21,6 +21,8 @@ ColumnLayout {
     property bool signSet: false
     property bool fingerprintOn: false
     property bool ready: false
+    // Why only the password unlocks now (fili-lock-auth: restart, failures, time; "" = the sign is accepted)
+    property string passwordReason: ""
     // Recording a sign: 0 = no, 1 = first drawing, 2 = confirmation
     property int recording: 0
     property string firstSign: ""
@@ -58,6 +60,7 @@ ColumnLayout {
         signOn = st.sign.enabled;
         signSet = st.sign.set;
         fingerprintOn = st.fingerprint.enabled;
+        passwordReason = st.password;
         ready = true;
     }
     // Output of the fingerprint probe: line 1 "t2" or "-", then "nofprintd" or what fprintd-list says
@@ -317,6 +320,20 @@ ColumnLayout {
         wrapMode: Text.WordWrap
         text: view.signMessage
         color: FiliTheme.cendre
+        font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+    }
+
+    // The sign is set but the next lock still asks for the password (not typed since the restart, too many failures,
+    // 48 hours): said here, otherwise the grid seems missing
+    Text {
+        objectName: "password-first"
+        Layout.fillWidth: true
+        visible: view.recording === 0 && view.passwordReason !== "" && ((view.signOn && view.signSet) || (view.fingerprintOn && view.fingers.length > 0))
+        wrapMode: Text.WordWrap
+        text: view.passwordReason === "restart" ? FiliI18n.tr("Not active yet: unlock once with your password after this restart, then the sign and the fingerprint work.")
+            : view.passwordReason === "failures" ? FiliI18n.tr("Paused after too many failed attempts: unlock once with your password.")
+            : FiliI18n.tr("Paused: your password was not typed for 48 hours. Unlock once with it.")
+        color: FiliTheme.sable
         font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
     }
 

@@ -412,5 +412,8 @@
  "Fingers: %1": "Doigts : %1",
  "The Touch ID sensor of this Mac is kept by its T2 chip, which Linux cannot use. A USB fingerprint reader supported by libfprint works.": "Le capteur Touch ID de ce Mac est gardé par sa puce T2, que Linux ne peut pas utiliser. Un lecteur d’empreintes USB pris en charge par libfprint fonctionne.",
  "Add a finger…": "Ajouter un doigt…",
- "Remove the fingerprints": "Supprimer les empreintes"
+ "Remove the fingerprints": "Supprimer les empreintes",
+ "Not active yet: unlock once with your password after this restart, then the sign and the fingerprint work.": "Pas encore actif : déverrouillez une fois avec votre mot de passe après ce redémarrage, ensuite le signe et l’empreinte fonctionnent.",
+ "Paused after too many failed attempts: unlock once with your password.": "En pause après trop d’essais manqués : déverrouillez une fois avec votre mot de passe.",
+ "Paused: your password was not typed for 48 hours. Unlock once with it.": "En pause : votre mot de passe n’a pas été tapé depuis 48 heures. Déverrouillez une fois avec."
 }
