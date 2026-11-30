@@ -1254,6 +1254,35 @@ ShellRoot {
                 ok(FiliTheme.ran[0] === FiliTheme.bin + "/bar-toggle idle set battery 60 120 0", "fili-settings power: bar-toggle idle set battery", JSON.stringify(FiliTheme.ran));
                 FiliSettings.close();
             },
+            // fili-settings lock: a sign drawn twice is stored by fili-lock-auth (never in the command line), two different
+            // drawings start over, the switches go through fili-lock-auth enable|disable
+            () => {
+                FiliSettings.show("lock");
+                const d = FiliSettings.loaded;
+                ok(d !== null && FiliSettings.pages.some(p => p.id === "lock"), "fili-settings lock: page listed");
+                d.loadStatus('{"sign":{"enabled":false,"set":false},"fingerprint":{"enabled":false,"pam":false},"password":"restart","failures":0,"max_failures":5}');
+                ok(!d.signSet && !d.signOn && d.ready, "fili-settings lock: status read");
+                d.startRecording();
+                d.drawn("1478");
+                ok(d.recording === 2, "fili-settings lock: first drawing, then the confirmation", d.recording);
+                d.drawn("1235");
+                ok(d.recording === 1 && d.firstSign === "", "fili-settings lock: two different signs start over", d.recording);
+                FiliTheme.ran = [];
+                d.drawn("1478");
+                d.drawn("1478");
+                ok(d.recording === 0 && d.signSet && d.signOn && FiliTheme.ran.length === 1 && FiliTheme.ran[0].endsWith("fili-lock-auth sign set"), "fili-settings lock: sign stored without being in the command", JSON.stringify(FiliTheme.ran));
+                FiliTheme.ran = [];
+                d.setWay("sign", false);
+                ok(FiliTheme.ran[0].endsWith("fili-lock-auth disable sign") && !d.signOn, "fili-settings lock: switch off the sign", JSON.stringify(FiliTheme.ran));
+                // Fingerprint: fprintd missing, no reader, a reader with a finger; Touch ID of a T2 Mac said
+                d.loadFingers("t2\nnofprintd\n");
+                ok(!d.hasFprintd && d.macT2, "fili-settings lock: no fprintd, T2 Mac");
+                d.loadFingers("-\nNo devices available\n");
+                ok(d.hasFprintd && !d.hasReader, "fili-settings lock: no reader");
+                d.loadFingers("-\nFingerprints for user t on Goodix (press):\n - #0: right-index-finger\n");
+                ok(d.hasReader && d.fingers.length === 1 && d.nextFinger === "left-index-finger", "fili-settings lock: one finger enrolled", JSON.stringify(d.fingers));
+                FiliSettings.close();
+            },
             // fili-settings firewall: settings read from firewall.toml, every change goes through fili-firewall
             () => {
                 FiliSettings.show("firewall");

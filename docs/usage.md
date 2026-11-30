@@ -7,6 +7,7 @@
 - niri starts from `tty1` through `~/.zprofile` (`dbus-run-session niri`). To get a plain console instead: `touch ~/.no-niri`, or log in on `tty2` to `tty6`.
 - Auto-login on `tty1` is controlled by `AUTOLOGIN` (on in VMs, off on physical machines by default, see [configuration.md](configuration.md)).
 - `Mod+L` locks the screen (fili-lock: password, keyboard layouts clickable with the mouse or `Mod+Alt+Space`; swaylock as a fallback).
+  Settings > Lock Screen adds other ways to unlock: a sign joining 4 to 9 of 3 x 3 dots (trackpad or mouse) and a fingerprint (`fprintd`, optional package, with a reader supported by libfprint; the Touch ID of T2 Macs is not reachable from Linux). The password always works and is the only way after a restart, after 5 failures and 48 hours after it was last typed (`fili-lock-auth`, `apps/fili-lock-auth`).
 
 ## Main shortcuts
 

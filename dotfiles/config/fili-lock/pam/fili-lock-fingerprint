@@ -1,0 +1,3 @@
+# PAM service of fili-lock for the fingerprint alone (read through PamContext.configDirectory, not /etc/pam.d): one
+# finger per try, 60 s of waiting, then fili-lock starts it again. The password keeps its own service (swaylock).
+auth required pam_fprintd.so max-tries=1 timeout=60

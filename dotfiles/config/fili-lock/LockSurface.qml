@@ -1,4 +1,5 @@
-// Content of the lock screen on one screen: wallpaper, clock, password field (FiliTextField of the kit, eye to reveal),
+// Content of the lock screen on one screen: wallpaper, clock, the sign grid when a sign is set (SignPad), password field
+// (FiliTextField of the kit, eye to reveal), what else unlocks (sign, fingerprint) or why only the password does,
 // current keyboard layout (a click goes to the next), Filigrane logo at the bottom
 import QtQuick
 import Quickshell
@@ -20,6 +21,10 @@ Rectangle {
         target: LockState
         function onFailed() {
             field.text = "";
+            field.focusField();
+        }
+        function onSignRefused() {
+            pad.error = true;
             field.focusField();
         }
     }
@@ -86,6 +91,30 @@ Rectangle {
             height: FiliTheme.space5
         }
 
+        // Sign (fili-lock-auth): the keyboard stays in the password field meanwhile
+        SignPad {
+            id: pad
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: root.signOn
+            enabled: !root.signChecking && !root.checking
+            dotColor: FiliTheme.textSecondary
+            lineColor: FiliTheme.accentColor
+            errorColor: FiliTheme.danger
+            onDrawn: sign => {
+                root.checkSign(sign);
+                field.focusField();
+            }
+            onTooShort: {
+                root.error = root.tr("A sign joins at least 4 dots");
+                field.focusField();
+            }
+        }
+        Item {
+            width: 1
+            height: FiliTheme.space3
+            visible: root.signOn
+        }
+
         FiliTextField {
             id: field
             anchors.horizontalCenter: parent.horizontalCenter
@@ -97,7 +126,10 @@ Rectangle {
             // error is said in words below)
             color: "transparent"
             border.color: Qt.rgba(FiliTheme.text.r, FiliTheme.text.g, FiliTheme.text.b, 0.35)
-            onTextEdited: root.error = ""
+            onTextEdited: {
+                root.error = "";
+                pad.reset();
+            }
             onAccepted: root.submit(text)
             Keys.onEscapePressed: {
                 text = "";
@@ -114,6 +146,16 @@ Rectangle {
             font.family: FiliTheme.font
             font.pixelSize: FiliTheme.sizeList
             text: root.error
+        }
+
+        // What else unlocks, or why only the password does now
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: root.hint !== ""
+            color: FiliTheme.textSecondary
+            font.family: FiliTheme.font
+            font.pixelSize: FiliTheme.sizeLabel
+            text: root.hint
         }
 
         // How to switch the keyboard layout, then the current one, discreet (a click on it also goes to the next one)

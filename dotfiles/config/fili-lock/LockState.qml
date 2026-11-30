@@ -1,6 +1,7 @@
 pragma Singleton
-// State of fili-lock shared by the surfaces of every screen: password and PAM, keyboard layouts of niri,
-// wallpaper, theme host of the fili-ui kit, translations.
+// State of fili-lock shared by the surfaces of every screen: password and PAM, the other ways to unlock (a sign, a
+// fingerprint: fili-lock-auth, Settings > Lock Screen), keyboard layouts of niri, wallpaper, theme host of the fili-ui
+// kit, translations.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -110,7 +111,9 @@ Singleton {
         onCompleted: result => {
             root.checking = false;
             if (result === PamResult.Success) {
-                root.unlocked();
+                // The password was typed: the sign and the fingerprint are allowed again for 48 hours
+                Quickshell.execDetached(root.auth(["password-ok"]));
+                root.unlock();
             } else {
                 root.password = "";
                 root.error = root.tr("Wrong password");
@@ -136,4 +139,148 @@ Singleton {
         }
     }
 
+    // --- Other ways to unlock (fili-lock-auth): a sign, a fingerprint. The password always works; it is the only way
+    // after a restart, after 5 failures and 48 hours after it was last typed (`password`: why, "" = not required).
+    // fili-lock-auth: ~/.local/bin (bootstrap) or /usr/bin (package)
+    function auth(args) {
+        return ["sh", "-c", 'PATH="$HOME/.local/bin:$PATH" exec fili-lock-auth "$@"', "fili-lock-auth"].concat(args);
+    }
+    property bool signOn: false
+    property bool fingerprintOn: false
+    property string passwordReason: ""
+    // Some other way is set up but the password is required now
+    property bool otherWaysOff: false
+    // The fingerprint reader is waiting for a finger
+    property bool fingerprintWaiting: false
+    property bool signChecking: false
+    readonly property string hint: signOn && fingerprintOn ? tr("Draw your sign, touch the reader or type your password")
+        : signOn ? tr("Draw your sign or type your password")
+        : fingerprintOn ? tr("Touch the fingerprint reader or type your password")
+        : otherWaysOff ? (passwordReason === "restart" ? tr("Your password is required after a restart")
+            : passwordReason === "failures" ? tr("Your password is required after too many attempts")
+            : tr("Your password is required every 48 hours")) : ""
+
+    Process {
+        id: authStatus
+        running: true
+        command: root.auth(["status"])
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let st;
+                try {
+                    st = JSON.parse(text);
+                } catch (e) {
+                    return;
+                }
+                const allowed = st.password === "";
+                const sign = st.sign.enabled && st.sign.set;
+                const finger = st.fingerprint.enabled && st.fingerprint.pam;
+                root.passwordReason = st.password;
+                root.signOn = sign && allowed;
+                root.otherWaysOff = (sign || finger) && !allowed;
+                const fp = finger && allowed;
+                if (fp !== root.fingerprintOn) {
+                    root.fingerprintOn = fp;
+                    if (fp)
+                        root.startFingerprint();
+                    else if (fprint.active)
+                        fprint.abort();
+                }
+            }
+        }
+    }
+    function refreshAuth() {
+        authStatus.running = false;
+        authStatus.running = true;
+    }
+
+    // Sign: fili-lock-auth compares it (it keeps only a hash) and counts the failures; the sign goes through the
+    // environment, private to the user, not the arguments
+    signal signRefused()
+    Process {
+        id: signCheck
+        property string sign: ""
+        command: root.auth(["sign", "check"])
+        environment: ({ FILI_LOCK_SIGN: signCheck.sign })
+        stdout: StdioCollector { id: signOut }
+        onExited: code => {
+            root.signChecking = false;
+            signCheck.sign = "";
+            if (code === 0) {
+                root.unlock();
+                return;
+            }
+            const left = parseInt(signOut.text.trim());
+            root.error = code === 1 && left > 0 ? (left === 1 ? root.tr("Wrong sign, 1 attempt left") : root.tr("Wrong sign, %1 attempts left").replace("%1", left))
+                : root.tr("Wrong sign");
+            root.signRefused();
+            root.refreshAuth();
+        }
+    }
+    function checkSign(sign) {
+        if (root.signChecking || root.checking)
+            return;
+        root.error = "";
+        root.signChecking = true;
+        signCheck.sign = sign;
+        signCheck.running = true;
+    }
+
+    // Fingerprint: PAM with its own service (pam/fili-lock-fingerprint next to this file: pam_fprintd only, one try,
+    // 60 s), restarted after a timeout; a finger that does not match counts one failure in fili-lock-auth
+    readonly property int fingerprintTimeout: 60
+    property double fingerprintSince: 0
+    PamContext {
+        id: fprint
+        config: "fili-lock-fingerprint"
+        configDirectory: Qt.resolvedUrl("pam").toString().replace(/^file:\/\//, "")
+        onActiveChanged: root.fingerprintWaiting = active
+        onCompleted: result => {
+            if (result === PamResult.Success) {
+                Quickshell.execDetached(root.auth(["fingerprint-ok"]));
+                root.unlock();
+                return;
+            }
+            // Before the timeout: a finger that did not match
+            if (Date.now() - root.fingerprintSince < (root.fingerprintTimeout - 2) * 1000) {
+                root.error = root.tr("Fingerprint not recognised");
+                Quickshell.execDetached(root.auth(["failed"]));
+            }
+            fingerprintRetry.start();
+        }
+        // No reader, fprintd missing: the fingerprint stays off until the next lock
+        onError: root.fingerprintOn = false
+    }
+    // Restarted once fili-lock-auth has counted the failure (it may require the password now)
+    Timer {
+        id: fingerprintRetry
+        interval: 700
+        onTriggered: {
+            root.refreshAuth();
+            fingerprintAgain.start();
+        }
+    }
+    Timer {
+        id: fingerprintAgain
+        interval: 300
+        onTriggered: root.startFingerprint()
+    }
+    function startFingerprint() {
+        if (!root.fingerprintOn || fprint.active || root.done)
+            return;
+        root.fingerprintSince = Date.now();
+        if (!fprint.start())
+            root.fingerprintOn = false;
+    }
+
+    // Unlocked by any way: the others stop
+    property bool done: false
+    function unlock() {
+        if (root.done)
+            return;
+        root.done = true;
+        if (fprint.active)
+            fprint.abort();
+        root.unlocked();
+    }
 }

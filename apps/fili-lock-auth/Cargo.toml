@@ -1,0 +1,16 @@
+[package]
+name = "fili-lock-auth"
+version = "0.1.0"
+edition = "2024"
+description = "Other ways to unlock the lock screen (a sign drawn on the trackpad, a fingerprint), with the password always required at restart, after failures and after 48 hours"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+argon2 = { version = "0.5", features = ["std"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

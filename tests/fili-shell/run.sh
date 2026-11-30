@@ -180,6 +180,10 @@ if want 'fili-lock|bin/lock$|check-fili-lock'; then
 # For real in a nested niri (opens a window for a few seconds): FILI_LOCK_NESTED=1
 if [ "${FILI_LOCK_NESTED:-0}" = 1 ]; then "$ROOT/tests/fili-shell/check-fili-lock-nested.sh" || exit 1; fi
 fi
+if want 'fili-lock-auth|check-fili-lock-auth'; then
+# fili-lock-auth: the sign (hash only), the password required after a restart, 5 failures or 48 hours
+"$ROOT/tests/fili-shell/check-fili-lock-auth.sh" || exit 1
+fi
 if want 'fili-defaults|SettingsDefaults'; then
 # The fili-defaults command (default applications)
 "$ROOT/tests/fili-shell/check-fili-defaults.sh" || exit 1

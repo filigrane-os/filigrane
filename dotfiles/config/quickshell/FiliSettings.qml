@@ -31,6 +31,7 @@ Singleton {
         { id: "defaults", label: FiliI18n.tr("Default applications"), source: "SettingsDefaults.qml" },
         { id: "assistant", label: FiliI18n.tr("Assistant"), source: "SettingsAssistant.qml" },
         { id: "power", label: FiliI18n.tr("Power"), source: "SettingsPower.qml" },
+        { id: "lock", label: FiliI18n.tr("Lock Screen"), source: "SettingsLock.qml" },
         { id: "login", label: FiliI18n.tr("Login"), source: "SettingsLogin.qml" },
         { id: "firewall", label: FiliI18n.tr("Firewall"), source: "SettingsFirewall.qml" },
         { id: "bar", label: "Passerelle", source: "SettingsBar.qml" },
