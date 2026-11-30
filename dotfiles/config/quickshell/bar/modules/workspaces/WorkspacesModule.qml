@@ -37,7 +37,7 @@ BarModule {
                 Rectangle {
                     visible: parent.modelData.is_active
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                    height: 2
+                    height: 1
                     color: FiliTheme.barAccent
                 }
                 BarHover {

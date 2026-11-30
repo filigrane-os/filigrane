@@ -376,8 +376,8 @@ PanelWindow {
                         visible: btn.modelData.is_active
                         x: win.edge === "left" ? parent.width - width : 0
                         y: win.edge === "bottom" ? 0 : win.edge === "top" ? parent.height - height : 0
-                        width: win.vertical ? 2 : parent.width
-                        height: win.vertical ? parent.height : 2
+                        width: win.vertical ? 1 : parent.width
+                        height: win.vertical ? parent.height : 1
                         color: FiliTheme.toned(FiliTheme.taskbarTone, "accent")
                     }
                     BarHover {
@@ -528,8 +528,8 @@ PanelWindow {
                             visible: cell.modelData.focused
                             x: win.edge === "left" ? parent.width - width : 0
                             y: win.edge === "bottom" ? 0 : win.edge === "top" ? parent.height - height : 0
-                            width: win.vertical ? 2 : parent.width
-                            height: win.vertical ? parent.height : 2
+                            width: win.vertical ? 1 : parent.width
+                            height: win.vertical ? parent.height : 1
                             color: FiliTheme.toned(FiliTheme.taskbarTone, "accent")
                         }
                         // Tab of a tabbed column (niri's Mod+W): a thin line along the outer edge of the icons of the column, one
