@@ -161,8 +161,7 @@ fn owners(inodes: &[u32]) -> HashMap<u32, String> {
         let mut name = None;
         for fd in fds.flatten() {
             let Ok(link) = fs::read_link(fd.path()) else { continue };
-            let Some(ino) = link.to_str().and_then(|l| l.strip_prefix("socket:[")?.strip_suffix(']')?.parse::<u32>().ok())
-            else {
+            let Some(ino) = link.to_str().and_then(|l| l.strip_prefix("socket:[")?.strip_suffix(']')?.parse::<u32>().ok()) else {
                 continue;
             };
             if inodes.contains(&ino) {
@@ -252,9 +251,10 @@ pub fn traffic(title: &str, prev: Option<&Sample>, cur: &Sample) -> Option<Strin
     let per: Vec<(String, u64, u64)> = d
         .iter()
         .map(|s| {
-            let n = names.get(&s.inode).cloned().unwrap_or_else(|| {
-                users.entry(s.uid).or_insert_with(|| trf("System (%1)", &[&user_name(s.uid)])).clone()
-            });
+            let n = names
+                .get(&s.inode)
+                .cloned()
+                .unwrap_or_else(|| users.entry(s.uid).or_insert_with(|| trf("System (%1)", &[&user_name(s.uid)])).clone());
             (n, s.rx, s.tx)
         })
         .collect();
