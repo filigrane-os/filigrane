@@ -119,7 +119,21 @@ Singleton {
         if (centerOpen)
             FiliShell.popupOpened("center");
     }
+    // File of a niri screenshot: niri sends it as a file:// URL in app_icon (no default action); image-path also accepted
+    function screenshotPath(n) {
+        if (n.appName !== "niri")
+            return "";
+        const i = [n.appIcon, n.image].find(u => (u || "").startsWith("file://")) || "";
+        return i ? decodeURIComponent(i.slice(7)) : "";
+    }
     function activate(n) {
+        const shot = screenshotPath(n);
+        if (shot) {
+            // Opens in Épreuve (fili-preview), xdg-open when it is not installed
+            FiliTheme.run("p='" + shot.replace(/'/g, "'\\''") + "'; if command -v fili-preview >/dev/null; then fili-preview \"$p\"; else xdg-open \"$p\"; fi");
+            close(n, "dismiss");
+            return;
+        }
         const def = n.actions.find(a => a.identifier === "default");
         const app = n.appName, entry = n.desktopEntry;
         if (def)

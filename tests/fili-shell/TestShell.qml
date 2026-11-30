@@ -589,6 +589,14 @@ ShellRoot {
             },
             wait(() => t.shell("notify-send -a test 'Deux' 'b'; notify-send -a test 'Trois' 'c'"), () => FiliNotification.popups.length === 2),
             wait(() => t.shell(t.bin + "/fili-shell notification dismiss-all"), () => FiliNotification.popups.length === 0),
+            // niri screenshot: the file comes as a file:// URL (app_icon from niri, image-path from notify-send -i); a click opens it in Épreuve (fili-preview)
+            wait(() => t.shell("notify-send -a niri -i 'file:///tmp/Shot%20it%27s.png' 'Screenshot captured' 'b'"), () => FiliNotification.popups.length === 1),
+            () => {
+                FiliTheme.ran = [];
+                FiliNotification.activate(FiliNotification.popups[0].n);
+                const cmd = FiliTheme.ran.join("\n");
+                ok(cmd.indexOf("p='/tmp/Shot it'\\''s.png'") === 0 && cmd.indexOf("fili-preview \"$p\"") > 0 && cmd.indexOf("notif-focus") < 0 && FiliNotification.popups.length === 0, "fili-notification: click on a niri screenshot -> fili-preview on the file", JSON.stringify(FiliTheme.ran));
+            },
             () => ok(FiliNotification.history.length === 3, "fili-shell notification dismiss-all"),
             wait(() => {
                 FiliNotification.dnd = true;
