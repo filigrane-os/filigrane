@@ -30,11 +30,11 @@ An application uses only the parts it needs (no empty header, sidebar or footer 
 | Sidebar section header | `side_row_height` + `space_4` | 44 | Facteur |
 | Tab row / tab | `tab_bar_height` / `tab_height` | 40 / 28 | Facteur |
 
-Other values of the header, taken from Casier: back/forward capsule 30 high, radius 8, `surface` with a 1 px `border`; icon buttons 28 × 24, glyph 16; search field 180 × 26, radius `radiusControl`, `Search` placeholder in `muted`, accent border on focus, and a × on the right as soon as it holds text (it clears the search, like Esc; every search or filter field of an application has it); `space3` between the groups of tools; title in `size` + `weightAccent`, elided; with a second line (`textSecondary`) the pair is `sizeList` + `weightAccent` over `sizeSmall`, as one block centred vertically in the header (baselines `sizeList + 2` apart; centred on the same line as the back/forward capsule; `fili-ui`, `FiliHeader`).
+Other values of the header (fili-ui 0.9, "night ink" look of Facteur): back/forward arrows, two frameless 30 × 30 buttons with line chevrons (`FiliNavCapsule`); at most one main action as a filled accent button 30 high, radius 8, icon + label in `background` (`FiliButton { filled: true }`, Write in Facteur); icon buttons 28 × 24, glyph 16; view switch without a frame, the current mode in `text` (never the accent), reduced to the current mode with a ▾ and a list of the others when the header is narrow (`FiliViewSwitch { compact }`); search field (`FiliTextField { search: true }`) 30 high, radius 8, `surface` without a frame until it has the focus, a magnifier on the left, `Search` placeholder in `muted`, accent border on focus or while a search is applied, and a × on the right as soon as it holds text (it clears the search, like Esc; every search or filter field of an application has it); `space3` between the groups of tools; title in `size` + `weightAccent`, elided; with a second line (`textSecondary`, counts and states in the `mono` font) the pair is `sizeList` + `weightAccent` over `sizeSmall`, as one block centred vertically in the header (baselines `sizeList + 2` apart; centred on the same line as the back/forward capsule; `fili-ui`, `FiliHeader`).
 
 ## Header
 
-- Background `background`, 1 px `border` line below. Left to right: back/forward capsule (when the application has a history), title, tools of the view, search, then the window buttons.
+- Background `background`, 1 px `border` line below. Left to right: back/forward arrows (when the application has a history), the main action (filled button, optional), title, tools of the view, search, then the window buttons.
 - **Ask Lia button** (`FiliLiaButton` of the `fili-ui` kit, no local copy): a drawn speech bubble, 28 × 24 like the window buttons, `space1` to the left of the window button (the search field and the tools stay to its left); it calls `Fili.askLia()` (spawns `fili-ai here`) and shows only where `fili-ai` is installed (`Fili.hasTool("fili-ai")`). It shows the small floating field of Lia (`FiliAsk.qml` of the fili-shell: Enter sends and opens the chat on the new session, Shift+Enter sends without opening it) for Lia's session scoped to the application; the menu entry is the generic « Ask Lia… » of the bar (Mod+Ctrl+Y), so the button is never the only way. Have it: Casier, Cassette, Baladeur, Conversations, Facteur, Aéroport. What Lia must know about the application (its `ctl` commands, what it must never do on its own) goes in `agents/lia/<app_id>.md` of this repository.
 - **Window buttons at the far right of the header**: close (`WindowGlyph` `close`, red `danger` on hover, white glyph) at `(toolbarHeight - 24) / 2` from the right edge, the window button (`WindowGlyph` `window`, opens `WindowPanel`: niri actions, or fullscreen/maximize/minimize outside niri) `space1` to its left. Names for accessibility: "Close window", "Window".
 - They can be hidden: entry "Show Window Buttons" of the bar menu (`ctl action toggle-window-buttons`), choice kept in the state file (`window_buttons=0|1`, `~/.local/state/filigrane/`); Casier also reads a default `window_buttons = false` in `fili-file.toml`. The search field then takes `margin` from the edge. "Window Actions…" (Ctrl+Shift+W) and "Close" (Ctrl+W) stay in the menu either way.
@@ -44,19 +44,20 @@ Other values of the header, taken from Casier: back/forward capsule 30 high, rad
 ## Sidebar
 
 - Width `sidebarWidth`, recessed background `backgroundDeep` (like the footer), 1 px `border` line on its right, top padding `space3`.
-- Rows `sideRowHeight`, text `size`; selected row on `surfaceHover`, a lighter hover; a count (unread, items) on the right in `sizeSmall` + `muted`.
-- An action tied to the sidebar (add an account, connect a server) sits at its bottom, just above the footer.
+- Rows `sideRowHeight + 4` (`FiliSidebarRow`), a line icon in `textSecondary` at `margin` (`text` on the selected row), text `size`; selected row on the `selection` wash (a lighter tone of the theme, never the accent), rounded and inset, hover `hoverFill`; a count (unread, items) on the right in `mono` `sizeSmall` + `textSecondary`.
+- An action tied to the sidebar (add an account, connect a server) sits at its bottom, just above the footer (`FiliSidebar.actions`), with the identity it acts on under it if useful (Facteur: the address of the current account, `mono` `sizeSmall` `muted`).
+- Empty view (nothing selected, an empty folder): `FiliEmptyState`, the faint Filigrane mark over what to do, centred.
 
 ### Section headers (foldable)
 
-Reference: Facteur (`fili-mail/qml/Sidebar.qml`). Every section header of a sidebar (accounts, Labels, Favorites, Devices…) can be folded.
+Reference: Facteur (`fili-mail/qml/Sidebar.qml`, on the kit's `FiliSidebarSection`). Every section header of a sidebar (accounts, Labels, Favorites, Devices…) can be folded.
 
-- Height `sideRowHeight + space4`: the extra `space4` is room above the header, its content sits on the bottom `sideRowHeight` (text and arrow centred in it).
-- Fold arrow first, `▾` open, `▸` folded, `sizeSmall` + `muted`, at `margin / 2` (a nested header, like Labels under an account, adds `space2`).
-- Then the title, `space2` after the arrow: `sizeSmall` + `weightAccent`, `muted` (`text` for the current account when the header is also a choice), elided.
-- Optional button on the right (`IconButton`, `+` "New label"), `space2` from the edge, on the same baseline.
-- Hover: the whole header `alpha(surfaceHover, 0.5)` (`surfaceHover` when the header is itself selectable).
-- Click on a plain header folds or unfolds it. When the header is also a choice (an account), a click on the arrow folds, a click on the title chooses and unfolds. Right click: the context menu of the item (edit, remove).
+- Height `sideRowHeight + space4`: the extra `space4` is room above the header, its content sits on the bottom `sideRowHeight`.
+- The title in small capitals, tracked out (letter spacing 1.4): `sizeLabel` + `weightAccent`, `muted`, aligned on the icons of the rows (`margin`), elided. **[Règle Filigrane]**: headings only, never a label or a button in capitals.
+- Fold arrow on the right, `▸` while folded (or the count of the folded section, unread for an account), `▾` only under the pointer or the keyboard cursor, `sizeSmall` + `muted`.
+- Optional button on the right (`FiliIconButton`, `+` "New label"), `space2` from the edge.
+- Hover: the whole header `hoverFill`.
+- Click on a header folds or unfolds it; a header is not a choice (an account is chosen by one of its mailboxes). Right click: the context menu of the item (edit, remove).
 - Folded rows are hidden, not disabled; the folded state is kept per section key (`account:<id>`, `labels:<id>`) for the session. Remembering it across launches (`~/.local/state/filigrane/<app>.toml`) is a **[À valider]** improvement, Facteur does not yet.
 
 ## Tabs

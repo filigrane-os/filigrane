@@ -113,9 +113,11 @@ def check(src, name):
             if not recessed(i):
                 problems.append(f"Main.qml:{i + 1}: the footer is not on backgroundDeep")
     side = qml / "Sidebar.qml"
-    if side.is_file() and "▸" not in side.read_text():
+    # A sidebar built on the kit (FiliSidebar, FiliSidebarSection) is recessed and foldable by construction
+    kit_side = side.is_file() and re.search(r"^FiliSidebar \{", side.read_text(), re.M) and "FiliSidebarSection" in side.read_text()
+    if side.is_file() and not kit_side and "▸" not in side.read_text():
         problems.append("qml/Sidebar.qml: section headers cannot be folded (▾/▸ arrow)")
-    if side.is_file() and not re.search(r"^\s*color: FiliTheme\.backgroundDeep", side.read_text(), re.M):
+    if side.is_file() and not kit_side and not re.search(r"^\s*color: FiliTheme\.backgroundDeep", side.read_text(), re.M):
         problems.append("qml/Sidebar.qml: the sidebar is not on backgroundDeep")
     if re.search(r"property (var|int) tabs\b|win\.tabs\b", every):
         values = theme_values(theme) if theme.is_file() else {}
