@@ -222,6 +222,10 @@ fi
 if want 'FiliNotification|check-notification-buttons'; then
 python3 -I "$ROOT/tests/fili-shell/check-notification-buttons.py" "$ROOT" || exit 1
 fi
+if want 'fili-share|lib/i18n/'; then
+# fili-share towards Facteur and Conversations (Share sheet of the applications)
+"$ROOT/tests/fili-shell/check-fili-share-apps.sh" || exit 1
+fi
 if want 'fili-bt-pair|fili-bt-autoconnect|bluetooth|zzz.d'; then
 "$ROOT/tests/fili-shell/check-fili-bt-pair.sh" || exit 1
 "$ROOT/tests/fili-shell/check-fili-bt-autoconnect.sh" || exit 1

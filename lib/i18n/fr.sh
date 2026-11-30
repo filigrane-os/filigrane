@@ -156,6 +156,9 @@ _t_lookup() {
     'bluez-obex not installed') _t_fmt='bluez-obex non installé' ;;
     'no Bluetooth adapter') _t_fmt='aucun adaptateur Bluetooth' ;;
     'not installed (./bootstrap.sh)') _t_fmt='non installé (./bootstrap.sh)' ;;
+    'Facteur not installed') _t_fmt='Facteur non installé' ;;
+    'Conversations not installed') _t_fmt='Conversations non installé' ;;
+    'Conversations is not running') _t_fmt='Conversations n’est pas lancé' ;;
     'unknown protocol') _t_fmt='protocole inconnu' ;;
     '%s unavailable: %s') _t_fmt='%s indisponible: %s' ;;
     'Send to %s') _t_fmt='Envoyer à %s' ;;
