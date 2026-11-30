@@ -64,9 +64,9 @@ Reference: Facteur (`fili-mail/qml/Sidebar.qml`, on the kit's `FiliSidebarSectio
 
 Every tab row (view filters, categories, Casier's folder tabs, Facteur's pinned folders, Conversations' open chats, Aéroport's terminals) is the `fili-ui` component `FiliTabBar` (`~/Projects/fili-ui`, `qml/Fili/UI/FiliTabBar.qml`), so that they all look and behave the same. An application does not draw its own.
 
-- A band 40 high, full width of the content it filters (never above the sidebar), background `background`, 1 px `border` line below, shown only when there are tabs (Casier: from two open tabs).
-- Tabs in a row from `margin`, `space3` apart, equal widths between 80 and 180 (they shrink to 80 before the row overflows), each 28 high, label `sizeList` elided with `space4` of padding, radius `radiusControl`; an optional muted `count` after the label (unread messages).
-- Current tab `surfaceActive` background, `text` colour, `weightAccent`; other tabs transparent, `textSecondary`, Normal; hover `surfaceHover`. No underline, no border around a tab, no icon unless the tab is a document.
+- A band 40 high, full width of the content it filters (never above the sidebar), background `background`, 1 px `divider` line below, shown only when there are tabs (Casier: from two open tabs).
+- Tabs in a row from `margin`, the full height of the band (down to its line, never a pill), square, a 1 px `divider` between them, equal widths between 80 and 180 (they shrink to 80 before the row overflows), label `sizeList` elided with `space4` of padding; an optional muted `count` after the label (unread messages).
+- Current tab on `selection` (a lighter tone of the theme, never the accent), `text` colour; other tabs transparent, `textSecondary`; hover `hoverFill`. No underline, no accent, no icon unless the tab is a document.
 - **A tab can always be moved, closed and detached, the same way in every application** (an application may only switch a behaviour off with `closable: false` / `detachable: false` when it makes no sense there):
   - **Move**: drag the tab sideways; it follows the pointer and the others make room; the new order is given on release (`reordered(from, to)`, the application reorders its model and keeps the order). Keyboard: Ctrl+Shift+Left / Right on a tab.
   - **Close**: the `×` that shows on hover and on the current tab, a middle click, or Delete on a focused tab (`closeRequested`).
@@ -74,7 +74,7 @@ Every tab row (view filters, categories, Casier's folder tabs, Facteur's pinned 
 - Right click `contextRequested(index, x, y)` (the application shows its menu: change icon, remove…). The `+` button (`addable`, `addRequested`) ends a row of tabs the user can choose.
 - Files dragged over a tab can be dropped on it (`tabDropped`); resting on a tab for 700 ms selects it, so the target can be chosen in the view (Casier).
 - Keyboard: Tab, Left / Right and Return / Space choose a tab; next / previous tab are in the bar menu with their shortcuts (Casier: Ctrl+Tab / Ctrl+Shift+Tab).
-- Sizes are tokens: `tab_bar_height = 40`, `tab_height = 28` (`theme.toml` of each application with tabs).
+- Sizes are tokens: `tab_bar_height = 40` (the tabs fill it); `tab_height = 28` stays for the tab groups of docks (`theme.toml` of each application with tabs).
 
 ## Footer
 
