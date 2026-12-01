@@ -96,11 +96,16 @@ PanelWindow {
     property string seenStamp: ""
     property bool measure: !FiliTheme.testing
     // Hint mode: one icon per window, no title, nothing merged or folded (the numbers name the windows)
-    readonly property var groups: TaskbarLayout.groups(modelData.name, Niri.workspaces, Niri.windows, Niri.focusedId, TaskbarHint.active ? Math.min(level, 1) : level)
-    // Width the titles may take at level 0: they shrink to share the room before any title is dropped (level 1), and grow back
-    // up to titleMax when there is room again
+    readonly property var groups: TaskbarLayout.groups(modelData.name, Niri.workspaces, Niri.windows, Niri.focusedId, TaskbarHint.active ? Math.min(level, 1) : level, TaskbarHint.active)
+    // Width the titles may take at levels 0 and 1: they shrink to share the room, down to titleMerge before the windows of
+    // an application merge (level 1), down to titleMin before the titles are dropped (level 2), and grow back up to titleMax
+    // when there is room again
     readonly property int titleMax: 180
+    readonly property int titleMerge: 120
     readonly property int titleMin: 64
+    function titleFloor(lvl) {
+        return lvl === 0 && !TaskbarHint.active ? titleMerge : titleMin;
+    }
     property int titleCap: titleMax
     // Natural widths of the titles shown in the row
     function titleWidths(item, out) {
@@ -112,12 +117,12 @@ PanelWindow {
         }
         return out;
     }
-    // Largest cap (titleMin..titleMax) with which the titles fit in the budget
-    function capFor(nat, budget) {
+    // Largest cap (floor..titleMax) with which the titles fit in the budget
+    function capFor(nat, budget, floor) {
         const total = cap => nat.reduce((t, w) => t + Math.min(w, cap), 0);
         if (total(titleMax) <= budget)
             return titleMax;
-        let lo = titleMin, hi = titleMax;
+        let lo = floor, hi = titleMax;
         while (hi - lo > 1) {
             const mid = (lo + hi) >> 1;
             if (total(mid) <= budget)
@@ -146,13 +151,14 @@ PanelWindow {
         }
         const s = seen.slice();
         s[level] = row;
-        if (level === 0 && !vertical) {
+        if (level <= 1 && !vertical) {
             const nat = titleWidths(rowItem, []);
             const sum = cap => nat.reduce((t, w) => t + Math.min(w, cap), 0);
             const fixed = row - sum(titleCap);
-            // The narrowest titles are what going back down from level 1 needs to know
-            s[0] = fixed + sum(titleMin);
-            const cap = capFor(nat, avail - fixed);
+            const floor = titleFloor(level);
+            // The narrowest titles allowed at this level are what going back down to it needs to know
+            s[level] = fixed + sum(floor);
+            const cap = capFor(nat, avail - fixed, floor);
             if (cap !== titleCap) {
                 titleCap = cap;
                 settle.restart();
@@ -587,7 +593,7 @@ PanelWindow {
                             visible: cell.modelData.title !== "" && !win.vertical
                             x: FiliTheme.pad + cell.numW + FiliTheme.tbIcon + FiliTheme.space1
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, win.level === 0 ? win.titleCap : win.titleMax)
+                            width: Math.min(implicitWidth, win.level <= 1 ? win.titleCap : win.titleMax)
                             elide: Text.ElideRight
                             text: cell.modelData.title
                             color: cell.modelData.focused ? FiliTheme.toned(FiliTheme.taskbarTone, "text") : FiliTheme.toned(FiliTheme.taskbarTone, "text2")

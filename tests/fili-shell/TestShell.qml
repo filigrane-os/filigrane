@@ -948,9 +948,12 @@ ShellRoot {
                 ok(g0[0].entries.map(e => e.key).join() === "w2,w1,w3,w6", "taskbar: windows in niri's order (columns left to right, floating last)", g0[0].entries.map(e => e.key).join());
                 ok(g0[0].entries.every(e => e.title !== ""), "taskbar: level 0 shows every title");
                 const g1 = TaskbarLayout.groups(so, Niri.workspaces, Niri.windows, 1, 1);
-                ok(g1[0].entries.filter(e => e.title !== "").map(e => e.key).join() === "w1", "taskbar: level 1 keeps the title of the focused window only", JSON.stringify(g1[0].entries.map(e => e.title)));
+                ok(g1[0].entries.map(e => e.key + ":" + e.wins.length).join() === "a71/firefox:1,a71/foot:2,a71/float:1", "taskbar: level 1 merges the windows of one application", g1[0].entries.map(e => e.key + ":" + e.wins.length).join());
+                ok(g1[0].entries.map(e => e.title !== "").join() === "true,false,true", "taskbar: level 1 keeps the titles of the lone windows, none on a merged icon", JSON.stringify(g1[0].entries.map(e => e.title)));
                 const g2 = TaskbarLayout.groups(so, Niri.workspaces, Niri.windows, 1, 2);
-                ok(g2[0].entries.map(e => e.key + ":" + e.wins.length).join() === "a71/firefox:1,a71/foot:2,a71/float:1", "taskbar: level 2 merges the windows of one application", g2[0].entries.map(e => e.key + ":" + e.wins.length).join());
+                ok(g2[0].entries.length === 3 && g2[0].entries.filter(e => e.title !== "").length <= 1, "taskbar: level 2 keeps the title of the focused window only", JSON.stringify(g2[0].entries.map(e => e.title)));
+                const gh = TaskbarLayout.groups(so, Niri.workspaces, Niri.windows, 1, 1, true);
+                ok(gh[0].entries.map(e => e.key).join() === "w2,w1,w3,w6" && gh[0].entries.filter(e => e.title !== "").map(e => e.key).join() === "w1", "taskbar: hint mode never merges, focused title only", JSON.stringify(gh[0].entries.map(e => e.key + ":" + e.title)));
                 const g3 = TaskbarLayout.groups(so, Niri.workspaces, Niri.windows, 1, 3);
                 ok(!g3[0].folded && g3[1].folded && g3[1].count === 1, "taskbar: level 3 folds the workspaces that are not shown", JSON.stringify(g3.map(g => g.folded)));
                 // Tabbed column: two tall windows in one column; the active tab is the last focused one
@@ -974,9 +977,9 @@ ShellRoot {
                 FiliTheme.ran = [];
                 t.find(tr, "task-w2").hover.press(Qt.MiddleButton);
                 ok(FiliTheme.ran[0] === "niri msg action close-window --id 2", "taskbar: middle click -> close the window", JSON.stringify(FiliTheme.ran));
-                tb.level = 2;
+                tb.level = 1;
                 const merged = t.find(tr, "task-a71/foot");
-                ok(merged !== null && t.find(tr, "task-w1") === null, "taskbar: level 2 -> one icon for the windows of an application");
+                ok(merged !== null && t.find(tr, "task-w1") === null && t.find(tr, "task-a71/firefox") !== null, "taskbar: level 1 -> one icon for the windows of an application, the lone ones keep theirs");
                 FiliTheme.ran = [];
                 merged.hover.press(Qt.LeftButton);
                 ok(tb.listWins.map(w => w.id).join() === "1,3" && FiliTheme.ran.length === 0, "taskbar: click on a merged icon opens the list of its windows", JSON.stringify(tb.listWins.map(w => w.id)));
@@ -1257,8 +1260,11 @@ ShellRoot {
                 const wo = [{ id: 1, idx: 1, name: "3" }, { id: 2, idx: 2 }, { id: 3, idx: 3, name: "1" }, { id: 4, idx: 4, name: "10" }, { id: 5, idx: 5, name: "2" }].sort(TaskbarLayout.wsOrder);
                 ok(wo.map(w => w.id).join() === "3,5,1,4,2", "taskbar: workspaces sorted by name, the unnamed ones last", wo.map(w => w.name ?? "-").join());
                 // Titles share the room: the cap goes down before any title is dropped, and back up
-                ok(t.taskbar.capFor([300, 300, 300], 2000) === t.taskbar.titleMax && t.taskbar.capFor([300, 300, 300], 360) === 120 && t.taskbar.capFor([300, 40, 300], 400) === 180 && t.taskbar.capFor([300, 300], 10) === t.taskbar.titleMin,
-                    "taskbar: titles shrink to share the room (cap), at most titleMax, at least titleMin", [t.taskbar.capFor([300, 300, 300], 360), t.taskbar.capFor([300, 40, 300], 400)].join());
+                const tm = t.taskbar.titleMin;
+                ok(t.taskbar.capFor([300, 300, 300], 2000, tm) === t.taskbar.titleMax && t.taskbar.capFor([300, 300, 300], 360, tm) === 120 && t.taskbar.capFor([300, 40, 300], 400, tm) === 180 && t.taskbar.capFor([300, 300], 10, tm) === tm,
+                    "taskbar: titles shrink to share the room (cap), at most titleMax, at least titleMin", [t.taskbar.capFor([300, 300, 300], 360, tm), t.taskbar.capFor([300, 40, 300], 400, tm)].join());
+                ok(t.taskbar.titleFloor(0) === t.taskbar.titleMerge && t.taskbar.titleFloor(1) === tm && t.taskbar.capFor([300, 300], 10, t.taskbar.titleFloor(0)) === t.taskbar.titleMerge,
+                    "taskbar: at level 0 the titles stop shrinking at titleMerge (the windows of an application merge next), at level 1 at titleMin");
                 // No line on the inner edge of a transparent bar
                 BarLayout.parsed = FiliTheme.parseToml('[bar]\nbackground = "transparent"\n[taskbar]\nbackground = "transparent"\n');
                 ok(BarLayout.background === "transparent" && TaskbarLayout.background === "transparent", "quai: transparent background read for both bars");

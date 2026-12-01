@@ -71,13 +71,13 @@ A second bar, **fili-taskbar** (shown as **Quai** to the user), runs along the b
 | click on a merged icon or a folded workspace | list of its windows |
 | hover | fili-tooltip: application, titles, urgent windows, "Tab 2 of 3" |
 
-**Tabs.** The windows of a column in tabbed display (niri's `Mod+W`) carry a thin line along the outer edge of their icons, one segment per tab, joining them visually (the focus mark says which one is active; the tooltip says "Tab 2 of 3"; the active tab is the last focused of the column). niri does not report tabbed columns, so they are recognised by their height: two or more windows of one column, each taller than 3/4 of the screen (`Niri.isTall`, `TaskbarLayout.tabbed`). Merged icons (squeeze level 2) show none.
+**Tabs.** The windows of a column in tabbed display (niri's `Mod+W`) carry a thin line along the outer edge of their icons, one segment per tab, joining them visually (the focus mark says which one is active; the tooltip says "Tab 2 of 3"; the active tab is the last focused of the column). niri does not report tabbed columns, so they are recognised by their height: two or more windows of one column, each taller than 3/4 of the screen (`Niri.isTall`, `TaskbarLayout.tabbed`). Merged icons (squeeze level 1) show none.
 
 **Numbers.** Every window has a number, shown on its icon at all times: the lowest free number (1, 2, 3...) when it opens, the same on every screen, kept while the window lives and given back when it closes. They are saved in `~/.local/state/filigrane/window-numbers.json`, so reloading the shell does not renumber. A merged icon shows `3+2` (its first number and how many more); the hover and the list show them all.
 
 To go to a window by its number, hold **Mod+Alt**, type the whole number (one or more digits) and release: the focus goes to the window. Esc cancels, Backspace erases a digit, Enter validates at once. niri cannot bind Mod+Alt alone, so the digits are bound (`fili-shell taskbar N`): the keypad (`Mod+Alt+KP_0..9`, with or without NumLock) in the distribution, and the number row of layouts that type symbols (bépo) in the layer of the user, e.g. `Mod+Alt+quotedbl` for the 1. The bar of the focused screen takes the keyboard to see the release; if a key is missed, the mode validates by itself 1.2 s after the last digit.
 
-Like the fili-bar it squeezes itself per screen, one level at a time while its row does not fit: 0 icon and title of every window; 1 the title of the focused window only; 2 the windows of one application in a workspace merge into one icon with a count; 3 the workspaces that are not shown on their screen fold into a label and a count.
+Like the fili-bar it squeezes itself per screen, one level at a time while its row does not fit: 0 icon and title of every window; 1 the windows of one application in a workspace merge into one icon with a count (the lone windows keep their titles); 2 the title of the focused window only; 3 the workspaces that are not shown on their screen fold into a label and a count.
 
 Settings, all optional, in `fili-bar.toml`:
 
@@ -91,7 +91,7 @@ autohide = false   # true: hidden until the pointer touches its edge; it then ta
 background = "solid"  # "solid" (default) | "translucent" | "transparent"
 ```
 
-**Workspaces and titles.** The strip at the left lists the workspaces of the screen in alphanumeric order of their names (`2` before `10`), the unnamed ones last, so a workspace keeps its place whatever niri's order. The titles of the windows share the room: they shrink (down to 64 px) before any is dropped, then only the focused one keeps its title, then the windows of one application merge, then the other workspaces fold.
+**Workspaces and titles.** The strip at the left lists the workspaces of the screen in alphanumeric order of their names (`2` before `10`), the unnamed ones last, so a workspace keeps its place whatever niri's order. The titles of the windows share the room: they shrink down to 120 px, then the windows of one application merge into one icon (so a bar that fills up gathers its windows first), the remaining titles shrink down to 64 px, then only the focused one keeps its title, then the other workspaces fold.
 
 **Edge.** `edge` is `top`, `bottom`, `left` or `right`. On the left or the right the Quai is a narrow column (as wide as the Quai is high on the top or the bottom: `taskbar_height` of the theme, 32): one icon over its number per window. It never shares the edge of the fili-bar (it takes the opposite one) and keeps clear of its corner.
 
