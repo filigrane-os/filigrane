@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Reference validator of the contacts contract of the Filigrane API (docs/api.md, "Contacts").
+
+An application that knows people declares a provider, shell/contacts/<name>.toml, whose command prints them as JSON rows; the
+address book (Rolodex, fili-contact) runs every provider and merges the rows into one card per person. This program is the
+definition of both formats. It lives in the distribution only (`fili-api contacts check` runs it): the applications test
+their rows in their own tests. Standard library only (tomllib: Python 3.11).
+
+    fili-contacts-lint provider FILE...     a provider file (`ok FILE` or one `x FILE: problem` per line, exit 1 on any)
+    fili-contacts-lint rows FILE...         the output of a provider command (`-` reads standard input)
+    fili-contacts-lint --version
+
+Provider, version 1 (a key that is not listed is an error):
+  name           the name shown to the user (the alias of the application), 1-40 characters
+  command        the command that prints the rows, run without a shell (split on spaces), 1-200 characters
+  icon           optional, the name of a symbolic icon (`mail`, `chat`), lowercase letters, digits, hyphens
+  The file is named after the program (`fili-mail.toml`): lowercase letters, digits and hyphens.
+
+Rows, version 1: a JSON array of at most 10,000 objects, each:
+  v              1
+  id             1-500 characters on one line, unique in the array, stable across runs (the address book keeps its links)
+  name           the name as the application knows it, 0-200 characters on one line ("" when it has none)
+  emails         a list of e-mail addresses (strings with an @), maybe empty
+  phones         a list of phone numbers as the application has them (E.164 when it knows it), maybe empty
+  source         where the row comes from, a lowercase word (`fili-mail`, `google`, `whatsapp`, `gmessages`)
+  account        optional, the account of the application it belongs to, 1-200 characters on one line
+  open           optional, a command that shows this person in the application (`fili-im open 42`), 1-500 characters
+  seen           optional, the time of the last exchange with this person, whole seconds since 1970
+  org            optional, the organization, 1-200 characters on one line
+  A row has a name, an e-mail or a phone: a row with none of them is no one.
+"""
+import json
+import pathlib
+import re
+import sys
+import tomllib
+
+VERSION = 1
+MAX_ROWS = 10_000
+NAME = re.compile(r"^[a-z][a-z0-9-]*$")
+WORD = re.compile(r"^[a-z][a-z0-9_-]*$")
+
+
+def line(v, lo, hi):
+    return isinstance(v, str) and lo <= len(v) <= hi and "\n" not in v
+
+
+def lint_provider(c, stem=None):
+    p = []
+    for k in c:
+        if k not in ("name", "command", "icon"):
+            p.append(f"unknown key {k}")
+    for k in ("name", "command"):
+        if k not in c:
+            p.append(f"missing {k}")
+    if p:
+        return p
+    if stem is not None and not NAME.match(stem):
+        p.append("the file name: lowercase letters, digits and hyphens")
+    if not line(c["name"], 1, 40):
+        p.append("name: 1-40 characters on one line")
+    if not line(c["command"], 1, 200) or not c["command"].strip():
+        p.append("command: 1-200 characters on one line")
+    if "icon" in c and not (isinstance(c["icon"], str) and NAME.match(c["icon"])):
+        p.append("icon: lowercase letters, digits and hyphens")
+    return p
+
+
+ROW_KEYS = {"v", "id", "name", "emails", "phones", "source", "account", "open", "seen", "org"}
+ROW_REQUIRED = ("v", "id", "name", "emails", "phones", "source")
+
+
+def lint_rows(rows, stem=None):
+    if not isinstance(rows, list):
+        return ["not a JSON array"]
+    if len(rows) > MAX_ROWS:
+        return [f"{len(rows)} rows: at most {MAX_ROWS}"]
+    p, ids = [], set()
+    for i, r in enumerate(rows):
+        where = f"row {i}"
+        if not isinstance(r, dict):
+            p.append(f"{where}: not an object")
+            continue
+        bad = [f"{where}: unknown key {k}" for k in r if k not in ROW_KEYS]
+        bad += [f"{where}: missing {k}" for k in ROW_REQUIRED if k not in r]
+        if bad:
+            p += bad
+            continue
+        if r["v"] != VERSION or isinstance(r["v"], bool):
+            p.append(f"{where}: v is {r['v']!r}: this tool understands {VERSION}")
+        if not line(r["id"], 1, 500):
+            p.append(f"{where}: id: 1-500 characters on one line")
+        elif r["id"] in ids:
+            p.append(f"{where}: id {r['id']} is listed twice")
+        else:
+            ids.add(r["id"])
+        if not line(r["name"], 0, 200):
+            p.append(f"{where}: name: 0-200 characters on one line")
+        if not (isinstance(r["emails"], list) and all(line(e, 3, 320) and "@" in e for e in r["emails"])):
+            p.append(f"{where}: emails: a list of addresses")
+        if not (isinstance(r["phones"], list) and all(line(x, 1, 40) for x in r["phones"])):
+            p.append(f"{where}: phones: a list of numbers (strings)")
+        if not (isinstance(r["source"], str) and WORD.match(r["source"])):
+            p.append(f"{where}: source: a lowercase word")
+        for k, hi in (("account", 200), ("org", 200), ("open", 500)):
+            if k in r and not line(r[k], 1, hi):
+                p.append(f"{where}: {k}: 1-{hi} characters on one line")
+        if "seen" in r and (not isinstance(r["seen"], int) or isinstance(r["seen"], bool) or r["seen"] < 0):
+            p.append(f"{where}: seen: whole seconds since 1970")
+        if r.get("name") == "" and r.get("emails") == [] and r.get("phones") == []:
+            p.append(f"{where}: no name, e-mail or phone")
+    return p
+
+
+def main(argv):
+    args = argv[1:]
+    if args == ["--version"]:
+        print(f"fili-contacts-lint format {VERSION}")
+        return 0
+    if len(args) < 2 or args[0] not in ("provider", "rows"):
+        print(__doc__)
+        return 0 if args in ([], ["-h"], ["--help"]) else 2
+    kind, bad = args[0], False
+    for f in args[1:]:
+        try:
+            if kind == "provider":
+                with open(f, "rb") as fh:
+                    c = tomllib.load(fh)
+                problems = lint_provider(c, pathlib.Path(f).stem)
+            else:
+                c = json.load(sys.stdin if f == "-" else open(f))
+                problems = lint_rows(c)
+        except (OSError, ValueError) as e:
+            problems = [str(e)]
+        for p in problems:
+            print(f"x {f}: {p}")
+        bad = bad or bool(problems)
+        if not problems:
+            print(f"ok {f}")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

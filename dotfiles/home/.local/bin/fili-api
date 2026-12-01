@@ -5,6 +5,8 @@
 #   fili-api show APP          the commands and the actions of one application (APP: app id or name)
 #   fili-api apps              the running applications that share a context (pid, name, location)
 #   fili-api check FILE...     validate catalogs against the format (fili-api-lint, the reference validator)
+#   fili-api contacts          the contacts providers (shell/contacts/<name>.toml) and their command
+#   fili-api contacts check [--run]   validate the provider files (fili-contacts-lint); --run also runs each command and checks its rows
 #   fili-api doctor            check the files the applications really write: the context of each running one, the incidents, the assistant's state
 #   fili-api -h                this help
 #
@@ -27,6 +29,20 @@ catalogs() {
         done
     done
 }
+
+# Contacts providers, one per name: the user's ~/.config/filigrane/contacts/ first, then the shell folders
+providers() {
+    local d f seen=" "
+    for d in "${XDG_CONFIG_HOME:-$HOME/.config}/filigrane/contacts" $(dirs | sed 's#$#/contacts#'); do
+        for f in "$d"/*.toml; do
+            [ -f "$f" ] || continue
+            local id; id="$(basename "$f" .toml)"
+            case "$seen" in *" $id "*) continue ;; esac
+            seen+="$id "; printf '%s\n' "$f"
+        done
+    done
+}
+contacts_lint() { python3 -I "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/fili-contacts-lint" "$@"; }
 
 # The format of a catalog is defined by fili-api-lint (the reference validator, next to this command)
 lint() { python3 -I "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/fili-api-lint" "$@"; }
@@ -60,6 +76,37 @@ case "${1:-}" in
     check)
         [ $# -ge 2 ] || { echo "usage: fili-api check FILE..." >&2; exit 1; }
         shift; lint "$@"
+        ;;
+    contacts)
+        case "${2:-}" in
+            "")
+                printf '%-16s %-16s %s\n' PROVIDER NAME COMMAND
+                while IFS= read -r f; do
+                    python3 -I - "$f" <<'PY' 2>/dev/null || echo "$(basename "$f" .toml)  (unreadable)"
+import pathlib, sys, tomllib
+c = tomllib.load(open(sys.argv[1], "rb"))
+print(f"{pathlib.Path(sys.argv[1]).stem:<16} {c.get('name', '?'):<16} {c.get('command', '?')}")
+PY
+                done < <(providers)
+                ;;
+            check)
+                rc=0; run="${3:-}"
+                while IFS= read -r f; do
+                    contacts_lint provider "$f" || { rc=1; continue; }
+                    [ "$run" = --run ] || continue
+                    cmd="$(python3 -I -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["command"])' "$f")"
+                    # Without a shell, split on spaces, like the address book runs it; 10 s at most
+                    # shellcheck disable=SC2086
+                    if out="$(timeout 10 $cmd 2>/dev/null)"; then
+                        printf '%s' "$out" | contacts_lint rows - | sed "s#^\(ok\|x\) -#\1 $(basename "$f" .toml) rows#" || rc=1
+                    else
+                        echo "x $(basename "$f" .toml): \`$cmd\` failed or took more than 10 s"; rc=1
+                    fi
+                done < <(providers)
+                exit "$rc"
+                ;;
+            *) echo "usage: fili-api contacts [check [--run]]" >&2; exit 2 ;;
+        esac
         ;;
     doctor)
         # What the applications write, against the formats of docs/api.md: one line per problem, exit 1 on any
