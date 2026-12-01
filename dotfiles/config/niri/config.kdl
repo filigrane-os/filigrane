@@ -582,6 +582,7 @@ binds {
     Mod+Alt+KP_Insert hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 0"; }
     Mod+B hotkey-overlay-title="Notifications: on/off" { spawn-sh "$HOME/.local/bin/fili-shell notification dnd toggle"; }
     Mod+Shift+B hotkey-overlay-title="Notifications: close all" { spawn-sh "$HOME/.local/bin/fili-shell notification dismiss-all"; }
+    Mod+Alt+B hotkey-overlay-title="Notifications: open the newest (copies a code)" { spawn-sh "$HOME/.local/bin/fili-shell notification act"; }
     Mod+Shift+Space hotkey-overlay-title="Shortcuts help" { spawn-sh "$HOME/.local/bin/menu keys"; }
     // Display: 1% steps, Shift for a fine step of 30 units (~0.17%, max 17777)
     XF86MonBrightnessUp allow-when-locked=true { spawn-sh "brightnessctl -q -d intel_backlight set +1%; $HOME/.local/bin/fili-shell bar refresh 23"; }

@@ -666,6 +666,17 @@ ShellRoot {
                 ok(FiliTheme.ran.indexOf("wl-copy 905172") >= 0 && FiliNotification.popups.length === 0, "fili-notification: Copy puts the code in the clipboard", JSON.stringify(FiliTheme.ran));
                 FiliNotification.history = FiliNotification.history.slice(1);
             },
+            // Mod+Alt+B (fili-shell notification act): the newest bubble, its code copied
+            wait(() => t.shell("notify-send -a a 'Old' 'x'; notify-send -a bank 'Sign-in code' '771204'"), () => FiliNotification.popups.length === 2),
+            wait(() => {
+                FiliTheme.ran = [];
+                t.shell(t.bin + "/fili-shell notification act");
+            }, () => FiliNotification.popups.length === 1),
+            () => {
+                ok(FiliTheme.ran.indexOf("wl-copy 771204") >= 0 && FiliNotification.popups[0].n.summary === "Old", "fili-shell notification act: newest bubble, code copied", JSON.stringify(FiliTheme.ran));
+                FiliNotification.dismissAll();
+                FiliNotification.history = FiliNotification.history.slice(2);
+            },
             () => ok(FiliNotification.history.length === 3, "fili-shell notification dismiss-all"),
             wait(() => {
                 FiliNotification.dnd = true;
@@ -1703,6 +1714,19 @@ ShellRoot {
                 const secs = FiliPanel.loaded.children.filter(c => c.isSection === true && c.visible);
                 ok(secs.length > 1 && secs[0].first && secs.slice(1).every(s => !s.first), "fili-panel: rule between sections, not before the first", secs.map(s => s.first).join(","));
                 FiliPanel.close();
+            },
+            // World clock of the calendar ([modules.clock] world): labels, day and gap with the local time
+            () => {
+                const c = t.find(t.bar.contentItem, "clock").calendar;
+                const now = new Date(2026, 11, 1, 22, 0);
+                const off = -now.getTimezoneOffset();
+                const fmt = m => (m < 0 ? "-" : "+") + String(Math.floor(Math.abs(m) / 60)).padStart(2, "0") + String(Math.abs(m) % 60).padStart(2, "0");
+                BarLayout.parsed = Object.assign({}, BarLayout.parsed, { "modules.clock": { world: ["Asia/Tokyo", "America/St_Johns=St. John's", "bad zone"] } });
+                ok(c.worldZones.length === 2, "fili-calendar world clock: zones from fili-bar.toml, invalid one left out", JSON.stringify(c.worldZones));
+                const rows = c.worldRows("Asia/Tokyo|07:00|" + fmt(off + 540) + "|2026-12-02\nAmerica/St_Johns|17:30|" + fmt(off - 270) + "|2026-12-01\njunk\n", now);
+                ok(rows.length === 2 && rows[0].label === "Tokyo" && rows[0].time === "07:00" && rows[0].detail === "Tomorrow · +9 h"
+                   && rows[1].label === "St. John's" && rows[1].detail === "\u22124 h 30", "fili-calendar world clock: rows (label, tomorrow, gap)", JSON.stringify(rows));
+                BarLayout.parsed = Object.assign({}, BarLayout.parsed, { "modules.clock": {} });
             },
             // A single open panel: panel, pinned calendar and notification center close each other
             () => {

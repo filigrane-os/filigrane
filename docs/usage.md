@@ -22,7 +22,7 @@
 | `Mod+O` | Overview of all workspaces |
 | `Mod+Q` | Close the window |
 | `Mod+Arrows` | Move the focus; with `Ctrl`, move the window; with `Shift`, change monitor |
-| `Mod+B`, `Mod+Shift+B` | Do-not-disturb on/off, dismiss all notifications |
+| `Mod+B`, `Mod+Shift+B`, `Mod+Alt+B` | Do-not-disturb on/off, dismiss all notifications, open the newest one (copies its verification code) |
 | `Mod+Ctrl+A`, `W`, `B`, `D` | Audio (wiremix), Wi-Fi (impala), Bluetooth (bluetui), displays panel (`Mod+P` also); the `Mod+Ctrl+P` key saves the display profile |
 | `Mod+Ctrl+P` | Save the current display layout as a profile |
 | `Super+Alt+S` | Screen reader (orca) on/off |

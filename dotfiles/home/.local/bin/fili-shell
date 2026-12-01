@@ -8,6 +8,7 @@
 # fili-shell bar check                             state of the modules of the running bars, as JSON (code 1 without a reply in 5 s)
 # fili-shell notification dnd on|off|toggle         do not disturb
 # fili-shell notification dismiss-all | dismiss SUMMARY | center (opens/closes the fili-notification-center)
+# fili-shell notification act                       newest bubble: copies its code, else what a click does
 # fili-shell panel network|audio|bluetooth|power|monitor|keyboard|display|close   opens/closes a fili-panel (under its module)
 # fili-shell panel toggle                           reopens the last fili-panel or closes (Mod+A, keyboard navigation)
 # fili-shell notification history                   history as JSON (fields of makoctl history -j)
@@ -43,7 +44,7 @@ request() {
     cat "$r"
     rm -f "$r"
 }
-usage() { sed -n '6,26p' "$0" >&2; exit 2; }
+usage() { sed -n '6,30p' "$0" >&2; exit 2; }
 
 case "$1 $2" in
     "bar refresh") shift 2; send "bar refresh $*"; exit 0 ;;
@@ -53,7 +54,7 @@ case "$1 $2" in
         send "bar check $r"
         timeout 5 cat "$r"; rc=$?; rm -f "$r"; [ "$rc" = 0 ]; exit ;;
     "notification dnd") send "notification dnd ${3:-toggle}"; exit 0 ;;
-    "notification dismiss-all"|"notification center") send "$1 $2"; exit 0 ;;
+    "notification dismiss-all"|"notification center"|"notification act") send "$1 $2"; exit 0 ;;
     "notification dismiss") send "notification dismiss $(printf '%s' "$3" | tr '\n' ' ')"; exit 0 ;;
     "panel "*) send "panel $2"; exit 0 ;;
     "notification history") request "notification history"; exit ;;

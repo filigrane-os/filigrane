@@ -3,7 +3,7 @@ pragma Singleton
 // written by the client ~/.local/bin/fili-shell or by the scripts:
 // bar refresh N...                      refreshes the fili-bar modules subscribed to N
 // bar check REPLY                      state of every module of every bar, as JSON (BarLayout.report, fili-bar check)
-// notification dnd on|off|toggle | dismiss-all | dismiss SUMMARY | center | history REPLY
+// notification dnd on|off|toggle | dismiss-all | act | dismiss SUMMARY | center | history REPLY
 // launcher open OPTIONS.json REPLY | launcher close REPLY      (fili-launcher)
 // panel NAME | close                   opens/closes a fili-panel
 // appmenu toggle | close               menu of the active application from the keyboard (AppMenu, Mod+F10)

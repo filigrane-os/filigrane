@@ -249,19 +249,14 @@ setup_trackpad() {
         fi
     done
     # On wake the T2 re-enumerates the keyboard/trackpad, and the trackpad can stay out of multitouch mode: clicks
-    # only, the pointer no longer moves (2026-12-01). Reloading hid_magicmouse sends it the multitouch switch again.
-    # In the background, once the trackpad is back (up to 15 s), so that the wake is not delayed; the keyboard is
-    # driven by hid_apple and is not touched.
+    # only, the pointer no longer moves (2026-12-01). Reloading hid_magicmouse sends it the multitouch switch again
+    # (t2-trackpad-reset, also in the menu: "Trackpad: Reset"). In the background, once the trackpad is back (up to
+    # 15 s), so that the wake is not delayed.
+    install -m 0755 "$HERE/t2-trackpad-reset" /usr/local/bin/t2-trackpad-reset
     mkdir -p /etc/zzz.d/resume
     cat > /etc/zzz.d/resume/20-t2-trackpad <<'EOF'
 #!/bin/sh
-(
-    i=0
-    while [ $i -lt 30 ] && ! ls /sys/bus/hid/drivers/magicmouse/ 2>/dev/null | grep -q '05AC:027E'; do sleep 0.5; i=$((i + 1)); done
-    sleep 1
-    modprobe -r hid_magicmouse && modprobe hid_magicmouse
-    logger -t sleeplog "resume trackpad reloaded ($?)"
-) >/dev/null 2>&1 &
+/usr/local/bin/t2-trackpad-reset --wait >/dev/null 2>&1 &
 exit 0
 EOF
     chmod 755 /etc/zzz.d/resume/20-t2-trackpad

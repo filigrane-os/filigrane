@@ -141,6 +141,17 @@ Singleton {
         else
             n.dismiss();
     }
+    // Newest bubble, from the keyboard (Mod+Alt+B): copies its verification code, else does what a click does (opens
+    // the screenshot, the default action, the window of the app)
+    function actNewest() {
+        const p = popups[popups.length - 1];
+        if (!p)
+            return;
+        if (codeOf(p.n.summary, p.n.body))
+            answer(p.n, "copy-code");
+        else
+            activate(p.n);
+    }
     function dismissAll() {
         for (const p of popups.slice())
             close(p.n, "dismiss");
@@ -225,6 +236,8 @@ Singleton {
                 notifs.dnd = args[0] === "on" ? true : args[0] === "off" ? false : !notifs.dnd;
             else if (name === "dismiss-all")
                 notifs.dismissAll();
+            else if (name === "act")
+                notifs.actNewest();
             else if (name === "dismiss") {
                 const s = args.join(" ");
                 const p = notifs.popups.find(p => p.n.summary === s);

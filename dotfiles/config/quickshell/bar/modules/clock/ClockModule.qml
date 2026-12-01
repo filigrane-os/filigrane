@@ -70,6 +70,8 @@ BarModule {
     MouseArea {
         id: clockMouse
         objectName: "clock"
+        // The calendar of this clock (read by the tests)
+        readonly property var calendar: cal
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton

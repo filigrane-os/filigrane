@@ -192,6 +192,10 @@ if want 'fili-restricted|bin/bar-update|bin/watch-void'; then
 # fili-restricted (updates of the restricted packages built with xbps-src)
 "$ROOT/tests/fili-shell/check-fili-restricted.sh" || exit 1
 fi
+if want 'hardware/mac-t2/(setup.sh|t2-trackpad-reset|dotfiles/config/menu)|check-t2-trackpad-reset'; then
+# T2 Mac: trackpad reset (resume hook and menu entry)
+"$ROOT/tests/fili-shell/check-t2-trackpad-reset.sh" || exit 1
+fi
 if want 'bin/bar-toggle|check-bar-toggle-rec'; then
 # Screen recording: the end notification opens the file in Cinema
 "$ROOT/tests/fili-shell/check-bar-toggle-rec.sh" || exit 1
