@@ -100,6 +100,7 @@ Reste **[À valider]** : la taille minimale des cibles, la prise en charge des t
 - Colonnes et valeurs alignées (chiffres à droite), en-têtes précis, sélection distincte du survol, parcours au clavier.
 - Liste longue : recherche, tri ou filtre ; état vide qui dit ce qui manque et comment commencer.
 - **Tout champ de recherche ou de filtre a une croix (×)** à droite, visible dès qu'il contient du texte : un clic l'efface, annule la recherche ou le filtre en cours et rend la vue complète ; Échap fait la même chose. Valable pour le champ de l'en-tête, un filtre de liste, une barre « chercher dans la vue » et les sélecteurs à recherche (emoji, aller à…). **[Filigrane]**
+- **Sélection en bloc : Ctrl + glisser** sur tout texte sélectionnable en lecture (document, aperçu, message, journal, terminal) sélectionne seulement le texte dans le rectangle, ligne par ligne (une colonne d'un tableau, les messages d'un journal sans leurs heures). Le glisser simple reste la sélection habituelle ; un Ctrl+clic sans glisser reste un clic (lien) ; Ctrl+C copie, Échap ou un clic l'efface ; Copier de la fenêtre (menu de la barre, `ctl`) copie le bloc s'il y en a un. Composant `FiliBlockSelect` du kit pour un `TextEdit` ; une vue qui dessine son texte elle-même (PDF, terminal) le fait dans son moteur. Pas dans un champ éditable. **[Filigrane]**
 
 ## 10. Typographie
 
