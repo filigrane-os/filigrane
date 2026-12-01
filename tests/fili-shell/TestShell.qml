@@ -1692,6 +1692,22 @@ ShellRoot {
                 FiliTheme.accent = "inconnu";
                 ok(Qt.colorEqual(FiliTheme.voile, "#d2bf92"), "unknown accent: fall back to the default", String(FiliTheme.voile));
                 FiliTheme.accent = "default";
+                // Theme picker: a card per theme of `fili-theme list --json` (the distribution's and the user's), drawn in its
+                // own colours; the one in use is outlined; a click runs fili-theme use
+                const grid = t.find(FiliSettings.loaded, "themes");
+                ok(grid, "fili-settings appearance: theme picker present");
+                const sw = { background: "#1e1f22", surface: "#26272b", text: "#e6e7ea", accent: "#8ab4f8", border: "#3d3f45" };
+                grid.parent.themes = [
+                    { id: "filigrane", name: "Filigrane", description: "", modes: ["dark", "light"], user: false, current: true, dark: sw, light: sw },
+                    { id: "mine", name: "Mine", description: "", modes: ["dark"], user: true, current: false, dark: sw, light: sw }
+                ];
+                const cards = grid.children.filter(c => c.modelData !== undefined);
+                ok(cards.length === 2 && cards[0].on && !cards[1].on && Qt.colorEqual(cards[1].sw.background, "#1e1f22"),
+                   "fili-settings appearance: one card per theme, the one in use outlined", cards.length);
+                FiliTheme.ran = [];
+                grid.parent.pickTheme("mine");
+                ok(FiliTheme.ran.length === 1 && /\/fili-theme use 'mine'$/.test(FiliTheme.ran[0]), "fili-settings appearance: picking a theme runs fili-theme use", JSON.stringify(FiliTheme.ran));
+                ok(!t.find(FiliSettings.loaded, "theme-missing").visible, "fili-settings appearance: no missing-theme notice for Filigrane");
                 FiliSettings.close();
             },
             // fili-settings appearance, system font and headless apps: the choices run fili-theme (written to theme.toml)

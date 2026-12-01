@@ -1,4 +1,6 @@
-// Settings page "Appearance" (fili-settings): the interface font of the system, the accent colour and the headers of the fili-* windows.
+// Settings page "Appearance" (fili-settings): the named theme (docs/themes.md: the distribution's and the user's, from
+// `fili-theme list --json`, a card each drawn from its own colours), the interface font of the system, the accent colour
+// and the headers of the fili-* windows.
 // Both are written into ~/.config/filigrane/theme.toml by `fili-theme font` and `fili-theme header` (the file can be
 // edited by hand: [theme] font, [window] header); the shell, GTK, Chrome and the fili-* applications follow it live.
 import QtQuick
@@ -34,6 +36,37 @@ ColumnLayout {
         FiliTheme.run(FiliTheme.bin + "/fili-theme footer " + (on ? "on" : "off"));
     }
 
+    // Themes offered (`fili-theme list --json`): the distribution's and the user's (~/.config/filigrane/themes/), each with
+    // the swatches of both modes; the one in use is FiliTheme.baseId (re-read from theme.toml)
+    property var themes: []
+    readonly property string themesDir: FiliTheme.configDir + "/themes"
+    function pickTheme(id) {
+        FiliTheme.run(FiliTheme.bin + "/fili-theme use '" + id + "'");
+    }
+    function listThemes() {
+        themeList.running = false;
+        themeList.running = !FiliTheme.testing;
+    }
+    Process {
+        id: themeList
+        running: !FiliTheme.testing
+        command: [FiliTheme.bin + "/fili-theme", "list", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    view.themes = JSON.parse(text);
+                } catch (e) {
+                    view.themes = [];
+                }
+            }
+        }
+    }
+    // A theme added or removed by hand shows up the next time the page is opened, or after "Open the folder"
+    Connections {
+        target: FiliTheme
+        function onBaseIdChanged() { view.listThemes(); }
+    }
+
     Process {
         running: !FiliTheme.testing
         command: [FiliTheme.bin + "/fili-theme", "fonts"]
@@ -50,12 +83,126 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: FiliI18n.tr("The look of the system and its applications: font, accent colour, and how windows are drawn (header and footer).")
+        text: FiliI18n.tr("The look of the system and its applications: theme, font, accent colour, and how windows are drawn (header and footer).")
         color: FiliTheme.brume2
         font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
     }
 
-    PanelSection { divided: false; text: FiliI18n.tr("SYSTEM FONT") }
+    PanelSection { divided: false; text: FiliI18n.tr("THEME") }
+    Flow {
+        id: themeGrid
+        objectName: "themes"
+        Layout.fillWidth: true
+        spacing: FiliTheme.space2
+        readonly property int cols: Math.max(1, Math.floor((width + spacing) / (132 + spacing)))
+        readonly property real cell: (width - (cols - 1) * spacing) / cols
+        Repeater {
+            model: view.themes
+            Rectangle {
+                id: card
+                required property var modelData
+                readonly property bool on: modelData.id === FiliTheme.baseId || (modelData.id === "filigrane" && !FiliTheme.baseFound)
+                // The swatches of the mode in use (a theme that does not draw it shows the reference colours)
+                readonly property var sw: (FiliTheme.light ? modelData.light : modelData.dark) || ({})
+                width: themeGrid.cell
+                height: preview.height + label.implicitHeight + FiliTheme.space2 * 2
+                radius: FiliTheme.radiusControl
+                color: area.containsMouse ? FiliTheme.nuit3 : "transparent"
+                border { width: on ? 2 : 0; color: FiliTheme.voile }
+                activeFocusOnTab: true
+                Keys.onReturnPressed: view.pickTheme(modelData.id)
+                Keys.onSpacePressed: view.pickTheme(modelData.id)
+                Accessible.role: Accessible.RadioButton
+                Accessible.checked: on
+                Accessible.name: modelData.name
+                Accessible.description: modelData.description
+                // A miniature window in the theme's own colours: sidebar, two lines of text, a selected row, the accent button
+                Rectangle {
+                    id: preview
+                    anchors { top: parent.top; left: parent.left; right: parent.right; margins: FiliTheme.space2 }
+                    height: width * 0.62
+                    radius: FiliTheme.radiusControl
+                    color: card.sw.background || FiliTheme.nuit
+                    border { width: 1; color: card.sw.border || FiliTheme.border }
+                    clip: true
+                    Rectangle {
+                        anchors { top: parent.top; bottom: parent.bottom; left: parent.left; margins: 1 }
+                        width: parent.width * 0.3
+                        radius: FiliTheme.radiusControl - 1
+                        color: card.sw.surface || FiliTheme.nuit2
+                    }
+                    Column {
+                        x: parent.width * 0.3 + FiliTheme.space2
+                        y: FiliTheme.space2
+                        width: parent.width * 0.7 - FiliTheme.space2 * 2
+                        spacing: FiliTheme.space1
+                        Rectangle { width: parent.width * 0.8; height: 4; radius: 2; color: card.sw.text || FiliTheme.brume }
+                        Rectangle { width: parent.width * 0.55; height: 4; radius: 2; color: card.sw.text || FiliTheme.brume; opacity: 0.55 }
+                        Rectangle { width: parent.width; height: 8; radius: 2; color: card.sw.text || FiliTheme.brume; opacity: 0.12 }
+                    }
+                    Rectangle {
+                        anchors { right: parent.right; bottom: parent.bottom; margins: FiliTheme.space2 }
+                        width: parent.width * 0.26
+                        height: 9
+                        radius: 4
+                        color: card.sw.accent || FiliTheme.voile
+                    }
+                }
+                Text {
+                    id: label
+                    anchors { top: preview.bottom; topMargin: FiliTheme.space1; left: parent.left; right: parent.right; leftMargin: FiliTheme.space2; rightMargin: FiliTheme.space2 }
+                    text: card.modelData.name + (card.modelData.user ? "  ·  " + FiliI18n.tr("Yours") : "")
+                    color: card.on ? FiliTheme.brume : FiliTheme.brume2
+                    elide: Text.ElideRight
+                    font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall; weight: card.on ? FiliTheme.weightAccent : Font.Normal }
+                }
+                FocusRing { shown: card.activeFocus }
+                MouseArea {
+                    id: area
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: view.pickTheme(card.modelData.id)
+                }
+            }
+        }
+    }
+    Text {
+        objectName: "theme-missing"
+        visible: !FiliTheme.baseFound
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: FiliI18n.tr("The theme %1 cannot be found: the Filigrane look is used.", FiliTheme.baseId)
+        color: FiliTheme.sable
+        font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+    }
+    Text {
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: FiliI18n.tr("A theme sets the colours, the accent, the fonts and the corners of the whole system. Your own changes in theme.toml stay on top of it. Put your themes in the folder below (fili-theme new NAME makes a copy to edit).")
+        color: FiliTheme.brume2
+        font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+    }
+    PanelButton {
+        objectName: "theme-folder"
+        label: FiliI18n.tr("Open the folder of your themes")
+        onClicked: {
+            FiliTheme.run("mkdir -p '" + view.themesDir + "' && xdg-open '" + view.themesDir + "'");
+            view.listThemes();
+        }
+    }
+    PanelButton {
+        objectName: "theme-edit"
+        label: FiliI18n.tr("Edit my changes…")
+        onClicked: FiliTheme.run("mkdir -p '" + FiliTheme.configDir + "' && touch '" + FiliTheme.configDir + "/theme.toml' && xdg-open '" + FiliTheme.configDir + "/theme.toml'")
+    }
+    PanelButton {
+        objectName: "theme-reset"
+        label: FiliI18n.tr("Reset my changes")
+        onClicked: FiliTheme.run(FiliTheme.bin + "/fili-theme reset")
+    }
+
+    PanelSection { text: FiliI18n.tr("SYSTEM FONT") }
     PanelSelect {
         objectName: "font"
         Layout.fillWidth: true

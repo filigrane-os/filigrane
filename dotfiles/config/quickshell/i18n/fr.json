@@ -270,7 +270,6 @@
  "SIZE": "TAILLE",
  "The screens plugged in: where each one sits next to the others, its resolution, scale and rotation. Drag a screen in the drawing to move it.": "Les écrans branchés: la place de chacun par rapport aux autres, sa résolution, son échelle et sa rotation. Faites glisser un écran dans le dessin pour le déplacer.",
  "A workspace is a virtual desktop: a set of windows you switch to as a whole. Choose how they are numbered across your screens and which workspace each application opens on.": "Un espace de travail est un bureau virtuel: un ensemble de fenêtres où l'on passe d'un bloc. Choisissez comment ils sont numérotés entre vos écrans et sur quel espace chaque application s'ouvre.",
- "The look of the system and its applications: font, accent colour, and how windows are drawn (header and footer).": "L'aspect du système et de ses applications: police, couleur d'accent et dessin des fenêtres (en-tête et pied de page).",
  "Casier is the file manager (fili-file). Choose how it starts.": "Casier est le gestionnaire de fichiers (fili-file). Choisissez comment il démarre.",
  "Passerelle is the bar of the screen: the menu of the active application, the clock, the battery, the network... each one a module. Choose where it sits and how it looks, then which modules it shows.": "Passerelle est la barre de l'écran: le menu de l'application active, l'horloge, la batterie, le réseau... chacun est un module. Choisissez où elle se place et son aspect, puis les modules qu'elle affiche.",
  "What the computer does when you stop using it: lock, turn the screen off, sleep. Each step waits for its own time without activity; plugged in and on battery have their own times, and the right ones apply by themselves when you plug or unplug. Caffeine, in the power panel, pauses them all.": "Ce que fait l'ordinateur quand vous ne l'utilisez plus: verrouiller, éteindre l'écran, se mettre en veille. Chaque étape attend son propre délai sans activité; sur secteur et sur batterie les délais sont distincts et les bons s'appliquent seuls quand on branche ou débranche. La caféine, dans le panneau d'alimentation, les suspend tous.",
@@ -425,5 +424,13 @@
  "Not active yet: unlock once with your password after this restart, then the sign and the fingerprint work.": "Pas encore actif : déverrouillez une fois avec votre mot de passe après ce redémarrage, ensuite le signe et l’empreinte fonctionnent.",
  "Paused after too many failed attempts: unlock once with your password.": "En pause après trop d’essais manqués : déverrouillez une fois avec votre mot de passe.",
  "Paused: your password was not typed for 48 hours. Unlock once with it.": "En pause : votre mot de passe n’a pas été tapé depuis 48 heures. Déverrouillez une fois avec.",
- "Copy %1": "Copier %1"
+ "Copy %1": "Copier %1",
+ "THEME": "THÈME",
+ "Yours": "Le vôtre",
+ "The theme %1 cannot be found: the Filigrane look is used.": "Le thème %1 est introuvable : l’apparence de Filigrane est utilisée.",
+ "A theme sets the colours, the accent, the fonts and the corners of the whole system. Your own changes in theme.toml stay on top of it. Put your themes in the folder below (fili-theme new NAME makes a copy to edit).": "Un thème règle les couleurs, l’accent, les polices et les arrondis de tout le système. Vos propres réglages de theme.toml restent par-dessus. Placez vos thèmes dans le dossier ci-dessous (fili-theme new NOM en fait une copie à modifier).",
+ "Open the folder of your themes": "Ouvrir le dossier de vos thèmes",
+ "Edit my changes…": "Modifier mes réglages…",
+ "Reset my changes": "Effacer mes réglages",
+ "The look of the system and its applications: theme, font, accent colour, and how windows are drawn (header and footer).": "L'aspect du système et de ses applications: thème, police, couleur d'accent et dessin des fenêtres (en-tête et pied de page)."
 }
