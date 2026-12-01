@@ -1110,6 +1110,28 @@ ShellRoot {
                 d.choosingZone = true;
                 d.setZone("Asia/Tokyo");
                 ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-region zone-set Asia/Tokyo" && d.zone === "Asia/Tokyo" && !d.choosingZone, "fili-settings region: the time zone is changed", JSON.stringify(FiliTheme.ran));
+                // Date and time: automatic time zone hides the manual choice, network time off shows the date and time fields
+                FiliTheme.ran = [];
+                t.find(d, "auto-zone").press();
+                ok(FiliTheme.ran[0] === "auto on" && d.autoZone && !t.find(d, "zone-change").visible, "fili-settings region: automatic time zone", JSON.stringify(FiliTheme.ran));
+                d.autoZone = false;
+                d.ntp = true;
+                ok(!t.find(d, "manual-date").visible, "fili-settings region: no date fields while network time is on");
+                FiliTheme.ran = [];
+                t.find(d, "ntp").press();
+                ok(FiliTheme.ran[0] === "ntp off", "fili-settings region: network time switched off", JSON.stringify(FiliTheme.ran));
+                d.ntp = false;
+                ok(t.find(d, "manual-date").visible && /^\d{4}-\d{2}-\d{2}$/.test(t.find(d, "manual-date").text), "fili-settings region: date fields filled with now", t.find(d, "manual-date").text);
+                t.find(d, "manual-date").text = "2026-12-24";
+                t.find(d, "manual-time").text = "9:05";
+                FiliTheme.ran = [];
+                d.setManual();
+                ok(FiliTheme.ran[0] === "time-set 2026-12-24 09:05", "fili-settings region: time-set with the typed date", JSON.stringify(FiliTheme.ran));
+                t.find(d, "manual-time").text = "later";
+                FiliTheme.ran = [];
+                d.setManual();
+                ok(FiliTheme.ran.length === 0, "fili-settings region: a wrong time is not sent", JSON.stringify(FiliTheme.ran));
+                d.ntp = true;
                 FiliSettings.close();
             },
             // fili-settings default applications: a choice runs fili-defaults set and the page shows it at once
@@ -1714,6 +1736,23 @@ ShellRoot {
                 const secs = FiliPanel.loaded.children.filter(c => c.isSection === true && c.visible);
                 ok(secs.length > 1 && secs[0].first && secs.slice(1).every(s => !s.first), "fili-panel: rule between sections, not before the first", secs.map(s => s.first).join(","));
                 FiliPanel.close();
+            },
+            // Clock: `fili-shell clock` (new time zone) takes the time again at once; an all-day event of the calendar is
+            // labelled in the text font and as wide as its label (it was cut to 40 px, under the title)
+            () => {
+                const clk = t.find(t.bar.contentItem, "clock").parent;
+                clk.now = new Date(2000, 0, 1);
+                FiliShell.command("clock", "sync", []);
+                ok(clk.now.getFullYear() > 2000, "clock: fili-shell clock takes the time again", String(clk.now));
+                clk.now = new Date(2000, 0, 1);
+                clk.sync();
+                ok(clk.now.getFullYear() > 2000, "clock: the check every 10 s catches a stale minute (after a sleep)", String(clk.now));
+                const c = t.find(t.bar.contentItem, "clock").calendar;
+                const key = c.iso(c.selectedDay);
+                c.byDay = { [key]: [{ id: "e1", all_day: true, title: "Birthday", start: key }] };
+                const when = t.find(c.contentItem, "event-when");
+                ok(when !== null && when.text === FiliI18n.tr("All day") && when.font.family !== FiliTheme.mono && when.width >= when.implicitWidth - 0.5, "fili-calendar: all-day label in the text font, not cut", when ? when.font.family + " " + when.width + "/" + when.implicitWidth : "missing");
+                c.byDay = {};
             },
             // World clock of the calendar ([modules.clock] world): labels, day and gap with the local time
             () => {

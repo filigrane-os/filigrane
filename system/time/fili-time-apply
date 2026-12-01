@@ -1,0 +1,38 @@
+#!/bin/sh
+# Root helper of Settings > Region (fili-region): network time and manual date and time. Called through pkexec, polkit
+# action org.filigrane.time.apply (an administrator password, remembered for a few minutes).
+# fili-time-apply ntp on|off                   start or stop chronyd, and keep it so at boot
+# fili-time-apply set "YYYY-MM-DD HH:MM[:SS]"  set the clock (network time must be off: chronyd would undo it), then the
+#                                              hardware clock
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+svdir=/etc/runit/runsvdir/default
+usage() { echo 'usage: fili-time-apply ntp on|off | set "YYYY-MM-DD HH:MM[:SS]"' >&2; exit 2; }
+case "${1:-}" in
+ntp)
+    case "${2:-}" in
+    on)
+        [ -d /etc/sv/chronyd ] || { echo "chronyd is not installed" >&2; exit 1; }
+        ln -sfn /etc/sv/chronyd "$svdir/chronyd"
+        ;;
+    off)
+        if [ -L "$svdir/chronyd" ]; then
+            sv down /var/service/chronyd 2> /dev/null || true
+            rm -f "$svdir/chronyd"
+        fi
+        ;;
+    *) usage ;;
+    esac
+    ;;
+set)
+    v="${2:-}"
+    printf '%s\n' "$v" | grep -Eqx '[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}(:[0-9]{2})?' || { echo "not a date: $v" >&2; exit 1; }
+    if [ -L /var/service/chronyd ]; then
+        echo "network time is on: turn it off first" >&2
+        exit 1
+    fi
+    date -s "$v" > /dev/null
+    hwclock --systohc 2> /dev/null || true
+    ;;
+*) usage ;;
+esac

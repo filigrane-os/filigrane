@@ -6,3 +6,5 @@ backup:1440:watch-backup:
 budget:720:budget:check --notify
 # Captive portal (hotel, train Wi-Fi): bar warning and a Sign In notification, tested when the network comes back
 captive:online:captive-portal:check
+# Automatic time zone (Settings > Region): asked to the network each time it comes back, nothing when it is off
+timezone:online:fili-region:auto-check

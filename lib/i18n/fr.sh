@@ -25,7 +25,16 @@ _t_lookup() {
     'the time zone was not changed') _t_fmt='le fuseau horaire n'\''a pas été changé' ;;
     'Time zone: %s') _t_fmt='Fuseau horaire: %s' ;;
     'Open applications may need a restart to show the new time.') _t_fmt='Les applications ouvertes demandent peut-être un redémarrage pour afficher la nouvelle heure.' ;;
-    'usage: fili-region [get|list|set LOCALE|zone|zones|zone-set ZONE]') _t_fmt='usage: fili-region [get|list|set LOCALE|zone|zones|zone-set ZONE]' ;;
+    'usage: fili-region [get|list|set LOCALE|zone|zones|zone-set ZONE|time|auto on|off|auto-check|ntp [on|off]|time-set DATE]') _t_fmt='usage: fili-region [get|list|set LOCALE|zone|zones|zone-set ZONE|time|auto on|off|auto-check|ntp [on|off]|time-set DATE]' ;;
+    'usage: fili-region auto on|off') _t_fmt='usage: fili-region auto on|off' ;;
+    'usage: fili-region ntp [on|off]') _t_fmt='usage: fili-region ntp [on|off]' ;;
+    'usage: fili-region time-set "YYYY-MM-DD HH:MM"') _t_fmt='usage: fili-region time-set "AAAA-MM-JJ HH:MM"' ;;
+    'automatic time zone: no answer from the network') _t_fmt='fuseau horaire automatique: pas de réponse du réseau' ;;
+    'Set automatically from the network.') _t_fmt='Réglé automatiquement d'\''après le réseau.' ;;
+    'the network time was not changed') _t_fmt='l'\''heure réseau n'\''a pas été changée' ;;
+    'not a date: %s') _t_fmt='date invalide: %s' ;;
+    'network time is on: turn it off first') _t_fmt='l'\''heure réseau est active: la désactiver d'\''abord' ;;
+    'the date was not changed') _t_fmt='la date n'\''a pas été changée' ;;
     'usage: fili-defaults editor-add DESKTOP_ID | --command COMMAND [NAME]') _t_fmt='usage: fili-defaults editor-add DESKTOP_ID | --command COMMAND [NAME]' ;;
     'usage: fili-defaults editor-rm DESKTOP_ID') _t_fmt='usage: fili-defaults editor-rm DESKTOP_ID' ;;
     'Editor added') _t_fmt='Éditeur ajouté' ;;
@@ -450,6 +459,7 @@ _t_lookup() {
     'Windows: go to') _t_fmt='Fenêtres: aller à' ;;
     'Notifications: on/off') _t_fmt='Notifications: activer/couper' ;;
     'Notifications: close all') _t_fmt='Notifications: fermer toutes' ;;
+    'Notifications: open the newest (copies a code)') _t_fmt='Notifications: ouvrir la plus récente (copie un code)' ;;
     'Shortcuts help') _t_fmt='Aide des raccourcis' ;;
     'Open a Terminal: Aéroport') _t_fmt='Ouvrir un terminal: Aéroport' ;;
     'Join the video meeting (fili-cal join)') _t_fmt='Rejoindre la visio (fili-cal join)' ;;
@@ -459,7 +469,6 @@ _t_lookup() {
     'Filigrane is translated; dates and other apps stay in the system language until ./bootstrap.sh generates %s.') _t_fmt='Filigrane est traduit; les dates et les autres applications restent dans la langue du système tant que ./bootstrap.sh n'\''a pas généré %s.' ;;
     'New windows use it; restart open apps to switch them.') _t_fmt='Les nouvelles fenêtres l'\''utilisent; relancer les applications ouvertes pour les basculer.' ;;
     'Language: %s') _t_fmt='Langue: %s' ;;
-    'Notifications: open the newest (copies a code)') _t_fmt='Notifications: ouvrir la plus récente (copie un code)' ;;
     'No window with an application name has the focus.') _t_fmt='Aucune fenêtre avec un nom d'\''application n'\''a le focus.' ;;
     'Monitor of the window not found.') _t_fmt='Moniteur de la fenêtre introuvable.' ;;
     '%s now opens on %s.') _t_fmt='%s s'\''ouvre désormais sur %s.' ;;

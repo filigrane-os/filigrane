@@ -13,12 +13,40 @@ BarModule {
     implicitWidth: vertical ? FiliTheme.barWidth : clockText.implicitWidth + (clockIcon.visible ? clockIcon.implicitWidth + FiliTheme.labelGap : 0) + 2 * FiliTheme.pad
     implicitHeight: vertical ? clockText.implicitHeight + 2 * FiliTheme.barPadV + 4 : FiliTheme.barHeight
     SystemClock { id: clock; precision: SystemClock.Minutes }
+    // Time shown: the minute of SystemClock, checked again every 10 s. Its timer counts awake time only, so after a sleep
+    // the old minute stayed up to a minute; and a new time zone (fili-region, `fili-shell clock`) needs the dates of the
+    // JavaScript engine to be told (Date.timeZoneUpdated), else they keep the old offset.
+    property date now: new Date()
+    Connections {
+        target: clock
+        function onDateChanged() { clockItem.sync(); }
+    }
+    Timer {
+        interval: 10000
+        running: true
+        repeat: true
+        onTriggered: clockItem.sync()
+    }
+    Connections {
+        target: FiliShell
+        function onCommand(target, action, args) {
+            if (target === "clock") {
+                Date.timeZoneUpdated();
+                clockItem.now = new Date();
+            }
+        }
+    }
+    function sync() {
+        const d = new Date();
+        if (Qt.formatDateTime(d, "yyyyMMddHHmm") !== Qt.formatDateTime(now, "yyyyMMddHHmm"))
+            now = d;
+    }
     // Running timer or stopwatch (bar-timer, state read by BarState): replaces the date
     readonly property var timerState: BarState.timer
     readonly property bool timing: timerState["class"] !== "idle"
     // Hover card: date, time, time zone, week, then the next agenda events (BarState.agenda)
     readonly property var card: {
-        const d = clock.date;
+        const d = clockItem.now;
         const off = -d.getTimezoneOffset();
         const hm = n => String(n).padStart(2, "0");
         const utc = "UTC" + (off < 0 ? "−" : "+") + hm(Math.floor(Math.abs(off) / 60)) + ":" + hm(Math.abs(off) % 60);
@@ -61,7 +89,7 @@ BarModule {
         anchors.centerIn: parent
         anchors.horizontalCenterOffset: clockIcon.visible ? (clockIcon.implicitWidth + FiliTheme.labelGap) / 2 : 0
         horizontalAlignment: Text.AlignHCenter
-        text: clockItem.timing ? (clockItem.vertical ? clockItem.timerState.text.trim() : clockItem.timerState.text) : clockItem.vertical ? FiliI18n.locale.toString(clock.date, "HH:mm") + "\n" + FiliI18n.locale.toString(clock.date, "dd MMM") : clockItem.compact ? FiliI18n.locale.toString(clock.date, "HH:mm") : FiliI18n.locale.toString(clock.date, "ddd dd MMM  HH:mm")
+        text: clockItem.timing ? (clockItem.vertical ? clockItem.timerState.text.trim() : clockItem.timerState.text) : clockItem.vertical ? FiliI18n.locale.toString(clockItem.now, "HH:mm") + "\n" + FiliI18n.locale.toString(clockItem.now, "dd MMM") : clockItem.compact ? FiliI18n.locale.toString(clockItem.now, "HH:mm") : FiliI18n.locale.toString(clockItem.now, "ddd dd MMM  HH:mm")
         color: !clockItem.timing ? FiliTheme.barText : clockItem.timerState["class"] === "done" ? FiliTheme.cendre : FiliTheme.barText
         // Fixed-width digits: the clock does not shift every second
         font.family: clockItem.timing ? FiliTheme.mono : FiliTheme.font
@@ -132,6 +160,6 @@ BarModule {
     FiliCalendar {
         id: cal
         anchor.item: clockItem
-        today: clock.date
+        today: clockItem.now
     }
 }

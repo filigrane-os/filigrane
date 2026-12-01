@@ -1,0 +1,21 @@
+#!/bin/sh
+# Root helper: set the time zone of the system (/etc/localtime, and TIMEZONE of /etc/rc.conf for the next boot).
+# Called through pkexec by fili-region (Settings > Region, and the automatic time zone): the polkit action
+# org.filigrane.time.zone lets the active session do it without a password, as a laptop that travels needs. Only a zone
+# of the zoneinfo folder is accepted, nothing else is touched.
+set -eu
+PATH=/usr/bin:/bin
+zoneinfo=/usr/share/zoneinfo
+z="${1:-}"
+case "$z" in
+'' | *[!A-Za-z0-9_+/-]* | /* | *..*) echo "not a time zone: $z" >&2; exit 1 ;;
+esac
+[ -f "$zoneinfo/$z" ] || { echo "not a time zone: $z" >&2; exit 1; }
+ln -sfn "$zoneinfo/$z" /etc/localtime
+if [ -f /etc/rc.conf ]; then
+    if grep -q '^TIMEZONE=' /etc/rc.conf; then
+        sed -i "s|^TIMEZONE=.*|TIMEZONE=\"$z\"|" /etc/rc.conf
+    else
+        printf 'TIMEZONE="%s"\n' "$z" >> /etc/rc.conf
+    fi
+fi

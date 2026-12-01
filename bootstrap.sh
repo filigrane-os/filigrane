@@ -290,6 +290,11 @@ setup_system() {
     for list in $(service_lists); do
         [ -f "$list" ] || continue
         for svc in $(read_list "$list"); do
+            # Network time turned off in Settings > Region (fili-region ntp off writes NTP="no" in the personal layer)
+            if [ "$svc" = chronyd ] && [ "${NTP:-yes}" = no ]; then
+                $SUDO rm -f /etc/runit/runsvdir/default/chronyd
+                continue
+            fi
             if [ -d "/etc/sv/$svc" ]; then
                 $SUDO ln -sfn "/etc/sv/$svc" "/etc/runit/runsvdir/default/$svc"
             else
@@ -315,6 +320,11 @@ setup_system() {
     # Administrator confirmation (polkit action of the helper, PAM service of polkit): asked by the fili-shell (FiliPolkit.qml)
     $SUDO install -Dm644 "$ROOT/system/polkit/org.filigrane.firewall.policy" /usr/share/polkit-1/actions/org.filigrane.firewall.policy
     $SUDO install -Dm644 "$ROOT/system/pam/polkit-1" /etc/pam.d/polkit-1
+    # Date and time of Settings > Region (fili-region): time zone without a password, network time and manual date
+    # with one
+    $SUDO install -Dm755 "$ROOT/system/time/fili-time-zone" /usr/local/bin/fili-time-zone
+    $SUDO install -Dm755 "$ROOT/system/time/fili-time-apply" /usr/local/bin/fili-time-apply
+    $SUDO install -Dm644 "$ROOT/system/polkit/org.filigrane.time.policy" /usr/share/polkit-1/actions/org.filigrane.time.policy
     for svc in iptables ip6tables; do
         $SUDO ln -sfn "/etc/sv/$svc" "/etc/runit/runsvdir/default/$svc"
     done
