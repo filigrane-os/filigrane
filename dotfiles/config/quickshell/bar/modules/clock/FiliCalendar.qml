@@ -159,8 +159,8 @@ PopupWindow {
     anchor.margins.bottom: FiliTheme.popupGap("bottom", FiliTheme.barEdge, FiliTheme.popupSpace)
     anchor.margins.left: FiliTheme.popupGap("left", FiliTheme.barEdge, FiliTheme.popupSpace)
     anchor.margins.right: FiliTheme.popupGap("right", FiliTheme.barEdge, FiliTheme.popupSpace)
-    implicitWidth: 260
-    implicitHeight: 288 + 60 + 2 * FiliTheme.space1 + 22 + listRows * 24 + (dayEvents.length > 4 ? 16 : 0) + FiliTheme.space1
+    implicitWidth: 280
+    implicitHeight: 306 + 60 + 2 * FiliTheme.space1 + 22 + listRows * 24 + (dayEvents.length > 4 ? 16 : 0) + FiliTheme.space1
         + (worldTimes.length > 0 ? 5 + FiliTheme.space1 + worldTimes.length * (22 + FiliTheme.space1) : 0)
     color: "transparent"
 
@@ -254,8 +254,10 @@ PopupWindow {
                         // One dot for each of the first three events of the day: the days that have something are seen at once
                         Row {
                             visible: dayCell.count > 0 && dayCell.model.month === grid.month
-                            // Under the baseline of the digits, apart from them, whatever the height of the cell
-                            anchors { horizontalCenter: parent.horizontalCenter; top: dayText.baseline; topMargin: 4 }
+                            // Under the baseline of the digits, apart from them, whatever the height of the cell; centred on
+                            // the ink of the digits (a "1" or a "4" does not fill its advance evenly), on a whole pixel
+                            x: Math.round(dayText.x + ink.tightBoundingRect.x + ink.tightBoundingRect.width / 2 - width / 2)
+                            anchors { top: dayText.baseline; topMargin: 4 }
                             spacing: 2
                             Repeater {
                                 model: Math.min(3, dayCell.count)
@@ -271,6 +273,11 @@ PopupWindow {
                         }
                         // Never moved by the dots (they sit in the space under the digits): the rows stay aligned. Raised a little
                         // so that digits and dots together are centred in the cell
+                        TextMetrics {
+                            id: ink
+                            text: dayText.text
+                            font: dayText.font
+                        }
                         Text {
                             id: dayText
                             anchors.centerIn: parent

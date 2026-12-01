@@ -546,7 +546,8 @@ ShellRoot {
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "done", attention: true, window: 7 }, { id: "b", state: "idle" }] }, null, {}).text.endsWith(" DONE"), "BarState: AI agent, turn finished (DONE)");
             },
             wait(() => t.shell('echo "S $(( $(date +%s) - 65 ))" > "$XDG_RUNTIME_DIR/bar-timer"; : > "$XDG_RUNTIME_DIR/bar-tray-open"'),
-                 () => BarState.timerFile.kind === "S" && BarState.trayOpen),
+                 // Until the 1 s tick has read the file (the second is the one of the previous tick before it)
+                 () => BarState.timerFile.kind === "S" && BarState.trayOpen && / 01:0[3-9]$/.test(BarState.timer.text)),
             () => {
                 ok(/ 01:0[3-9]$/.test(BarState.timer.text), "BarState: stopwatch read from bar-timer (FileView)", BarState.timer.text);
                 const h = t.find(t.bar.contentItem, "tray-handle");
