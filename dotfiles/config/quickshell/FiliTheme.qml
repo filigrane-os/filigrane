@@ -291,6 +291,14 @@ Singleton {
     function barGap(side, px) {
         return barEdge === side ? px : 0;
     }
+    // anchor.margins of a popup opened beside an item of the bar on `edge` (the taskbar passes its own), `px` away from it.
+    // Quickshell removes the margins from the anchor rect: only a negative margin on the side the popup opens on moves it
+    // away (a positive one on the bar's side changes nothing, the popup then touches the bar)
+    function popupGap(side, edge, px) {
+        return ({ top: "bottom", bottom: "top", left: "right", right: "left" })[edge] === side ? -px : 0;
+    }
+    // Gap (px) between a popup of the bar and the bar, the same as the fili-panels (FiliPanel)
+    readonly property int popupSpace: 6
     // Edges and gravity of a popup opened beside an item of the bar (or of the taskbar: edge = its edge): away from it
     function popupEdgesFor(edge) {
         return edge === "top" ? Edges.Bottom : edge === "bottom" ? Edges.Top : edge === "left" ? Edges.Right : Edges.Left;

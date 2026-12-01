@@ -155,12 +155,12 @@ PopupWindow {
     }
     anchor.edges: FiliTheme.popupEdges
     anchor.gravity: FiliTheme.popupEdges
-    anchor.margins.top: FiliTheme.barGap("top", 4)
-    anchor.margins.bottom: FiliTheme.barGap("bottom", 4)
-    anchor.margins.left: FiliTheme.barGap("left", 4)
-    anchor.margins.right: FiliTheme.barGap("right", 4)
+    anchor.margins.top: FiliTheme.popupGap("top", FiliTheme.barEdge, FiliTheme.popupSpace)
+    anchor.margins.bottom: FiliTheme.popupGap("bottom", FiliTheme.barEdge, FiliTheme.popupSpace)
+    anchor.margins.left: FiliTheme.popupGap("left", FiliTheme.barEdge, FiliTheme.popupSpace)
+    anchor.margins.right: FiliTheme.popupGap("right", FiliTheme.barEdge, FiliTheme.popupSpace)
     implicitWidth: 260
-    implicitHeight: 276 + 60 + 2 * FiliTheme.space1 + 22 + listRows * 24 + (dayEvents.length > 4 ? 16 : 0) + FiliTheme.space1
+    implicitHeight: 288 + 60 + 2 * FiliTheme.space1 + 22 + listRows * 24 + (dayEvents.length > 4 ? 16 : 0) + FiliTheme.space1
         + (worldTimes.length > 0 ? 5 + FiliTheme.space1 + worldTimes.length * (22 + FiliTheme.space1) : 0)
     color: "transparent"
 
@@ -171,7 +171,24 @@ PopupWindow {
         border.width: FiliTheme.borderWidth
         radius: FiliTheme.radiusWindow
         HoverHandler { id: hover }
-
+        // The software renderer draws a rounded rectangle's corners apart from its straight part: at a fractional scale
+        // (1.75: radius 17.5 px) a one-pixel slit stays between them, through which the screen shows. The cross
+        // between the four corners, painted again without radius, fills it
+        Rectangle {
+            objectName: "corner-fill"
+            x: parent.radius - 1
+            y: parent.border.width
+            width: parent.width - 2 * parent.radius + 2
+            height: parent.height - 2 * parent.border.width
+            color: parent.color
+        }
+        Rectangle {
+            x: parent.border.width
+            y: parent.radius - 1
+            width: parent.width - 2 * parent.border.width
+            height: parent.height - 2 * parent.radius + 2
+            color: parent.color
+        }
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: FiliTheme.space3
@@ -216,6 +233,8 @@ PopupWindow {
                 }
                 MonthGrid {
                     id: grid
+                    // Cells that touch (2 px apart): the frame of the selected day leaves room around its digits
+                    spacing: 2
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     locale: FiliI18n.locale
@@ -235,7 +254,8 @@ PopupWindow {
                         // One dot for each of the first three events of the day: the days that have something are seen at once
                         Row {
                             visible: dayCell.count > 0 && dayCell.model.month === grid.month
-                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
+                            // Under the baseline of the digits, apart from them, whatever the height of the cell
+                            anchors { horizontalCenter: parent.horizontalCenter; top: dayText.baseline; topMargin: 4 }
                             spacing: 2
                             Repeater {
                                 model: Math.min(3, dayCell.count)
@@ -249,9 +269,12 @@ PopupWindow {
                             onClicked: cal.selectedDay = dayCell.model.date
                             onDoubleClicked: cal.openAgenda(dayCell.model.date)
                         }
-                        // Never moved by the dots (they sit in the space under the digits): the rows stay aligned
+                        // Never moved by the dots (they sit in the space under the digits): the rows stay aligned. Raised a little
+                        // so that digits and dots together are centred in the cell
                         Text {
+                            id: dayText
                             anchors.centerIn: parent
+                            anchors.verticalCenterOffset: -2
                             text: parent.model.day
                             color: parent.isToday ? FiliTheme.voile : parent.model.month === grid.month ? FiliTheme.brume : FiliTheme.nuit4
                             font { family: FiliTheme.font; pixelSize: FiliTheme.size; weight: parent.isToday ? FiliTheme.weightAccent : Font.Normal }

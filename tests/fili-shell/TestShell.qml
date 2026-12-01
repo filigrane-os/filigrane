@@ -1796,6 +1796,28 @@ ShellRoot {
                    && rows[1].label === "St. John's" && rows[1].detail === "\u22124 h 30", "fili-calendar world clock: rows (label, tomorrow, gap)", JSON.stringify(rows));
                 BarLayout.parsed = Object.assign({}, BarLayout.parsed, { "modules.clock": {} });
             },
+            // Popups of the bar: a gap from the bar (Quickshell removes anchor.margins from the anchor rect: only a negative
+            // margin on the side the popup opens on moves it away); `fili-shell clock calendar` opens and closes the calendar;
+            // the rounded card of the calendar is filled again under its corners (slit at a fractional scale)
+            () => {
+                ok(FiliTheme.popupGap("bottom", "top", 6) === -6 && FiliTheme.popupGap("top", "top", 6) === 0
+                   && FiliTheme.popupGap("left", "right", 6) === -6 && FiliTheme.popupGap("right", "right", 6) === 0,
+                   "popups of the bar: negative margin on the side away from the bar only");
+                const c = t.find(t.bar.contentItem, "clock").calendar;
+                const away = ({ top: "bottom", bottom: "top", left: "right", right: "left" })[FiliTheme.barEdge];
+                ok(c.anchor.margins[away] === -FiliTheme.popupSpace && c.anchor.margins[FiliTheme.barEdge] === 0,
+                   "fili-calendar: opens " + FiliTheme.popupSpace + " px away from the bar", JSON.stringify([c.anchor.margins.top, c.anchor.margins.bottom]));
+                const tip = FiliTooltip.children.find(w => w.anchor !== undefined);
+                ok(!tip || tip.anchor.margins[away] === -FiliTheme.popupSpace, "fili-tooltip: opens away from the bar");
+                c.pinned = false;
+                c.visible = false;
+                FiliShell.command("clock", "calendar", []);
+                // (pinned: the popup itself is not mapped on the bench)
+                const opened = c.pinned;
+                FiliShell.command("clock", "calendar", []);
+                ok(opened && !c.pinned && !c.visible, "fili-shell clock calendar: opens then closes the calendar", String(opened) + " " + c.pinned);
+                ok(t.find(c.contentItem, "corner-fill") !== null, "fili-calendar: the cross under the rounded corners is painted again");
+            },
             // A single open panel: panel, pinned calendar and notification center close each other
             () => {
                 const cal = t.find(t.bar.contentItem, "clock");

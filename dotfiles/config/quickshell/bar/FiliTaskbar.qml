@@ -651,10 +651,10 @@ PanelWindow {
         anchor.item: win.menuAnchor
         anchor.edges: FiliTheme.popupEdgesFor(win.edge)
         anchor.gravity: FiliTheme.popupEdgesFor(win.edge)
-        anchor.margins.top: win.edge === "top" ? 6 : 0
-        anchor.margins.bottom: win.edge === "bottom" ? 6 : 0
-        anchor.margins.left: win.edge === "left" ? 6 : 0
-        anchor.margins.right: win.edge === "right" ? 6 : 0
+        anchor.margins.top: FiliTheme.popupGap("top", win.edge, FiliTheme.popupSpace)
+        anchor.margins.bottom: FiliTheme.popupGap("bottom", win.edge, FiliTheme.popupSpace)
+        anchor.margins.left: FiliTheme.popupGap("left", win.edge, FiliTheme.popupSpace)
+        anchor.margins.right: FiliTheme.popupGap("right", win.edge, FiliTheme.popupSpace)
         implicitWidth: Math.min(380, Math.max(180, mcol.implicitWidth + 2 * FiliTheme.space2))
         implicitHeight: mcol.implicitHeight + 2 * FiliTheme.space1
         color: "transparent"
@@ -712,10 +712,10 @@ PanelWindow {
         anchor.item: win.listAnchor
         anchor.edges: FiliTheme.popupEdgesFor(win.edge)
         anchor.gravity: FiliTheme.popupEdgesFor(win.edge)
-        anchor.margins.top: win.edge === "top" ? 6 : 0
-        anchor.margins.bottom: win.edge === "bottom" ? 6 : 0
-        anchor.margins.left: win.edge === "left" ? 6 : 0
-        anchor.margins.right: win.edge === "right" ? 6 : 0
+        anchor.margins.top: FiliTheme.popupGap("top", win.edge, FiliTheme.popupSpace)
+        anchor.margins.bottom: FiliTheme.popupGap("bottom", win.edge, FiliTheme.popupSpace)
+        anchor.margins.left: FiliTheme.popupGap("left", win.edge, FiliTheme.popupSpace)
+        anchor.margins.right: FiliTheme.popupGap("right", win.edge, FiliTheme.popupSpace)
         implicitWidth: Math.min(380, Math.max(180, col.implicitWidth + 2 * FiliTheme.space2))
         implicitHeight: col.implicitHeight + 2 * FiliTheme.space1
         color: "transparent"

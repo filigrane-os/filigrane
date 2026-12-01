@@ -73,10 +73,10 @@ Singleton {
         anchor.item: tip.target
         anchor.edges: FiliTheme.popupEdgesFor(tip.at)
         anchor.gravity: FiliTheme.popupEdgesFor(tip.at)
-        anchor.margins.top: tip.at === "top" ? 6 : 0
-        anchor.margins.bottom: tip.at === "bottom" ? 6 : 0
-        anchor.margins.left: tip.at === "left" ? 6 : 0
-        anchor.margins.right: tip.at === "right" ? 6 : 0
+        anchor.margins.top: FiliTheme.popupGap("top", tip.at, FiliTheme.popupSpace)
+        anchor.margins.bottom: FiliTheme.popupGap("bottom", tip.at, FiliTheme.popupSpace)
+        anchor.margins.left: FiliTheme.popupGap("left", tip.at, FiliTheme.popupSpace)
+        anchor.margins.right: FiliTheme.popupGap("right", tip.at, FiliTheme.popupSpace)
         implicitWidth: body.implicitWidth + 28
         implicitHeight: body.implicitHeight + 22
         color: "transparent"

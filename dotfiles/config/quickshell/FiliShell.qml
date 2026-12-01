@@ -15,6 +15,7 @@ pragma Singleton
 // switcher next|prev [app]               window switcher (FiliSwitcher, Mod+Tab / Alt+Tab, Mod+grave: current application)
 // lang reload                           re-reads the language chosen with fili-lang (FiliI18n)
 // clock sync                            the time zone changed (fili-region): the clock of the bar takes it (ClockModule)
+// clock calendar                        opens or closes the calendar of the clock (ClockModule)
 // reload
 // Read by bar-stats (apps/bar-stats, the only resident process of the shell), which copies these lines and mixes in its own:
 // stat NAME JSON                        fili-bar module (cpu, mem, temp, disk, net, remote, air, vpn, backup, display), see BarScript

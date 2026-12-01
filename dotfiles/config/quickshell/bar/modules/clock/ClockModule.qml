@@ -30,7 +30,9 @@ BarModule {
     Connections {
         target: FiliShell
         function onCommand(target, action, args) {
-            if (target === "clock") {
+            if (target === "clock" && action === "calendar") {
+                clockMouse.press(Qt.LeftButton);
+            } else if (target === "clock") {
                 Date.timeZoneUpdated();
                 clockItem.now = new Date();
             }
@@ -123,7 +125,7 @@ BarModule {
         onWheel: w => cal.shift += w.angleDelta.y > 0 ? -1 : 1
     }
     // Pinned calendar: a click elsewhere on the screen closes it. Transparent window under the bar, with a hole at
-    // the calendar's place (centred under the clock, 4 px under the bar) so that its buttons stay clickable.
+    // the calendar's place (centred under the clock, FiliTheme.popupSpace under the bar) so that its buttons stay clickable.
     PanelWindow {
         id: dismiss
         visible: cal.pinned && cal.visible && !FiliTheme.testing
@@ -143,9 +145,9 @@ BarModule {
             width: dismiss.width
             height: dismiss.height
             Region {
-                // Where the calendar opens: centred on the clock along the bar, 4 px from it
-                x: FiliTheme.barEdge === "left" ? 4 : FiliTheme.barEdge === "right" ? dismiss.width - cal.implicitWidth - 4 : Math.max(0, clockItem.mapToItem(null, clockItem.width / 2, 0).x - cal.implicitWidth / 2)
-                y: FiliTheme.barEdge === "bottom" ? dismiss.height - cal.implicitHeight - 4 : FiliTheme.barVertical ? Math.max(0, clockItem.mapToItem(null, 0, clockItem.height / 2).y - cal.implicitHeight / 2) : 4
+                // Where the calendar opens: centred on the clock along the bar (kept on the screen), FiliTheme.popupSpace from it
+                x: FiliTheme.barEdge === "left" ? FiliTheme.popupSpace : FiliTheme.barEdge === "right" ? dismiss.width - cal.implicitWidth - FiliTheme.popupSpace : Math.max(0, Math.min(dismiss.width - cal.implicitWidth, clockItem.mapToItem(null, clockItem.width / 2, 0).x - cal.implicitWidth / 2))
+                y: FiliTheme.barEdge === "bottom" ? dismiss.height - cal.implicitHeight - FiliTheme.popupSpace : FiliTheme.barVertical ? Math.max(0, Math.min(dismiss.height - cal.implicitHeight, clockItem.mapToItem(null, 0, clockItem.height / 2).y - cal.implicitHeight / 2)) : FiliTheme.popupSpace
                 width: cal.implicitWidth
                 height: cal.implicitHeight
                 intersection: Intersection.Subtract
