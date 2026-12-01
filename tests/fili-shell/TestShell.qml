@@ -637,6 +637,35 @@ ShellRoot {
                 const cmd = FiliTheme.ran.join("\n");
                 ok(cmd.indexOf("p='/tmp/Shot it'\\''s.png'") === 0 && cmd.indexOf("fili-preview \"$p\"") > 0 && cmd.indexOf("notif-focus") < 0 && FiliNotification.popups.length === 0, "fili-notification: click on a niri screenshot -> fili-preview on the file", JSON.stringify(FiliTheme.ran));
             },
+            // The screenshot bubble has Open and Edit buttons: Edit opens fili-photocraft; the usual delay, not 60 s
+            wait(() => t.shell("notify-send -a niri -i 'file:///tmp/Shot2.png' 'Screenshot captured' 'b'"), () => FiliNotification.popups.length === 1),
+            () => {
+                const n = FiliNotification.popups[0].n;
+                const b = FiliNotification.buttons(n).map(x => x.identifier).join(",");
+                ok(b === "shot-open,shot-edit" && FiliNotification.timeout(n) <= 10000, "fili-notification: screenshot with Open and Edit buttons", b + " " + FiliNotification.timeout(n));
+                FiliTheme.ran = [];
+                FiliNotification.answer(n, "shot-edit");
+                const cmd = FiliTheme.ran.join("\n");
+                ok(cmd.indexOf("p='/tmp/Shot2.png'") === 0 && cmd.indexOf("fili-photocraft \"$p\"") > 0 && FiliNotification.popups.length === 0, "fili-notification: Edit opens the screenshot in fili-photocraft", JSON.stringify(FiliTheme.ran));
+            },
+            // Verification codes: a Copy button when the text speaks of a code; years, times and plain numbers left alone
+            () => {
+                const c = (a, b) => FiliNotification.codeOf(a, b);
+                ok(c("Google", "G-482913 is your verification code") === "482913" && c("Votre code de connexion", "Code : 123-456") === "123456"
+                   && c("Sign-in code", "<b>4821</b>") === "4821", "fili-notification: verification codes found", [c("Google", "G-482913 is your verification code"), c("Votre code de connexion", "Code : 123-456"), c("Sign-in code", "<b>4821</b>")].join(" "));
+                ok(c("Réunion", "Salle 123456 à 11:00") === "" && c("Your code review", "Merged in 2026") === "" && c("Login", "at 10:30, 2 new") === "",
+                   "fili-notification: no code in ordinary text", [c("Réunion", "Salle 123456 à 11:00"), c("Your code review", "Merged in 2026"), c("Login", "at 10:30, 2 new")].join("|"));
+            },
+            wait(() => t.shell("notify-send -a bank 'Code de vérification' 'Votre code : 905172'"), () => FiliNotification.popups.length === 1),
+            () => {
+                const n = FiliNotification.popups[0].n;
+                const b = FiliNotification.buttons(n);
+                ok(b.length === 1 && b[0].identifier === "copy-code" && b[0].text.indexOf("905172") >= 0, "fili-notification: Copy button for a verification code", JSON.stringify(b.map(x => x.text)));
+                FiliTheme.ran = [];
+                FiliNotification.answer(n, "copy-code");
+                ok(FiliTheme.ran.indexOf("wl-copy 905172") >= 0 && FiliNotification.popups.length === 0, "fili-notification: Copy puts the code in the clipboard", JSON.stringify(FiliTheme.ran));
+                FiliNotification.history = FiliNotification.history.slice(1);
+            },
             () => ok(FiliNotification.history.length === 3, "fili-shell notification dismiss-all"),
             wait(() => {
                 FiliNotification.dnd = true;
@@ -1564,6 +1593,24 @@ ShellRoot {
                 FiliPanel.loaded.firmwareSetup = true;
                 ok(t.findAll(FiliPanel.loaded, "system").some(b => b.modelData[2] === "Reboot"), "fili-panel power: Reboot again without Option");
                 FiliPanel.close();
+            },
+            // Captive portal (captive-portal check writes $XDG_RUNTIME_DIR/captive-portal): network icon turns to a warning,
+            // the network panel offers the login page; gone once the file is removed (signed in)
+            wait(() => t.shell('echo http://portal.example/login > "$XDG_RUNTIME_DIR/captive-portal"'), () => BarState.portal !== ""),
+            () => {
+                const n = t.find(t.bar.contentItem, "network");
+                ok(n.cls === "portal" && n.text === "\uf071" && n.tipInfo === "", "fili-bar network: captive portal shown as a warning", n.cls + " " + n.text);
+                FiliPanel.view = "network";
+                const b = t.find(FiliPanel.loaded, "captive-portal");
+                ok(b && b.visible, "fili-panel network: Sign in to the network offered");
+                FiliTheme.ran = [];
+                b.press(Qt.LeftButton);
+                ok(FiliTheme.ran.join("\n").indexOf("captive-portal open") >= 0 && FiliPanel.view === "", "fili-panel network: sign in opens the login page", JSON.stringify(FiliTheme.ran));
+            },
+            wait(() => t.shell('rm -f "$XDG_RUNTIME_DIR/captive-portal"'), () => BarState.portal === ""),
+            () => {
+                const n = t.find(t.bar.contentItem, "network");
+                ok(n.cls !== "portal" && n.tipInfo === "traffic", "fili-bar network: back to normal after the sign-in", n.cls);
             },
             // fili-panel displays, appearance: dark by default, "Light" turns the shell to paper and runs fili-theme
             () => {

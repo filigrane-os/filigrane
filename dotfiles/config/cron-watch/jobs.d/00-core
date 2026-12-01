@@ -4,3 +4,5 @@ void:360:watch-void:
 backup:1440:watch-backup:
 # Budget ceilings (apps/budget): notification when exceeded, twice a day
 budget:720:budget:check --notify
+# Captive portal (hotel, train Wi-Fi): bar warning and a Sign In notification, tested when the network comes back
+captive:online:captive-portal:check

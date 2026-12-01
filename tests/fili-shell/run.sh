@@ -192,6 +192,18 @@ if want 'fili-restricted|bin/bar-update|bin/watch-void'; then
 # fili-restricted (updates of the restricted packages built with xbps-src)
 "$ROOT/tests/fili-shell/check-fili-restricted.sh" || exit 1
 fi
+if want 'bin/bar-toggle|check-bar-toggle-rec'; then
+# Screen recording: the end notification opens the file in Cinema
+"$ROOT/tests/fili-shell/check-bar-toggle-rec.sh" || exit 1
+fi
+if want 'bin/bar-status|check-bar-status-battery'; then
+# Low battery alert: one alert, closed when the charger is plugged in
+"$ROOT/tests/fili-shell/check-bar-status-battery.sh" || exit 1
+fi
+if want 'bin/captive-portal|check-captive-portal'; then
+# captive-portal: portal noted for the bar, notified once, cleared after the sign-in
+"$ROOT/tests/fili-shell/check-captive-portal.sh" || exit 1
+fi
 if want 'bin/cron-watch|bin/watch-void|check-cron-watch'; then
 # cron-watch and watch-void: a new round as soon as the network comes back
 "$ROOT/tests/fili-shell/check-cron-watch.sh" || exit 1

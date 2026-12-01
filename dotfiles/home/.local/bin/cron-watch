@@ -28,12 +28,13 @@ online() {
 # Waits for the next round, cut short when the network comes back (SETTLE: time for DNS and the like)
 wait_round() {
     local left=$ROUND was=0
+    NET_BACK=0
     online && was=1
     while [ "$left" -gt 0 ]; do
         sleep "$STEP"
         left=$((left - STEP))
         if online; then
-            [ "$was" = 0 ] && { sleep "$SETTLE"; return; }
+            [ "$was" = 0 ] && { sleep "$SETTLE"; NET_BACK=1; return; }
             was=1
         else
             was=0
@@ -43,13 +44,20 @@ wait_round() {
 
 # Tasks: one per line "name:interval in minutes:script:argument" in ~/.config/cron-watch/jobs.d/*
 # (one file per layer: 00-core for the distribution, then hardware and personal). Re-read at each round.
+# Interval "online": the task runs at the start and each time the network comes back, never in between.
 JOBS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/cron-watch/jobs.d"
+# First round = as if the network had just come back
+NET_BACK=1
 
 while :; do
     mapfile -t JOBS < <(cat "$JOBS_DIR"/* 2>/dev/null | sed -e 's/#.*//' -e '/^[[:space:]]*$/d')
     for job in "${JOBS[@]}"; do
         IFS=: read -r name every script arg <<<"$job"
         stamp="$STATE/$name.stamp"
+        if [ "$every" = online ]; then
+            [ "$NET_BACK" = 1 ] && PATH="$HOME/.local/bin:$PATH" "$script" $arg
+            continue
+        fi
         if [ ! -e "$stamp" ] || [ -n "$(find "$stamp" -mmin "+$every")" ]; then
             # ~/.local/bin first (dotfiles, compiled tools), then the PATH (fili-apps package in /usr/bin)
             PATH="$HOME/.local/bin:$PATH" "$script" $arg && touch "$stamp"

@@ -214,6 +214,10 @@ _t_lookup() {
     'Neither IPv4 nor IPv6') _t_fmt='Ni IPv4 ni IPv6' ;;
     'Captive portal') _t_fmt='Portail captif' ;;
     'Opening the login page') _t_fmt='Ouverture de la page de connexion' ;;
+    'This network asks you to sign in') _t_fmt='Ce réseau demande de se connecter' ;;
+    'Sign In') _t_fmt='Se connecter' ;;
+    'Signed in to the network') _t_fmt='Connecté au réseau' ;;
+    'Connected') _t_fmt='Connecté' ;;
     'Void: %s updates') _t_fmt='Void: %s mises à jour' ;;
     'Restricted packages: up to date') _t_fmt='Paquets restricted: à jour' ;;
     'No void-packages clone in %s (run bootstrap.sh)') _t_fmt='Pas de clone void-packages dans %s (lancer bootstrap.sh)' ;;

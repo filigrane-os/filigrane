@@ -53,12 +53,50 @@ Singleton {
             close(p.n, how);
     }
 
-    // Actions offered as buttons (apart from "default", the click on the bubble)
+    // Actions offered as buttons (apart from "default", the click on the bubble); a niri screenshot gets its own:
+    // Open (Épreuve) and Edit (fili-photocraft)
     function buttons(n) {
-        return n.actions.filter(a => a.identifier !== "default").slice(0, 3);
+        if (screenshotPath(n))
+            return [{ identifier: "shot-open", text: FiliI18n.tr("Open") }, { identifier: "shot-edit", text: FiliI18n.tr("Edit") }];
+        const real = n.actions.filter(a => a.identifier !== "default");
+        // A verification code (2FA, sign-in) gets a Copy button first
+        const code = codeOf(n.summary, n.body);
+        return (code ? [{ identifier: "copy-code", text: FiliI18n.tr("Copy %1", code), code: code }] : []).concat(real).slice(0, 3);
+    }
+    // Verification code of a notification (6 to 8 digits, or 123-456; 4 or 5 digits that are not a year), only when the
+    // text speaks of a code; "" otherwise
+    function codeOf(summary, body) {
+        const text = ((summary || "") + " " + (body || "")).replace(/<[^>]*>/g, " ");
+        if (!/(code|verif|v\u00e9rif|otp|2fa|passcode|one.time|sign.?in|log.?in|connexion|authenti)/i.test(text))
+            return "";
+        const long = text.match(/(?:^|\D)(\d{3}[- ]\d{3}|\d{6,8})(?!\d)/);
+        if (long)
+            return long[1].replace(/[- ]/g, "");
+        const short = text.match(/(?:^|[^\d\w:.,\/-])(\d{4,5})(?![\d\w:.,\/-])/);
+        return short && !/^(19|20)\d\d$/.test(short[1]) ? short[1] : "";
+    }
+    // Opens a screenshot in Épreuve (fili-preview) or, to edit it, in fili-photocraft; xdg-open when not installed
+    function openShot(path, edit) {
+        const app = edit ? "fili-photocraft" : "fili-preview";
+        FiliTheme.run("p='" + path.replace(/'/g, "'\\''") + "'; if command -v " + app + " >/dev/null; then " + app + " \"$p\"; else xdg-open \"$p\"; fi");
     }
     // Answer to an action: the app is told (ActionInvoked), the bubble closes
     function answer(n, identifier) {
+        if (identifier === "copy-code") {
+            const code = codeOf(n.summary, n.body);
+            if (FiliTheme.testing)
+                FiliTheme.ran = FiliTheme.ran.concat(["wl-copy " + code]);
+            else
+                Quickshell.execDetached(["wl-copy", code]);
+            close(n, "dismiss");
+            return;
+        }
+        const shot = screenshotPath(n);
+        if (shot) {
+            openShot(shot, identifier === "shot-edit");
+            close(n, "dismiss");
+            return;
+        }
         const a = n.actions.find(x => x.identifier === identifier);
         if (a)
             a.invoke();
@@ -69,7 +107,8 @@ Singleton {
         return n.appName === "fili-battery";
     }
     function timeout(n) {
-        if (buttons(n).length > 0)
+        // Real actions only (an app waits for the answer); the screenshot buttons keep the usual delay
+        if (n.actions.some(a => a.identifier !== "default"))
             return n.expireTimeout > 0 ? n.expireTimeout : 60000;
         return n.urgency === NotificationUrgency.Critical ? 10000 : n.urgency === NotificationUrgency.Low ? 3000 : 5000;
     }
@@ -130,7 +169,7 @@ Singleton {
         const shot = screenshotPath(n);
         if (shot) {
             // Opens in Épreuve (fili-preview), xdg-open when it is not installed
-            FiliTheme.run("p='" + shot.replace(/'/g, "'\\''") + "'; if command -v fili-preview >/dev/null; then fili-preview \"$p\"; else xdg-open \"$p\"; fi");
+            openShot(shot, false);
             close(n, "dismiss");
             return;
         }

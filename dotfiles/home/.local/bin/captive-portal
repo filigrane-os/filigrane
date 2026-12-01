@@ -1,19 +1,82 @@
 #!/bin/sh
 # Connectivity test (like Omarchy): 204 = OK; redirect = captive portal (opens the login page);
 # silent IPv4 but IPv6 ok = stale DHCP lease (Wi-Fi: iwd reconnect; wired: `dhcpcd -n`).
+#   captive-portal          test on demand (Network › Test connection): says the result
+#   captive-portal check    quiet test (cron-watch, when the network comes back): a portal is noted in
+#                           $XDG_RUNTIME_DIR/captive-portal (the network icon of the bar turns to a warning, the
+#                           network panel offers to sign in) and notified once, with a "Sign In" button
+#   captive-portal open     opens the login page, then (captive-portal wait, detached) watches until the connection
+#                           works and clears the warning
 # Messages in English, translated by lib/i18n/<language>.sh (see lib/i18n.sh)
 FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
 # shellcheck source=/dev/null disable=SC2059
 if [ -r "$FILI_LIB/i18n.sh" ]; then . "$FILI_LIB/i18n.sh"; else t() { _t=$1; shift; printf -- "$_t" "$@"; }; fi
-URL=http://connectivitycheck.gstatic.com/generate_204
+URL="${CAPTIVE_URL:-http://connectivitycheck.gstatic.com/generate_204}"
+STATE="${XDG_RUNTIME_DIR:-/tmp}/captive-portal"
+# Seconds between two tests while waiting for the sign-in, and number of tests (10 min)
+WAIT_STEP="${CAPTIVE_WAIT_STEP:-10}"
+WAIT_TRIES="${CAPTIVE_WAIT_TRIES:-60}"
 notify() { notify-send -a connectivity "$@"; }
 
-out="$(curl -4 -s -m 5 -o /dev/null -w '%{http_code} %{redirect_url}' "$URL")"
-code="${out%% *}"
-loc="${out#* }"
+# Sets code (204, 000, 30x...) and loc (redirect target)
+probe() {
+    out="$(curl -4 -s -m 5 -o /dev/null -w '%{http_code} %{redirect_url}' "$URL")"
+    code="${out%% *}"
+    loc="${out#* }"
+    [ "$loc" = "$out" ] && loc=""
+}
 
+# Watches until the connection works (sign-in done), then clears the warning
+wait_signed_in() {
+    i=0
+    while [ "$i" -lt "$WAIT_TRIES" ]; do
+        sleep "$WAIT_STEP"
+        probe
+        if [ "$code" = 204 ]; then
+            rm -f "$STATE"
+            notify "$(t 'Connected')" "$(t 'Signed in to the network')"
+            return 0
+        fi
+        i=$((i + 1))
+    done
+}
+
+# Opens the login page; the wait for the sign-in runs detached (the menu that called us returns at once)
+open_page() {
+    page="$(cat "$STATE" 2>/dev/null)"
+    setsid -f xdg-open "${page:-$URL}" >/dev/null 2>&1
+    setsid -f "$0" wait >/dev/null 2>&1
+}
+
+case "$1" in
+    check)
+        probe
+        case "$code" in
+            204|000) rm -f "$STATE" ;;
+            *)
+                # Already noted: no second notification
+                [ -e "$STATE" ] && { echo "${loc:-$URL}" > "$STATE"; exit 0; }
+                echo "${loc:-$URL}" > "$STATE"
+                setsid -f sh -c 'a="$(notify-send -a connectivity -A open="$3" "$1" "$2")"; [ "$a" = open ] && exec "$4" open' \
+                    sh "$(t 'Captive portal')" "$(t 'This network asks you to sign in')" "$(t 'Sign In')" "$0" >/dev/null 2>&1 ;;
+        esac
+        exit 0 ;;
+    wait)
+        # One watcher at a time
+        [ -e "$STATE.wait" ] && kill -0 "$(cat "$STATE.wait")" 2>/dev/null && exit 0
+        echo $$ > "$STATE.wait"
+        wait_signed_in
+        rm -f "$STATE.wait"
+        exit 0 ;;
+    open)
+        [ -e "$STATE" ] || { probe; [ "$code" = 204 ] || [ "$code" = 000 ] || echo "${loc:-$URL}" > "$STATE"; }
+        open_page
+        exit 0 ;;
+esac
+
+probe
 case "$code" in
-    204) notify "$(t 'Connection OK')"; exit 0 ;;
+    204) rm -f "$STATE"; notify "$(t 'Connection OK')"; exit 0 ;;
     000)
         if ping -6 -c1 -W2 2606:4700:4700::1111 >/dev/null 2>&1; then
             iface="$(ip route show default | awk '{print $5; exit}')"
@@ -28,5 +91,6 @@ case "$code" in
         notify -u critical "$(t 'No connection')" "$(t 'Neither IPv4 nor IPv6')" ;;
     *)
         notify "$(t 'Captive portal')" "$(t 'Opening the login page')"
-        setsid -f xdg-open "${loc:-$URL}" >/dev/null 2>&1 ;;
+        echo "${loc:-$URL}" > "$STATE"
+        open_page ;;
 esac

@@ -415,5 +415,6 @@
  "Remove the fingerprints": "Supprimer les empreintes",
  "Not active yet: unlock once with your password after this restart, then the sign and the fingerprint work.": "Pas encore actif : déverrouillez une fois avec votre mot de passe après ce redémarrage, ensuite le signe et l’empreinte fonctionnent.",
  "Paused after too many failed attempts: unlock once with your password.": "En pause après trop d’essais manqués : déverrouillez une fois avec votre mot de passe.",
- "Paused: your password was not typed for 48 hours. Unlock once with it.": "En pause : votre mot de passe n’a pas été tapé depuis 48 heures. Déverrouillez une fois avec."
+ "Paused: your password was not typed for 48 hours. Unlock once with it.": "En pause : votre mot de passe n’a pas été tapé depuis 48 heures. Déverrouillez une fois avec.",
+ "Copy %1": "Copier %1"
 }

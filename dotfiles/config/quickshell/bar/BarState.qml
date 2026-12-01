@@ -52,6 +52,9 @@ Singleton {
     }
 
     // ───── tiroir ─────
+    // Captive portal noted by captive-portal check (login page URL), "" when none
+    BarWatched { id: portalF; path: st.run + "/captive-portal" }
+    readonly property string portal: portalF.exists ? (portalF.content.trim() || "-") : ""
     BarWatched { id: trayF; path: st.run + "/bar-tray-open" }
     readonly property bool trayOpen: trayF.exists
     readonly property var trayHandle: trayOpen ? { text: "", class: "open", tooltip: { title: FiliI18n.tr("Drawer"), hint: FiliI18n.tr("click: fold") } } : { text: "", tooltip: { title: FiliI18n.tr("Drawer"), hint: FiliI18n.tr("click: show the backup") } }
