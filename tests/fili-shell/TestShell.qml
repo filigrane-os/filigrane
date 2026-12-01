@@ -546,10 +546,10 @@ ShellRoot {
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "done", attention: true, window: 7 }, { id: "b", state: "idle" }] }, null, {}).text.endsWith(" DONE"), "BarState: AI agent, turn finished (DONE)");
             },
             wait(() => t.shell('echo "S $(( $(date +%s) - 65 ))" > "$XDG_RUNTIME_DIR/bar-timer"; : > "$XDG_RUNTIME_DIR/bar-tray-open"'),
-                 // Until the 1 s tick has read the file (the second is the one of the previous tick before it)
-                 () => BarState.timerFile.kind === "S" && BarState.trayOpen && / 01:0[3-9]$/.test(BarState.timer.text)),
+                 () => BarState.timerFile.kind === "S" && BarState.trayOpen),
             () => {
-                ok(/ 01:0[3-9]$/.test(BarState.timer.text), "BarState: stopwatch read from bar-timer (FileView)", BarState.timer.text);
+                // At once, before any tick: the second is read again when the file changes
+                ok(/ 01:0[3-9]$/.test(BarState.timer.text), "BarState: stopwatch read from bar-timer (FileView), from the current second", BarState.timer.text);
                 const h = t.find(t.bar.contentItem, "tray-handle");
                 ok(h.cls === "open", "BarState: drawer open (bar-tray-open)");
                 // Text actually displayed by the module (a Text child), not only its property

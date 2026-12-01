@@ -104,6 +104,8 @@ Singleton {
     }
     // Current second, advanced only while a timer or a stopwatch runs
     property real second: Date.now() / 1000
+    // A timer or a stopwatch that starts is shown from the current second, not the one of the last tick (stale while idle)
+    onTimerFileChanged: second = Date.now() / 1000
     readonly property var timer: timerFor(timerFile.kind, timerFile.val, second)
     // Timer elapsed: bar-timer expire (state "done" and notification), once per timer
     property real expired: 0
