@@ -268,6 +268,19 @@ ShellRoot {
                 FiliTheme.parsed = FiliTheme.parseToml("[theme]\nradius_control = 9 # px\nsize = big\ntext = \"#fff\"\n[theme.dark]\nradius_control = 3\n[theme.accents]\nsauge = [\"#111111\", \"#222222\", \"#333333\", \"#444444\"]\n");
                 ok(FiliTheme.radiusControl === 3 && FiliTheme.size === 14 && FiliTheme.brume.toString() === "#ffffff" && FiliTheme.accentTones.sauge[0] === "#111111",
                    "global theme: mode wins over [theme], invalid value ignored, accents merged", FiliTheme.radiusControl + " " + FiliTheme.size + " " + FiliTheme.brume);
+                // Named theme ([theme] base, docs/themes.md): between the user's file and the defaults; the user's keys win,
+                // layout keys of the theme are ignored, its accent becomes the default one, a mode it does not draw keeps the defaults
+                FiliTheme.baseParsed = FiliTheme.parseToml("[meta]\nmodes = [\"dark\"]\naccent = \"bleu\"\n[theme]\nradius_control = 4\nbar_height = 40\nfont = \"Inter\"\n[theme.dark]\nbackground = \"#1e1f22\"\n[theme.accents]\nbleu = [\"#8ab4f8\", \"#a8c7fa\", \"#2f5fb3\", \"#244c91\"]\n");
+                const acc0 = FiliTheme.accent;
+                FiliTheme.accent = "default";
+                ok(FiliTheme.radiusControl === 3 && FiliTheme.font === "Inter" && Qt.colorEqual(FiliTheme.nuit, "#1e1f22") && FiliTheme.barHeight === 24
+                   && Qt.colorEqual(FiliTheme.voile, "#8ab4f8") && FiliTheme.accentName === "bleu",
+                   "named theme: under the user's file, look only, its accent by default",
+                   FiliTheme.radiusControl + " " + FiliTheme.font + " " + FiliTheme.nuit + " " + FiliTheme.barHeight + " " + FiliTheme.voile + " " + FiliTheme.accentName);
+                FiliTheme.mode = "light";
+                ok(Qt.colorEqual(FiliTheme.nuit, "#f3f1ec") && FiliTheme.font === "Jost", "named theme: a mode it does not draw keeps the defaults", FiliTheme.nuit + " " + FiliTheme.font);
+                FiliTheme.baseParsed = ({});
+                FiliTheme.accent = acc0;
                 FiliTheme.parsed = keep;
                 FiliTheme.mode = was0;
                 ok(FiliTheme.radiusControl === 6, "global theme: without a file, the defaults return");

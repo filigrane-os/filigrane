@@ -32,12 +32,12 @@ Singleton {
         onLoadFailed: theme.accent = "default"
     }
     // Optional global settings: ~/.config/filigrane/theme.toml (sections [theme], [theme.dark], [theme.light],
-    // [theme.accents]; keys in English, see fili-file/theme.toml). Re-read as soon as they change; the values
-    // below are the defaults (a test keeps them identical to those of fili-file); an invalid value is ignored.
+    // [theme.accents]; keys in English, see fili-ui's themes/filigrane.toml). Re-read as soon as they change; the values
+    // below are the defaults (a test keeps them identical to themes/filigrane.toml); an invalid value is ignored.
+    readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/filigrane"
     property var parsed: ({})
-    readonly property var user: resolve(parsed, light)
     FileView {
-        path: theme.testing ? "" : (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/filigrane/theme.toml"
+        path: theme.testing ? "" : theme.configDir + "/theme.toml"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
@@ -46,6 +46,64 @@ Singleton {
             theme.parsedLoaded = true;
         }
         onLoadFailed: theme.parsed = ({})
+    }
+    // Named theme in use ([theme] base of theme.toml, `fili-theme use`, docs/themes.md): a layer between the user's file
+    // and the defaults below. Searched like fili_ui::theme: the user's themes, then the distribution's, as <id>.toml or
+    // <id>/theme.toml. A theme changes the look only (lookKeys); a mode it does not draw keeps the defaults.
+    readonly property string baseId: {
+        const b = parsed.theme?.base;
+        return typeof b === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(b) ? b : "filigrane";
+    }
+    readonly property var baseCandidates: {
+        const data = (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share");
+        const sys = (Quickshell.env("XDG_DATA_DIRS") || "/usr/local/share:/usr/share").split(":").filter(d => d);
+        const out = [];
+        for (const d of [configDir + "/themes", data + "/filigrane/themes"].concat(sys.map(s => s + "/filigrane/themes")))
+            out.push(d + "/" + baseId + ".toml", d + "/" + baseId + "/theme.toml");
+        return out;
+    }
+    property int baseIndex: 0
+    onBaseIdChanged: baseIndex = 0
+    property var baseParsed: ({})
+    // False when [theme] base names a theme that cannot be found (Settings says so; the defaults are used)
+    property bool baseFound: true
+    FileView {
+        path: theme.testing || theme.baseIndex >= theme.baseCandidates.length ? "" : theme.baseCandidates[theme.baseIndex]
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            theme.baseParsed = theme.parseToml(text());
+            theme.baseFound = true;
+        }
+        onLoadFailed: {
+            if (theme.baseIndex + 1 < theme.baseCandidates.length) {
+                theme.baseIndex++;
+                return;
+            }
+            theme.baseParsed = ({});
+            theme.baseFound = theme.baseId === "filigrane";
+        }
+    }
+    readonly property string baseName: baseParsed.meta?.name || (baseId === "filigrane" ? "Filigrane" : baseId)
+    readonly property var baseModes: {
+        const m = baseParsed.meta?.modes;
+        return Array.isArray(m) && m.length ? m : ["dark", "light"];
+    }
+    // Keys a named theme may set (fili_ui::theme::is_look): colours, fonts, type sizes, weight, radii, border width
+    readonly property var lookKeys: ["background", "background_deep", "surface", "surface_hover", "surface_active", "border", "muted", "text_secondary", "text", "warning", "danger", "success", "accent", "accent_bright", "font", "mono", "size", "size_list", "size_small", "size_label", "size_title", "weight_accent", "radius_mark", "radius_control", "radius_window", "border_width"]
+    readonly property var user: {
+        const out = {};
+        if (baseModes.indexOf(light ? "light" : "dark") >= 0) {
+            const b = resolve(baseParsed, light);
+            for (const k of lookKeys)
+                if (k in b)
+                    out[k] = b[k];
+        }
+        const u = resolve(parsed, light);
+        for (const k in u)
+            out[k] = u[k];
+        return out;
     }
     function stripComment(line) {
         let q = false;
@@ -101,17 +159,24 @@ Singleton {
             return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v) ? v : def;
         return v ? v : def;
     }
-    // Accent shades: those of [theme.accents] (4 valid colours) complete or replace the defaults
+    // Accent shades: those of the theme's [theme.accents] (4 valid colours) complete or replace the defaults, its
+    // [meta] accent becomes `default`, then the user's [theme.accents] (same order as fili_ui::theme)
     function tones(base) {
         const out = {};
         for (const k in base)
             out[k] = base[k];
-        const extra = parsed["theme.accents"] || {};
-        for (const k in extra)
-            if (Array.isArray(extra[k]) && extra[k].length === 4 && extra[k].every(c => /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(c)))
-                out[k] = extra[k];
+        const add = extra => {
+            for (const k in extra || {})
+                if (Array.isArray(extra[k]) && extra[k].length === 4 && extra[k].every(c => /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(c)))
+                    out[k] = extra[k];
+        };
+        add(baseParsed["theme.accents"]);
+        if (baseAccent && out[baseAccent])
+            out["default"] = out[baseAccent];
+        add(parsed["theme.accents"]);
         return out;
     }
+    readonly property string baseAccent: typeof baseParsed.meta?.accent === "string" ? baseParsed.meta.accent : ""
     // FileView does not see a file appear in a missing folder
     Component.onCompleted: if (!testing) Quickshell.execDetached(["mkdir", "-p", stateFile.replace(/\/[^/]*$/, "")])
 
@@ -123,11 +188,11 @@ Singleton {
     readonly property color ardoise: ov("muted", "#5f7894")
     readonly property color border: ov("border", light ? "#cdc8bd" : "#3c4858")
     readonly property color brume2: ov("text_secondary", light ? "#4f5e70" : "#a9b8c8")
-    // Accent colour (fili-theme accent): [dark, vivid dark, light, vivid light]; default = sable in dark, ardoise in light
+    // Accent colour (fili-theme accent): [dark, vivid dark, light, vivid light]; default = the theme's, else sable in dark, ardoise in light
     readonly property var accentTones: tones({ default: ["#d2bf92", "#e0d1ab", "#4f6884", "#3d5470"], voile: ["#9dbbd6", "#b9d0e4", "#3f5a78", "#2f4a66"], ardoise: ["#7f9ab6", "#9ab2ca", "#4f6884", "#3d5470"], sauge: ["#a3bfa8", "#bcd3c0", "#4a7354", "#385a42"], sable: ["#d2bf92", "#e0d1ab", "#80662b", "#654f1f"], cendre: ["#c98f93", "#d9a8ab", "#9a4f55", "#7d3c42"], brume: ["#dbe7f4", "#f3f1ec", "#4f5e70", "#1c222b"] })
     readonly property var tone: accentTones[accent] || accentTones.default
     // Name of the colour actually shown: without a choice (or an unknown name), sable in dark, ardoise in light
-    readonly property string accentName: accent !== "default" && accentTones[accent] ? accent : (light ? "ardoise" : "sable")
+    readonly property string accentName: accent !== "default" && accentTones[accent] ? accent : baseAccent && baseAccent !== "default" && accentTones[baseAccent] ? baseAccent : (light ? "ardoise" : "sable")
     readonly property color voile: ov("accent", light ? tone[2] : tone[0])
     readonly property color voileVif: ov("accent_bright", light ? tone[3] : tone[1])
     readonly property color brume: ov("text", light ? "#1c222b" : "#dbe7f4")

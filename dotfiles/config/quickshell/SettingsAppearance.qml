@@ -77,7 +77,11 @@ ColumnLayout {
         id: accents
         objectName: "accent"
         spacing: FiliTheme.space2
-        readonly property var names: ["voile", "ardoise", "sauge", "sable", "cendre", "brume"]
+        // Filigrane's accents, then those a theme adds ([theme.accents] of the theme in use or of theme.toml)
+        readonly property var names: {
+            const base = ["voile", "ardoise", "sauge", "sable", "cendre", "brume"];
+            return base.concat(Object.keys(FiliTheme.accentTones).filter(n => n !== "default" && base.indexOf(n) < 0).sort());
+        }
         readonly property var labels: ({ voile: FiliI18n.tr("Veil"), ardoise: FiliI18n.tr("Slate"), sauge: FiliI18n.tr("Sage"), sable: FiliI18n.tr("Sand"), cendre: FiliI18n.tr("Ash"), brume: FiliI18n.tr("Mist") })
         property int cursor: Math.max(0, names.indexOf(FiliTheme.accentName))
         function pick(n) {
@@ -107,7 +111,7 @@ ColumnLayout {
                     width: 14
                     height: 14
                     radius: 7
-                    color: FiliTheme.accentTones[dot.modelData][FiliTheme.light ? 2 : 0]
+                    color: (FiliTheme.accentTones[dot.modelData] || FiliTheme.tone)[FiliTheme.light ? 2 : 0]
                 }
                 FocusRing {
                     shown: accents.activeFocus && accents.cursor === dot.index
@@ -121,7 +125,7 @@ ColumnLayout {
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: accents.labels[FiliTheme.accentName]
+            text: accents.labels[FiliTheme.accentName] || FiliTheme.accentName.charAt(0).toUpperCase() + FiliTheme.accentName.slice(1)
             color: FiliTheme.brume2
             font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
         }

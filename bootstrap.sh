@@ -540,6 +540,8 @@ setup_apps() {
     done
     setup_apps_git
     link_app_shell
+    # The generated theme files (foot, niri, GTK) were written before fili-theme-resolve existed on a first installation
+    run_as_user sh "$ROOT/dotfiles/home/.local/bin/fili-theme" apply || warn 'fili-theme apply failed'
 }
 
 # What an application ships for the desktop: its own `make install-data` when it has one (launcher, icon, licences and shell/
@@ -757,6 +759,9 @@ setup_dotfiles() {
     # Filigrane identity: master files of the logo (brand/) in ~/.local/share/filigrane (logo of the fili-bar),
     # Jost and JetBrains Mono fonts (dotfiles/home/.local/share/fonts, OFL, absent from the Void repositories)
     link_one "$ROOT/brand" "$TARGET_HOME/.local/share/filigrane"
+    # Named themes of the distribution (themes/, docs/themes.md), found by fili_ui::theme and FiliTheme.qml in
+    # ~/.local/share/filigrane/themes (that folder is brand/: brand/themes is ignored by git)
+    link_one "$ROOT/themes" "$TARGET_HOME/.local/share/filigrane/themes"
     # The fili-ui kit at its pinned version (libs/fili-ui/upstream) in ~/.local/share/fili-ui: the controls of the
     # lock screen (fili-lock); without it ~/.local/bin/lock falls back to swaylock
     if kit=$(run_as_user "$ROOT/scripts/upstream-dir" fili-ui); then

@@ -1,0 +1,68 @@
+# A Filigrane theme. Copy it to ~/.config/filigrane/themes/<id>.toml (or run `fili-theme new <id>`), then
+# `fili-theme use <id>`. The format is in docs/themes.md of the Filigrane repository.
+#
+# Every key is optional: a key left out keeps the value of the reference theme (filigrane). Your own
+# ~/.config/filigrane/theme.toml still wins over the theme. A theme changes how things look, never the layout:
+# row and bar heights, margins and the spacing scale are not theme keys. Only values: no expressions, no imports.
+# Check it with `fili-theme check <file>` (format, and WCAG AA contrast of each mode it draws).
+
+[meta]
+name = "My theme"
+description = ""
+author = ""
+modes = ["dark", "light"]     # the modes the theme draws; the other one keeps the reference theme
+# accent = "voile"            # accent while the user has not picked one: a name of [theme.accents]
+
+# Shared by both modes (a mode section may override any of them)
+[theme]
+# font = "Jost"
+# mono = "JetBrains Mono"
+# size = 14                   # type scale (px): size, size_list, size_small, size_label, size_title
+# weight_accent = 600
+# radius_mark = 2             # radii (px): marks, controls and rows, windows
+# radius_control = 6
+# radius_window = 10
+# border_width = 1
+
+[theme.dark]
+# background = "#1c222b"
+# background_deep = "#181d25"
+# surface = "#232b36"
+# surface_hover = "#2d3744"
+# surface_active = "#3c4858"
+# border = "#3c4858"
+# muted = "#5f7894"
+# text_secondary = "#a9b8c8"
+# text = "#dbe7f4"
+# warning = "#d2bf92"
+# danger = "#c98f93"
+# success = "#a3bfa8"
+
+[theme.light]
+# background = "#f3f1ec"
+# ... same keys as [theme.dark]
+
+# New or replaced accents: name = [dark, dark bright, light, light bright]
+[theme.accents]
+# mine = ["#9dbbd6", "#b9d0e4", "#3f5a78", "#2f4a66"]
+
+# Terminal (foot and Aéroport): 16 colours (regular 0-7, bright 0-7), foreground, background, selection
+[terminal.dark]
+# palette = ["#2d3744", "#c98f93", "#a3bfa8", "#d2bf92", "#9dbbd6", "#b3a8c9", "#95c0c6", "#a9b8c8", "#5f7894", "#d9a5a9", "#b8d0bc", "#e0d0a8", "#b9d0e4", "#c6bdd8", "#add2d7", "#dbe7f4"]
+# foreground = "#dbe7f4"
+# background = "#1c222b"
+# selection_foreground = "#dbe7f4"
+# selection_background = "#3c4858"
+
+[terminal.light]
+
+# Window borders drawn by niri (px); their colours come from the tokens
+[niri]
+# gaps = 16
+# focus_ring_width = 1
+# border_width = 4
+
+# Wallpaper of each mode, a file next to this one (the theme is then a folder: themes/<id>/theme.toml)
+[wallpaper]
+# dark = "wallpaper-dark.png"
+# light = "wallpaper-light.png"

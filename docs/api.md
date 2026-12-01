@@ -119,7 +119,7 @@ With a handler, the notification also offers its `label`, and `fili-incident ask
 `fili-event emit NAME [JSON]` writes `$XDG_RUNTIME_DIR/fili/events/<time>-<name>.json` (`{"v":1,"name","when","data"}`),
 `fili-event list [NAME]` shows the latest ones, `fili-event watch [NAME]` prints each new one as a line of JSON (inotify when
 `inotifywait` is installed, a one-second poll otherwise). The folder is a tmpfs, keeps the last 100 events, and nobody has to
-listen: no daemon. Names in use: `incident.new` (`data`: the incident id).
+listen: no daemon. Names in use: `incident.new` (`data`: the incident id), `theme.changed` (`fili-theme`: `{"theme","mode","accent"}`, docs/themes.md).
 
 ## The assistant
 

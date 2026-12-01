@@ -1,36 +1,38 @@
 #!/bin/sh
-# Filigrane dark (default) or light mode, and accent colour.
-# Usage: fili-theme [get|dark|light|toggle|apply] | accent [default|voile|ardoise|sauge|sable|cendre|brume]
-# Chosen in the displays fili-panel (APPEARANCE). State: $XDG_STATE_HOME/filigrane/theme (absent = dark) and .../accent
-# (absent = default: sable in dark, ardoise in light), re-read live by the fili-shell and fili-file (FiliTheme.qml). "apply" (bootstrap.sh) reapplies the saved state. Applied to:
+# Filigrane named theme, dark (default) or light mode, and accent colour.
+# Usage:
+#   fili-theme [get|dark|light|toggle|apply]           mode (get prints it); apply regenerates everything (bootstrap.sh)
+#   fili-theme accent [NAME]                           accent colour (without NAME, print it)
+#   fili-theme use ID | next | prev | current | list [--json]
+#                                                      named theme (docs/themes.md): [theme] base of ~/.config/filigrane/theme.toml
+#   fili-theme new ID [--from ID]                      copy a theme into ~/.config/filigrane/themes/ID.toml to edit it
+#   fili-theme check FILE|ID...                        validate themes (format, WCAG AA contrast)
+#   fili-theme resolve [--json|--sh]                   the merged values, as the applications see them
+#   fili-theme reset                                   remove your own colour and type tweaks from theme.toml (the theme stays)
+#   fili-theme font [NAME|default] | fonts | header|footer|attention [on|off|default]
+# Mode and accent are chosen in the displays fili-panel (APPEARANCE). State: $XDG_STATE_HOME/filigrane/theme (absent = dark)
+# and .../accent (absent = default: the theme's accent), re-read live by the fili-shell and the fili-* applications. The
+# values come from fili-theme-resolve (the applications' reader, fili_ui::theme). Applied to:
 # xdg portal (gsettings color-scheme): Chromium, GTK4/libadwaita (~/.config/gtk-4.0/gtk.css follows the preference)
-# GTK3: Adwaita or Adwaita-dark theme, Filigrane-Icons icons, Filigrane colours and accent (~/.config/gtk-3.0/theme.css, generated)
+# GTK3: Adwaita or Adwaita-dark theme, Filigrane-Icons icons, the accent (~/.config/gtk-3.0/theme.css, generated)
 # GTK4: accent in ~/.config/gtk-4.0/accent.css (generated, imported by gtk.css)
-# foot: windows already open by signal (SIGUSR1 dark, SIGUSR2 light), later ones through ~/.config/foot/theme.ini (generated,
-# with the cursor in the accent colour)
-# niri: focus ring, borders, shadow, overview (~/.config/niri/theme.kdl, generated, re-read by niri)
-# Filigrane light or dark wallpaper (wallpaper), unless the user chose an image
+# foot: colours of both modes and the cursor in the accent colour (~/.config/foot/theme.ini, generated); windows already
+# open switch mode by signal (SIGUSR1 dark, SIGUSR2 light)
+# niri: focus ring, borders, gaps, shadow, overview (~/.config/niri/theme.kdl, generated, re-read by niri)
+# Wallpaper of the theme (or Filigrane's), light or dark, unless the user chose an image
+# A change of theme, mode or accent emits the event theme.changed (fili-event).
 set -u
 dir="${XDG_STATE_HOME:-$HOME/.local/state}/filigrane"
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 cur=$(cat "$dir/theme" 2>/dev/null)
 [ "$cur" = light ] || cur=dark
-# Accent: name -> dark shade, light shade (same values as FiliTheme.qml, accentTones)
-accents="default voile ardoise sauge sable cendre brume"
-tones() {
-    case "$1" in
-        ardoise) echo "#7f9ab6 #4f6884" ;;
-        sauge) echo "#a3bfa8 #4a7354" ;;
-        sable) echo "#d2bf92 #80662b" ;;
-        cendre) echo "#c98f93 #9a4f55" ;;
-        brume) echo "#dbe7f4 #4f5e70" ;;
-        voile) echo "#9dbbd6 #3f5a78" ;;
-        *) echo "#d2bf92 #4f6884" ;;
-    esac
-}
 acc=$(cat "$dir/accent" 2>/dev/null)
-case " $accents " in *" $acc "*) ;; *) acc=default ;; esac
+[ -n "$acc" ] || acc=default
 changed=mode
+# FILI_THEME_RESOLVE: another binary (the tests)
+resolver=${FILI_THEME_RESOLVE:-$(command -v fili-theme-resolve 2>/dev/null || echo "$HOME/.local/bin/fili-theme-resolve")}
+have_resolver() { [ -x "$resolver" ]; }
+need_resolver() { have_resolver || { echo "fili-theme: fili-theme-resolve is missing (./bootstrap.sh --apps)" >&2; exit 1; }; }
 # Options of the global ~/.config/filigrane/theme.toml (read live by the fili-shell and the fili-* applications):
 # toml_set SECTION KEY VALUE (VALUE already quoted when it is a string; empty = remove the key). Comments and the
 # other lines stay; the file is written in place (the shell follows it through inotify).
@@ -48,15 +50,76 @@ toml_set() {
     ' "$toml_file" > "$tmp" && cat "$tmp" > "$toml_file"
     rm -f "$tmp"
 }
+# Step through the themes: theme_step 1 (next) or -1 (prev)
+theme_step() {
+    need_resolver
+    now=$("$resolver" current)
+    "$resolver" ids | awk -v now="$now" -v step="$1" '{ id[NR - 1] = $0; if ($0 == now) at = NR - 1 } END { if (NR) print id[(at + step + NR) % NR] }'
+}
 case "${1:-get}" in
     get) echo "$cur"; exit 0 ;;
     accent)
         [ -n "${2:-}" ] || { echo "$acc"; exit 0; }
-        case " $accents " in *" $2 "*) ;; *) echo "accent inconnu: $2 ($accents)" >&2; exit 2 ;; esac
+        if have_resolver; then accents=$("$resolver" accents | tr '\n' ' '); else accents="default voile ardoise sauge sable cendre brume"; fi
+        case " $accents " in *" $2 "*) ;; *) echo "unknown accent: $2 ($accents)" >&2; exit 2 ;; esac
         acc=$2 mode=$cur changed=accent ;;
     toggle) [ "$cur" = light ] && mode=dark || mode=light ;;
     dark | light) mode=$1 ;;
     apply) mode=$cur ;;
+    use | next | prev)
+        need_resolver
+        case "$1" in
+            use) id=${2:-}; [ -n "$id" ] || { echo "usage: fili-theme use ID (fili-theme list)" >&2; exit 2; } ;;
+            next) id=$(theme_step 1) ;;
+            prev) id=$(theme_step -1) ;;
+        esac
+        if [ "$id" != filigrane ] && ! "$resolver" path "$id" >/dev/null; then
+            echo "unknown theme: $id (fili-theme list)" >&2; exit 2
+        fi
+        # The reference theme is the absence of a base: the global file stays as the user wrote it
+        if [ "$id" = filigrane ]; then toml_set theme base ""; else toml_set theme base "\"$id\""; fi
+        echo "$id"
+        mode=$cur changed=theme ;;
+    current) need_resolver; exec "$resolver" current ;;
+    list) need_resolver; exec "$resolver" list ${2:+"$2"} ;;
+    check) shift; need_resolver; [ $# -gt 0 ] || { echo "usage: fili-theme check FILE|ID..." >&2; exit 2; }; exec "$resolver" check "$@" ;;
+    resolve)
+        need_resolver
+        case "${2:---sh}" in
+            --json) exec "$resolver" json ;;
+            --sh) exec "$resolver" sh ;;
+            *) echo "usage: fili-theme resolve [--json|--sh]" >&2; exit 2 ;;
+        esac ;;
+    new)
+        need_resolver
+        id=${2:-}
+        case "$id" in "" | *[!A-Za-z0-9_-]*) echo "usage: fili-theme new ID [--from ID] (ID: letters, digits, - and _)" >&2; exit 2 ;; esac
+        from=filigrane
+        [ "${3:-}" = --from ] && from=${4:-filigrane}
+        dest="$cfg/filigrane/themes/$id.toml"
+        [ -e "$dest" ] && { echo "$dest already exists" >&2; exit 1; }
+        src=$("$resolver" source "$from") || { echo "unknown theme: $from" >&2; exit 2; }
+        mkdir -p "${dest%/*}"
+        # The copy is the user's: its name becomes the id, until they change it
+        printf '%s\n' "$src" | awk -v id="$id" '
+            /^\[/ { sec = $0 }
+            sec == "[meta]" && /^name[ \t]*=/ { print "name = \"" id "\""; next }
+            sec == "[meta]" && /^author[ \t]*=/ { print "author = \"\""; next }
+            { print }' > "$dest"
+        echo "$dest"
+        exit 0 ;;
+    reset)
+        # Your colour and type tweaks ([theme] keys other than base, [theme.dark], [theme.light], [theme.accents]) go;
+        # [theme] base and [window] stay
+        [ -f "$toml_file" ] || exit 0
+        tmp=$(mktemp) || exit 1
+        awk '
+            /^[ \t]*\[/ { name = $0; gsub(/^[ \t]*\[|\][ \t]*(#.*)?$/, "", name); drop = (name == "theme.dark" || name == "theme.light" || name == "theme.accents"); intheme = (name == "theme") }
+            drop { next }
+            intheme && /^[ \t]*[a-z_0-9]+[ \t]*=/ && !/^[ \t]*base[ \t]*=/ { next }
+            { print }' "$toml_file" > "$tmp" && cat "$tmp" > "$toml_file"
+        rm -f "$tmp"
+        mode=$cur changed=theme ;;
     font)
         # fili-theme font NAME | default: choose the interface font ([theme] font); without argument, resync only
         case "${2:-}" in
@@ -84,79 +147,90 @@ case "${1:-get}" in
             *) echo "usage: fili-theme $part [on|off|default]" >&2; exit 2 ;;
         esac
         exit 0 ;;
-    *) echo "usage: fili-theme [get|dark|light|toggle|apply|font [name|default]|fonts|header|footer|attention [on|off|default]|accent [name]]" >&2; exit 2 ;;
+    *) echo "usage: fili-theme [get|dark|light|toggle|apply|accent [name]|use ID|next|prev|current|list [--json]|new ID [--from ID]|check FILE|ID...|resolve [--json|--sh]|reset|font [name|default]|fonts|header|footer|attention [on|off|default]]" >&2; exit 2 ;;
 esac
 
 mkdir -p "$dir" "$cfg/gtk-3.0" "$cfg/gtk-4.0" "$cfg/foot" "$cfg/niri"
 # Written in place (no rename): the fili-shell follows the file through inotify
 printf '%s\n' "$mode" > "$dir/theme"
 printf '%s\n' "$acc" > "$dir/accent"
-set -- $(tones "$acc") "$@"
-dark_tone=$1 light_tone=$2
-[ "$mode" = light ] && tone=$2 || tone=$1
-shift 2
+
+# The merged values of both modes (dark_text, light_accent, dark_term_palette, niri_gaps...): the applications' reader
+if have_resolver && values=$("$resolver" sh --mode "$mode" --accent "$acc"); then
+    eval "$values"
+else
+    # Without the resolver (first installation, before apps/ is built): the reference values the generators need
+    echo "fili-theme: fili-theme-resolve missing, reference colours used" >&2
+    theme_id=filigrane
+    dark_background="#1c222b" dark_background_deep="#181d25" dark_surface_hover="#2d3744" dark_border="#3c4858" dark_danger="#c98f93" dark_text="#dbe7f4" dark_warning="#d2bf92" dark_accent="#d2bf92"
+    light_background="#f3f1ec" light_background_deep="#f8f7f3" light_surface_hover="#dfdbd2" light_border="#cdc8bd" light_danger="#9a4f55" light_text="#1c222b" light_warning="#80662b" light_accent="#4f6884"
+    dark_font=$(awk -F= '/^\[/ { sec = ($0 ~ /^\[theme\][ \t]*(#.*)?$/) } sec && $1 ~ /^[ \t]*font[ \t]*$/ { v = $2; sub(/[ \t]*#.*$/, "", v); gsub(/^[ \t"]+|[ \t"]+$/, "", v); print v; exit }' "$toml_file" 2>/dev/null)
+    light_font=$dark_font dark_wallpaper="" light_wallpaper=""
+fi
+# v NAME: the value of NAME for the mode in use (v background = $dark_background in dark mode)
+v() { eval "printf '%s' \"\${${mode}_$1:-}\""; }
+tone=$(v accent)
 
 if [ "$mode" = light ]; then
     scheme=prefer-light gtk=Adwaita icons=Filigrane-Icons sig=USR2
 else
     scheme=prefer-dark gtk=Adwaita-dark icons=Filigrane-Icons sig=USR1
 fi
-gen="// Généré par fili-theme ($mode), ne pas modifier ici"
+gen="// Generated by fili-theme (${theme_id:-filigrane}, $mode), do not edit here"
 
-# GTK: accent (selection, links, focus). Text on the accent: nuit on the light shades of the dark mode, paper on the
-# dark shades of the light mode. GTK3: theme.css (after the import, the last definition wins); GTK4: accent.css,
-# imported by gtk.css (libadwaita: accent_color, accent_bg_color, accent_fg_color)
-[ "$mode" = light ] && on_accent="#f3f1ec" || on_accent="#1c222b"
+# GTK: accent (selection, links, focus). Text on the accent: the background colour of the mode. GTK3: theme.css (after the
+# import, the last definition wins); GTK4: accent.css, imported by gtk.css (libadwaita: accent_color, accent_bg_color, accent_fg_color)
+on_accent=$(v background)
 printf '/* %s */\n@import url("filigrane-%s.css");\n@define-color theme_selected_bg_color %s;\n@define-color theme_selected_fg_color %s;\n' \
     "${gen#// }" "$mode" "$tone" "$on_accent" > "$cfg/gtk-3.0/theme.css"
 printf '/* %s */\n@define-color fili_accent %s;\n@define-color fili_accent_fg %s;\n' "${gen#// }" "$tone" "$on_accent" > "$cfg/gtk-4.0/accent.css"
-# foot: initial theme and cursor in the accent colour (windows already open keep their cursor)
-printf '# %s\n[main]\ninitial-color-theme=%s\n\n[colors-dark]\ncursor=1c222b %s\n\n[colors-light]\ncursor=f3f1ec %s\n' \
-    "${gen#// }" "$mode" "${dark_tone#\#}" "${light_tone#\#}" > "$cfg/foot/theme.ini"
-if [ "$mode" = light ]; then
-    cat > "$cfg/niri/theme.kdl" <<EOF
-$gen
-// Mode clair (brand.md): anneau et bordure à la couleur d'accent, liserés et vue d'ensemble papier
-layout {
-    focus-ring {
-        active-color "${tone}99"
-        inactive-color "#cdc8bd55"
-    }
-    border {
-        active-color "$tone"
-        inactive-color "#cdc8bd"
-        urgent-color "#9a4f55"
-    }
-    shadow {
-        color "#1c222b33"
-    }
-}
-overview {
-    backdrop-color "#dfdbd2"
-}
-EOF
-else
-    cat > "$cfg/niri/theme.kdl" <<EOF
-$gen
-// Mode sombre: couleurs de config.kdl, sauf l'accent
-layout {
-    focus-ring {
-        active-color "${tone}99"
-    }
-    border {
-        active-color "$tone"
-    }
-}
-EOF
-fi
 
-# Font: [theme] font of ~/.config/filigrane/theme.toml (default Jost, like FiliTheme.qml); an invalid name falls back to Jost
-font=$(awk -F= '/^\[/ { sec = ($0 ~ /^\[theme\][ \t]*(#.*)?$/) } sec && $1 ~ /^[ \t]*font[ \t]*$/ { v = $2; sub(/[ \t]*#.*$/, "", v); gsub(/^[ \t"]+|[ \t"]+$/, "", v); print v; exit }' "$cfg/filigrane/theme.toml" 2>/dev/null)
+# foot: initial mode, colours of both modes (the open windows switch with a signal), cursor in the accent colour
+foot_colors() { # foot_colors MODE
+    m=$1
+    eval "bg=\${${m}_term_background:-\${${m}_background}} fg=\${${m}_term_foreground:-\${${m}_text}} pal=\${${m}_term_palette:-}"
+    eval "sfg=\${${m}_term_selection_foreground:-} sbg=\${${m}_term_selection_background:-} acc_m=\${${m}_accent} warn_m=\${${m}_warning} text_m=\${${m}_text}"
+    printf '\n[colors-%s]\nbackground=%s\nforeground=%s\ncursor=%s %s\n' "$m" "${bg#\#}" "${fg#\#}" "${bg#\#}" "${acc_m#\#}"
+    i=0
+    for c in $pal; do
+        if [ $i -lt 8 ]; then printf 'regular%d=%s\n' $i "${c#\#}"; else printf 'bright%d=%s\n' $((i - 8)) "${c#\#}"; fi
+        i=$((i + 1))
+    done
+    [ -n "$pal" ] && printf '16=%s\n17=%s\n' "${warn_m#\#}" "${text_m#\#}"
+    [ -n "$sfg" ] && printf 'selection-foreground=%s\n' "${sfg#\#}"
+    [ -n "$sbg" ] && printf 'selection-background=%s\n' "${sbg#\#}"
+}
+{
+    printf '# %s\n[main]\ninitial-color-theme=%s\n' "${gen#// }" "$mode"
+    foot_colors dark
+    foot_colors light
+} > "$cfg/foot/theme.ini"
+
+# niri: focus ring and border in the accent colour, outlines in the border colour, urgent in the danger colour; widths and
+# gaps of the theme ([niri]); shadow and overview: deep background in dark mode, text and hover in light mode
+border=$(v border) danger=$(v danger)
+if [ "$mode" = light ]; then shadow="$(v text)33" backdrop=$(v surface_hover); else shadow="$(v background_deep)99" backdrop=$(v background_deep); fi
+{
+    printf '%s\n' "$gen"
+    printf 'layout {\n'
+    [ -n "${niri_gaps:-}" ] && printf '    gaps %s\n' "$niri_gaps"
+    printf '    focus-ring {\n'
+    [ -n "${niri_focus_ring_width:-}" ] && printf '        width %s\n' "$niri_focus_ring_width"
+    printf '        active-color "%s99"\n        inactive-color "%s55"\n    }\n' "$tone" "$border"
+    printf '    border {\n'
+    [ -n "${niri_border_width:-}" ] && printf '        width %s\n' "$niri_border_width"
+    printf '        active-color "%s"\n        inactive-color "%s"\n        urgent-color "%s"\n    }\n' "$tone" "$border" "$danger"
+    printf '    shadow {\n        color "%s"\n    }\n}\n' "$shadow"
+    printf 'overview {\n    backdrop-color "%s"\n}\n' "$backdrop"
+} > "$cfg/niri/theme.kdl"
+
+# Font: [theme] font of the merged theme (default Jost, like FiliTheme.qml); an invalid name falls back to Jost
+font=$(v font)
 case "$font" in "" | *[!A-Za-z0-9\ ._-]*) font=Jost ;; esac
 # GTK settings and the fontconfig aliases are generated (rm first: a write through a repository link would change the repository)
-for v in 3 4; do
-    rm -f "$cfg/gtk-$v.0/settings.ini"
-    printf '# %s\n[Settings]\ngtk-font-name=%s 10\n' "${gen#// }" "$font" > "$cfg/gtk-$v.0/settings.ini"
+for n in 3 4; do
+    rm -f "$cfg/gtk-$n.0/settings.ini"
+    printf '# %s\n[Settings]\ngtk-font-name=%s 10\n' "${gen#// }" "$font" > "$cfg/gtk-$n.0/settings.ini"
 done
 mkdir -p "$cfg/fontconfig/conf.d"
 rm -f "$cfg/fontconfig/conf.d/62-fili-font.conf"
@@ -184,14 +258,20 @@ gsettings set org.gnome.desktop.interface color-scheme "$scheme" 2>/dev/null
 gsettings set org.gnome.desktop.interface gtk-theme "$gtk" 2>/dev/null
 gsettings set org.gnome.desktop.interface icon-theme "$icons" 2>/dev/null
 
-# Open windows and wallpaper: only on a mode change ("apply" switches nothing visible)
-[ -n "${WAYLAND_DISPLAY:-}" ] && [ "$changed" = mode ] && [ "${1:-}" != apply ] || exit 0
+# Clients that follow the look (Lia, plugins) learn it without polling
+if [ "${1:-}" != apply ] && command -v fili-event >/dev/null 2>&1; then
+    fili-event emit theme.changed "{\"theme\":\"${theme_id:-filigrane}\",\"mode\":\"$mode\",\"accent\":\"$acc\"}" 2>/dev/null
+fi
+
+# Open windows and wallpaper: only on a change of mode or theme ("apply" switches nothing visible)
+[ -n "${WAYLAND_DISPLAY:-}" ] && [ "${1:-}" != apply ] || exit 0
+case "$changed" in mode | theme) ;; *) exit 0 ;; esac
 pkill -"$sig" -x foot 2>/dev/null
 pkill -"$sig" -x footclient 2>/dev/null
-# Wallpaper: only the Filigrane one (a chosen image stays)
+# Wallpaper: only Filigrane's or a theme's (an image chosen by the user stays)
 wp=$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/wallpaper" 2>/dev/null)
 case "$wp" in
-    "" | */wallpapers/filigrane.png | */wallpapers/filigrane-clair.png)
+    "" | */wallpapers/filigrane.png | */wallpapers/filigrane-clair.png | */filigrane/themes/*)
         setsid -f "$HOME/.local/bin/wallpaper" >/dev/null 2>&1 ;;
 esac
 exit 0
