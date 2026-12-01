@@ -54,7 +54,7 @@ Singleton {
     }
 
     // Actions offered as buttons (apart from "default", the click on the bubble); a niri screenshot gets its own:
-    // Open (Épreuve) and Edit (fili-photocraft)
+    // Open and Edit, with the default applications of pictures
     function buttons(n) {
         if (screenshotPath(n))
             return [{ identifier: "shot-open", text: FiliI18n.tr("Open") }, { identifier: "shot-edit", text: FiliI18n.tr("Edit") }];
@@ -75,10 +75,11 @@ Singleton {
         const short = text.match(/(?:^|[^\d\w:.,\/-])(\d{4,5})(?![\d\w:.,\/-])/);
         return short && !/^(19|20)\d\d$/.test(short[1]) ? short[1] : "";
     }
-    // Opens a screenshot in Épreuve (fili-preview) or, to edit it, in fili-photocraft; xdg-open when not installed
+    // Opens a screenshot with the default application of its type (xdg-open), or edits it with the editor chosen in
+    // Settings > Default applications (fili-defaults edit: the first "Edit with" program for images, else the default one)
     function openShot(path, edit) {
-        const app = edit ? "fili-photocraft" : "fili-preview";
-        FiliTheme.run("p='" + path.replace(/'/g, "'\\''") + "'; if command -v " + app + " >/dev/null; then " + app + " \"$p\"; else xdg-open \"$p\"; fi");
+        const p = "'" + path.replace(/'/g, "'\\''") + "'";
+        FiliTheme.run(edit ? FiliTheme.bin + "/fili-defaults edit " + p : "xdg-open " + p);
     }
     // Answer to an action: the app is told (ActionInvoked), the bubble closes
     function answer(n, identifier) {
@@ -179,7 +180,7 @@ Singleton {
     function activate(n) {
         const shot = screenshotPath(n);
         if (shot) {
-            // Opens in Épreuve (fili-preview), xdg-open when it is not installed
+            // Opens with the default application of pictures
             openShot(shot, false);
             close(n, "dismiss");
             return;

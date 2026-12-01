@@ -26,15 +26,14 @@ case "$1" in
         else run 4501; fi
         sleep 0.3; "$HOME/.local/bin/fili-shell" bar refresh 10 ;;
     rec)
-        # File being recorded, for the Open button of the end notification (Cinema, xdg-open without it)
+        # File being recorded, for the Open button of the end notification (its default application)
         recf="${XDG_RUNTIME_DIR:-/tmp}/bar-rec-file"
         if pgrep -x wf-recorder >/dev/null; then
             pkill -INT -x wf-recorder
             file="$(cat "$recf" 2>/dev/null)"; rm -f "$recf"
             if [ -n "$file" ]; then
                 setsid -f sh -c 'a="$(notify-send -a fili-recording -A open="$3" "$1" "$2")"
-                    [ "$a" = open ] || exit 0
-                    if command -v fili-video >/dev/null; then exec fili-video "$4"; else exec xdg-open "$4"; fi' \
+                    [ "$a" = open ] && exec xdg-open "$4"' \
                     sh "$(t 'Recording')" "$(t 'Done: ~/Videos')" "$(t 'Open')" "$file" >/dev/null 2>&1
             else
                 notify-send "$(t 'Recording')" "$(t 'Done: ~/Videos')"

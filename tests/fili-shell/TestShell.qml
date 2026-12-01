@@ -648,7 +648,7 @@ ShellRoot {
                 FiliTheme.ran = [];
                 FiliNotification.activate(FiliNotification.popups[0].n);
                 const cmd = FiliTheme.ran.join("\n");
-                ok(cmd.indexOf("p='/tmp/Shot it'\\''s.png'") === 0 && cmd.indexOf("fili-preview \"$p\"") > 0 && cmd.indexOf("notif-focus") < 0 && FiliNotification.popups.length === 0, "fili-notification: click on a niri screenshot -> fili-preview on the file", JSON.stringify(FiliTheme.ran));
+                ok(cmd === "xdg-open '/tmp/Shot it'\\''s.png'" && FiliNotification.popups.length === 0, "fili-notification: click on a niri screenshot -> its default application", JSON.stringify(FiliTheme.ran));
             },
             // The screenshot bubble has Open and Edit buttons: Edit opens fili-photocraft; the usual delay, not 60 s
             wait(() => t.shell("notify-send -a niri -i 'file:///tmp/Shot2.png' 'Screenshot captured' 'b'"), () => FiliNotification.popups.length === 1),
@@ -659,7 +659,7 @@ ShellRoot {
                 FiliTheme.ran = [];
                 FiliNotification.answer(n, "shot-edit");
                 const cmd = FiliTheme.ran.join("\n");
-                ok(cmd.indexOf("p='/tmp/Shot2.png'") === 0 && cmd.indexOf("fili-photocraft \"$p\"") > 0 && FiliNotification.popups.length === 0, "fili-notification: Edit opens the screenshot in fili-photocraft", JSON.stringify(FiliTheme.ran));
+                ok(/\/fili-defaults edit '\/tmp\/Shot2.png'$/.test(cmd) && FiliNotification.popups.length === 0, "fili-notification: Edit goes to the editor of Settings (fili-defaults edit)", JSON.stringify(FiliTheme.ran));
             },
             // Verification codes: a Copy button when the text speaks of a code; years, times and plain numbers left alone
             () => {
