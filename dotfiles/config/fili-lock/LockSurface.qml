@@ -22,6 +22,7 @@ Rectangle {
         function onFailed() {
             field.text = "";
             field.focusField();
+            shake.restart();
         }
         function onSignRefused() {
             pad.error = true;
@@ -136,6 +137,18 @@ Rectangle {
                 root.error = "";
             }
             Component.onCompleted: focusField()
+            // Wrong password: the field shakes side to side, like the Mac OS X login window (a translation, so the
+            // centring anchor stays)
+            transform: Translate { id: nudge }
+            SequentialAnimation {
+                id: shake
+                NumberAnimation { target: nudge; property: "x"; to: -12; duration: 50; easing.type: Easing.OutQuad }
+                NumberAnimation { target: nudge; property: "x"; to: 12; duration: 80; easing.type: Easing.InOutQuad }
+                NumberAnimation { target: nudge; property: "x"; to: -8; duration: 70; easing.type: Easing.InOutQuad }
+                NumberAnimation { target: nudge; property: "x"; to: 8; duration: 70; easing.type: Easing.InOutQuad }
+                NumberAnimation { target: nudge; property: "x"; to: -4; duration: 60; easing.type: Easing.InOutQuad }
+                NumberAnimation { target: nudge; property: "x"; to: 0; duration: 50; easing.type: Easing.InQuad }
+            }
         }
 
         // Error, said in words (not only by the red border)

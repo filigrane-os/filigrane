@@ -14,8 +14,22 @@ ColumnLayout {
     spacing: FiliTheme.space1
     // Caffeine: automatic lock turned off (swayidle stopped, see bar-toggle idle)
     property bool caffeine: false
+    // The firmware can be asked for at the next boot (elogind: "yes"; "na" on a Mac, where Option at boot does it)
+    property bool firmwareSetup: false
+    // Option (Alt) held: Reboot becomes Reboot to Firmware, when the firmware allows it
+    readonly property bool toFirmware: FiliShell.optionHeld && firmwareSetup
 
-    Component.onCompleted: readIdle.running = true
+    Component.onCompleted: {
+        readIdle.running = true;
+        readFirmware.running = true;
+    }
+    Process {
+        id: readFirmware
+        command: ["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "CanRebootToFirmwareSetup"]
+        stdout: StdioCollector {
+            onStreamFinished: view.firmwareSetup = text.trim() === 's "yes"'
+        }
+    }
     Process {
         id: readIdle
         command: ["sh", "-c", "pgrep -x swayidle >/dev/null"]
@@ -54,9 +68,10 @@ ColumnLayout {
         }
     }
     PanelSection { text: FiliI18n.tr("SYSTEM") }
-    // Actions of the system menu (menu system <action>: confirmation asked to quit, restart and shut down)
+    // Actions of the system menu (menu system <action>: confirmation asked to quit, restart and shut down);
+    // Option held turns Reboot into Reboot to Firmware
     Repeater {
-        model: [["", FiliI18n.tr("Lock"), "Lock"], ["", FiliI18n.tr("Sleep"), "Sleep"], ["", FiliI18n.tr("Log out"), "Log out"], ["", FiliI18n.tr("Reboot"), "Reboot"], ["", FiliI18n.tr("Power off"), "Power off"]]
+        model: [["", FiliI18n.tr("Lock"), "Lock"], ["", FiliI18n.tr("Sleep"), "Sleep"], ["", FiliI18n.tr("Log out"), "Log out"], view.toFirmware ? ["", FiliI18n.tr("Reboot to Firmware…"), "Reboot to firmware"] : ["", FiliI18n.tr("Reboot"), "Reboot"], ["", FiliI18n.tr("Power off"), "Power off"]]
         PanelButton {
             required property var modelData
             objectName: "system"

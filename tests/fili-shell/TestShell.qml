@@ -1546,6 +1546,25 @@ ShellRoot {
                 }
                 FiliPanel.close();
             },
+            // fili-panel power: Option (Alt) held turns Reboot into Reboot to Firmware, only when the firmware allows it
+            () => {
+                FiliPanel.view = "power";
+                const pv = FiliPanel.loaded;
+                const reboot = () => t.findAll(pv, "system").find(b => b.modelData[2].startsWith("Reboot"));
+                pv.firmwareSetup = false;
+                FiliShell.optionHeld = true;
+                ok(reboot().modelData[2] === "Reboot", "fili-panel power: Option without firmware setup keeps Reboot", reboot().label);
+                pv.firmwareSetup = true;
+                ok(reboot().modelData[2] === "Reboot to firmware", "fili-panel power: Option shows Reboot to Firmware", reboot().label);
+                FiliTheme.ran = [];
+                reboot().press(Qt.LeftButton);
+                ok(FiliTheme.ran.join("\n").indexOf("menu system 'Reboot to firmware'") >= 0, "fili-panel power: Reboot to Firmware runs the menu action", JSON.stringify(FiliTheme.ran));
+                ok(!FiliShell.optionHeld, "fili-panel power: Option forgotten when the panel closes");
+                FiliPanel.view = "power";
+                FiliPanel.loaded.firmwareSetup = true;
+                ok(t.findAll(FiliPanel.loaded, "system").some(b => b.modelData[2] === "Reboot"), "fili-panel power: Reboot again without Option");
+                FiliPanel.close();
+            },
             // fili-panel displays, appearance: dark by default, "Light" turns the shell to paper and runs fili-theme
             () => {
                 FiliPanel.view = "display";

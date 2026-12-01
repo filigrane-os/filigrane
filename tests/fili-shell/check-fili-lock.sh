@@ -22,6 +22,11 @@ if grep -q 'quit.start()' "$DIR/shell.qml" && grep -q 'onTriggered: Qt.quit()' "
 # The password field blends into the wallpaper: no background, a neutral border (no accent, no red: error in words)
 if grep -q 'color: "transparent"' "$DIR/LockSurface.qml" && ! grep -q 'error: root.error' "$DIR/LockSurface.qml"; then ok "neutral password field without background"; else ko "password field coloured or with a background"; fi
 
+# Wrong password: the field shakes (a Translate, so the centring anchor stays) and comes back to its place
+if awk '/function onFailed/,/^        }/' "$DIR/LockSurface.qml" | grep -q 'shake.restart()' \
+    && grep -q 'transform: Translate { id: nudge }' "$DIR/LockSurface.qml" \
+    && grep -A6 'id: shake' "$DIR/LockSurface.qml" | tail -1 | grep -q 'to: 0;'; then ok "the field shakes on a wrong password"; else ko "no shake on a wrong password"; fi
+
 # Readable whatever the wallpaper: with the veil and the band of LockSurface.qml over a white and a black
 # wallpaper, the dimmest text (text_secondary) keeps a 4.5:1 contrast; no text is made translucent
 kit=$("$ROOT/scripts/upstream-dir" fili-ui 2>/dev/null)

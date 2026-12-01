@@ -192,6 +192,10 @@ if want 'fili-restricted|bin/bar-update|bin/watch-void'; then
 # fili-restricted (updates of the restricted packages built with xbps-src)
 "$ROOT/tests/fili-shell/check-fili-restricted.sh" || exit 1
 fi
+if want 'bin/cron-watch|bin/watch-void|check-cron-watch'; then
+# cron-watch and watch-void: a new round as soon as the network comes back
+"$ROOT/tests/fili-shell/check-cron-watch.sh" || exit 1
+fi
 if want 'bin/webapp-edit|check-webapp-edit\.sh'; then
 # webapp-edit (name, URL and icon of a web app)
 "$ROOT/tests/fili-shell/check-webapp-edit.sh" || exit 1

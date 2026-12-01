@@ -49,10 +49,14 @@ Singleton {
     readonly property bool anyOpen: panelOpen || centerOpen
     // Panels driven from the keyboard (Mod+A, arrows...): outline of the chosen item (FocusRing); forgotten on closing
     property bool keyNav: false
+    // Option (Alt) held in an open panel: menus show their alternate item (Reboot -> Reboot to Firmware), like the
+    // Option key of Mac OS X
+    property bool optionHeld: false
     onAnyOpenChanged: {
         if (!anyOpen) {
             panelClosedAt = Date.now();
             keyNav = false;
+            optionHeld = false;
         }
     }
 

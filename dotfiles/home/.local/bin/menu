@@ -340,6 +340,15 @@ menu_system() {
             Sleep) sudo -n zzz; return 0 ;;
             "Log out") confirm "$(t 'Log out')" && exec niri msg action quit --skip-confirmation ;;
             Reboot) confirm "$(t 'Reboot')" && { sudo -n reboot; return 0; } ;;
+            # Alternate item of Reboot (Option held in the Power panel), not listed: the firmware setup at the next boot
+            "Reboot to firmware") confirm "$(t 'Reboot to firmware setup')" && {
+                if busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager SetRebootToFirmwareSetup b true >/dev/null; then
+                    sudo -n reboot
+                else
+                    notify "$(t 'This computer cannot start in its firmware setup')"
+                fi
+                return 0
+            } ;;
             "Power off") confirm "$(t 'Power off')" && { sudo -n poweroff; return 0; } ;;
         esac
         [ -n "$arg" ] && return $BACK

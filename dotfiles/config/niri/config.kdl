@@ -349,6 +349,8 @@ switch-events {
 // Clipboard history for the menu (cliphist), text and images
 spawn-sh-at-startup "wl-paste --type text --watch cliphist store"
 spawn-sh-at-startup "wl-paste --type image --watch cliphist store"
+// Keep the clipboard when the app it was copied from closes (wl-clip-persist; the primary selection stays as is)
+spawn-sh-at-startup "wl-clip-persist --clipboard regular"
 
 // To run a shell command (with variables, pipes, etc.), use spawn-sh-at-startup:
 // spawn-sh-at-startup "qs -c ~/source/qs/MyAwesomeShell"

@@ -343,6 +343,7 @@ _t_lookup() {
     'Power off') _t_fmt='Éteindre' ;;
     'Presentation mode') _t_fmt='Mode présentation' ;;
     'Reboot') _t_fmt='Redémarrer' ;;
+    'Reboot to firmware setup') _t_fmt='Redémarrer vers le firmware' ;;
     'Region') _t_fmt='Zone' ;;
     'Reload shell') _t_fmt='Recharger le shell' ;;
     'Remove') _t_fmt='Retirer' ;;
@@ -373,6 +374,7 @@ _t_lookup() {
     'System: Reboot') _t_fmt='Système: Redémarrer' ;;
     'System: Sleep') _t_fmt='Système: Veille' ;;
     'Test connection') _t_fmt='Tester la connexion' ;;
+    'This computer cannot start in its firmware setup') _t_fmt='Cet ordinateur ne peut pas démarrer dans son firmware' ;;
     'Toggles ›') _t_fmt='Bascules ›' ;;
     'Toggles › ') _t_fmt='Bascules › ' ;;
     'Toggles: Airplane mode') _t_fmt='Bascules: Mode avion' ;;

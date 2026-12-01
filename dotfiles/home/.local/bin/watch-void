@@ -6,7 +6,9 @@ FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
 if [ -r "$FILI_LIB/i18n.sh" ]; then . "$FILI_LIB/i18n.sh"; else t() { _t=$1; shift; printf -- "$_t" "$@"; }; fi
 STATE="$HOME/.local/state/watch"
 mkdir -p "$STATE"
-sudo -n xbps-install -S >/dev/null 2>&1 || true   # refreshes the index (allowed without a password)
+# Refreshes the index (allowed without a password); offline, fails without touching anything: cron-watch tries
+# again as soon as the network is back, instead of 6 h later with an old index
+sudo -n xbps-install -S >/dev/null 2>&1 || exit 1
 list="$(xbps-install -un 2>/dev/null)" || exit 1
 list="$(printf '%s\n' "$list"; "$HOME/.local/bin/fili-restricted" check --refresh 2>/dev/null)"
 n="$(printf '%s\n' "$list" | grep -c .)"
