@@ -3,7 +3,7 @@ pragma Singleton
 // duration by urgency (the one requested by the app is ignored), Do Not Disturb (bubbles hidden).
 // fili-notification-center: history of the last 30 (click on the bell of the fili-bar, `fili-shell notification center`).
 // Left click on a bubble: default action then focus on the window of the app (notif-focus); cross or right click: close.
-// The other actions of the notification (notify-send -A id=Text) are buttons under the text, three at most, the
+// The other actions of the notification (notify-send -A id=Text) are buttons under the text, four at most, the
 // first highlighted (fili-ai-ask: Allow / Deny, or the options of a question); a bubble with buttons stays 60 s, or the requested delay (notify-send -t), to leave time to answer.
 import QtQuick
 import QtQuick.Layouts
@@ -61,7 +61,7 @@ Singleton {
         const real = n.actions.filter(a => a.identifier !== "default");
         // A verification code (2FA, sign-in) gets a Copy button first
         const code = codeOf(n.summary, n.body);
-        return (code ? [{ identifier: "copy-code", text: FiliI18n.tr("Copy %1", code), code: code }] : []).concat(real).slice(0, 3);
+        return (code ? [{ identifier: "copy-code", text: FiliI18n.tr("Copy %1", code), code: code }] : []).concat(real).slice(0, 4);
     }
     // Verification code of a notification (6 to 8 digits, or 123-456; 4 or 5 digits that are not a year), only when the
     // text speaks of a code; "" otherwise

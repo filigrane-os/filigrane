@@ -100,7 +100,7 @@ an unknown key is refused, `when` is a number and `signature` 16 hexadecimal dig
 
 `fili-incident` collects, notifies and prepares the GitHub issue (or a +1 on the one that exists), with the private details
 removed; nothing leaves the machine without the user's say. This works **without an assistant**: the notification offers
-*Report…* and *Ignore*.
+*Copy* (the error, to the clipboard), *Report…* and *Ignore*.
 
 ### Incident handlers
 
