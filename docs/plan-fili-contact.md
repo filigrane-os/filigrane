@@ -89,7 +89,7 @@ A new section of the API, files and commands only, like incidents:
 
 ## Status (2026-12-01)
 
-P0 and P1 are written, not yet released: waiting for Thomas's live test, then one version per application. P2 is written too (2026-12-02): suggestions of doubles and merge by hand, create, edit, delete, import and export of `.vcf`, undo; left of P2: the photo field and the birthdays calendar for Agenda.
+P0 and P1 are written, not yet released: waiting for Thomas's live test, then one version per application. P2 is written too (2026-12-02): suggestions of doubles and merge by hand, create, edit, delete, import and export of `.vcf`, undo; the photo field and the birthdays calendar for Agenda (`birthdays.ics`, followed by Agenda through a `file://` subscription, branch `local-file-subscriptions` of fili-cal) are done too.
 
 Where the code differs from the text above:
 

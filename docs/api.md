@@ -148,6 +148,8 @@ uses its own book.
 - `fili-contact lookup <email|phone> --json`: the card of that person, or `null`.
 - `fili-contact suggest <prefix> --json [--kind email|phone]`: the people whose name, e-mail or phone starts with the prefix.
 
+The book also keeps the birthdays of its people as a calendar, `~/.local/share/filigrane/contacts/birthdays.ics` (a standard iCalendar file, one yearly all-day event each); Agenda follows it with a subscription to its `file:///` link (`fili-contact birthdays --subscribe`).
+
 After an edit or a refresh it emits the event `contacts.changed`, so that open windows reload the names they show.
 
 ## Events: something happened
