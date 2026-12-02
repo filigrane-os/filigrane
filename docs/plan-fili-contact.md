@@ -103,6 +103,15 @@ Where the code differs from the text above:
 - Merges, splits, refusals and deletions are decisions kept in `decisions.json` (rows of the applications, never the cards, which a refresh rebuilds); what the user writes is in `own/*.vcf`, read as one more provider (`rolodex`); `undo/` holds the state before the last change.
 - Automated addresses (no-reply, bounces, one-message reply addresses) are not people and are left out.
 
+### P3 status (2026-12-02)
+
+CardDAV is in (branch `carddav` of fili-contact): discovery from the server, the principal or the book; pull by ETag and
+`addressbook-multiget`; push of the people the user made or imported (`own-` ids) as vCard 3.0, with `If-None-Match` / `If-Match`
+and DELETE; a conflict (412) takes the server's version and keeps the local one in `conflicts/`. Tested against an in-memory
+server and, with the real `curl` and keyring, against a small local server. Not done: Google Contacts two-way through Facteur's
+grant (the plan's "only if the scope is already accepted": the grant has no write scope), and writing back the edits made on
+top of a person that lives on a server (they stay local).
+
 ### P4 status (2026-12-02)
 
 - Facteur (branch `rolodex-names`): the recipient suggestions (`contacts.suggest`, so the compose window and Lia) add the people of
@@ -111,8 +120,9 @@ Where the code differs from the text above:
 - Conversations (branch `rolodex-names`): a contact that is only a number gets the name Rolodex has for that number (at start,
   then every ten minutes); a name a platform or the user gave is never replaced. Nothing is gained until Rolodex holds a real
   name for the number (a person named by hand, or Google Contacts with phones).
-- Agenda: **not done**: its event editor has no guests field (attendees exist only to answer an invitation). Completing guests from
-  Rolodex needs that field first.
+- Agenda (branch `guests` of fili-cal): a *Guests* field in the event editor (the `ATTENDEE` lines; a guest keeps their answer),
+  completed from `fili-contact suggest`; `fili-cal add|edit --guest "Name <address>"`. Invitations are not sent by Agenda: a CalDAV
+  server does it for an event of its account.
 - No index: `list` of 715 cards answers in 30-40 ms; to revisit past a few thousand cards.
 
 ## Measure
