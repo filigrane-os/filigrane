@@ -85,6 +85,8 @@ check "a row with a phone only is accepted" 'row "$R" | grep -q "^ok"'
 check "a row id is unique" 'row "$R,$R" | grep -q "listed twice"'
 check "a row without name, e-mail or phone is no one" 'row "$(echo "$R" | jq -c ".name = \"\" | .phones = []")" | grep -q "no name, e-mail or phone"'
 check "a row e-mail has an @" 'row "$(echo "$R" | jq -c ".emails = [\"nope\"]")" | grep -q "emails: a list"'
+check "a row birthday is a date" 'row "$(echo "$R" | jq -c ".birthday = \"31/01\"")" | grep -q "birthday: YYYY-MM-DD"'
+check "a row may carry an address, a birthday and a note" 'row "$(echo "$R" | jq -c ".address = \"1 rue X, Lyon\" | .birthday = \"--01-31\" | .note = \"a\\nb\"")" | grep -q "^ok"'
 check "a row time is a number" 'row "$(echo "$R" | jq -c ".seen = \"1\"")" | grep -q "whole seconds"'
 check "a row has no unknown key" 'row "$(echo "$R" | jq -c ".extra = 1")" | grep -q "unknown key extra"'
 mkdir -p "$XDG_CONFIG_HOME/filigrane/contacts"; printf 'name = "Mine"\ncommand = "true"\n' > "$XDG_CONFIG_HOME/filigrane/contacts/demo.toml"

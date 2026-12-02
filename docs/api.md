@@ -136,7 +136,7 @@ The command prints a JSON array of rows, read-only, at most 10,000 of them, with
 
 `v`, `id` (stable across runs, unique in the array), `name` (`""` when unknown), `emails`, `phones` (E.164 when the application
 knows it) and `source` (a lowercase word: `fili-mail`, `google`, `whatsapp`) are required; `account`, `open` (a command that
-shows this person in the application), `seen` (the last exchange, whole seconds) and `org`, `photo` (the absolute path of a picture file that exists, read and never fetched) and `photo_cmd` (a command that fetches the picture and prints the path of its file: the address book runs it in the background for the rows that have no `photo`) are optional. A row has a name, an
+shows this person in the application), `seen` (the last exchange, whole seconds) and `org`, `address` (one line), `birthday` (`YYYY-MM-DD` or `--MM-DD`), `note`, `photo` (the absolute path of a picture file that exists, read and never fetched) and `photo_cmd` (a command that fetches the picture and prints the path of its file: the address book runs it in the background for the rows that have no `photo`) are optional. A row has a name, an
 e-mail or a phone. The format is defined by `fili-contacts-lint` (`dotfiles/home/.local/bin/`, rules in its header), which lives
 in the distribution only: unlike the catalogs, the applications do not copy it, they test their rows in their own tests.
 `fili-api contacts` lists the providers, `fili-api contacts check --run` runs them and checks their rows.

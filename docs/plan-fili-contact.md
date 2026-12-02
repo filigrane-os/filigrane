@@ -89,7 +89,7 @@ A new section of the API, files and commands only, like incidents:
 
 ## Status (2026-12-01)
 
-P0 and P1 are written, not yet released: waiting for Thomas's live test, then one version per application.
+P0 and P1 are written, not yet released: waiting for Thomas's live test, then one version per application. P2 is written too (2026-12-02): suggestions of doubles and merge by hand, create, edit, delete, import and export of `.vcf`, undo; left of P2: the photo field and the birthdays calendar for Agenda.
 
 Where the code differs from the text above:
 
@@ -100,6 +100,7 @@ Where the code differs from the text above:
   with their numbers (the People API request now asks for `phoneNumbers`): that is what links an address to a number.
 - No SQLite index in v0.1: the 1,000-card book is searched in memory; to revisit past a few thousand cards.
 - Phone keys come from a small normalizer (`src/phone.rs`, region from the locale), not the `phonenumber` crate.
+- Merges, splits, refusals and deletions are decisions kept in `decisions.json` (rows of the applications, never the cards, which a refresh rebuilds); what the user writes is in `own/*.vcf`, read as one more provider (`rolodex`); `undo/` holds the state before the last change.
 - Automated addresses (no-reply, bounces, one-message reply addresses) are not people and are left out.
 
 ## Measure

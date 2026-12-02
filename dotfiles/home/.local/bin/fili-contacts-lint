@@ -27,6 +27,9 @@ Rows, version 1: a JSON array of at most 10,000 objects, each:
   open           optional, a command that shows this person in the application (`fili-im open 42`), 1-500 characters
   seen           optional, the time of the last exchange with this person, whole seconds since 1970
   org            optional, the organization, 1-200 characters on one line
+  address        optional, the postal address on one line, 1-300 characters
+  birthday       optional, `YYYY-MM-DD` or `--MM-DD` (year unknown)
+  note           optional, free text of at most 2000 characters, lines allowed
   photo          optional, the absolute path of a picture file of this person that exists now (read, never fetched), 1-500 characters
   photo_cmd      optional, a command that fetches the picture and prints the absolute path of its file (`fili-im avatar 42`,
                  `fili-mail favicon example.org`), 1-500 characters; the address book runs it later, in the background, for a row
@@ -70,7 +73,7 @@ def lint_provider(c, stem=None):
     return p
 
 
-ROW_KEYS = {"v", "id", "name", "emails", "phones", "source", "account", "open", "seen", "org", "photo", "photo_cmd"}
+ROW_KEYS = {"v", "id", "name", "emails", "phones", "source", "account", "open", "seen", "org", "photo", "photo_cmd", "address", "birthday", "note"}
 ROW_REQUIRED = ("v", "id", "name", "emails", "phones", "source")
 
 
@@ -106,6 +109,12 @@ def lint_rows(rows, stem=None):
             p.append(f"{where}: phones: a list of numbers (strings)")
         if not (isinstance(r["source"], str) and WORD.match(r["source"])):
             p.append(f"{where}: source: a lowercase word")
+        if "address" in r and not line(r["address"], 1, 300):
+            p.append(f"{where}: address: 1-300 characters on one line")
+        if "birthday" in r and not (isinstance(r["birthday"], str) and re.match(r"^(\d{4}-\d{2}-\d{2}|--\d{2}-\d{2})$", r["birthday"])):
+            p.append(f"{where}: birthday: YYYY-MM-DD or --MM-DD")
+        if "note" in r and not (isinstance(r["note"], str) and 1 <= len(r["note"]) <= 2000):
+            p.append(f"{where}: note: 1-2000 characters")
         if "photo" in r and not (line(r["photo"], 1, 500) and r["photo"].startswith("/")):
             p.append(f"{where}: photo: an absolute path")
         for k, hi in (("account", 200), ("org", 200), ("open", 500), ("photo_cmd", 500)):
