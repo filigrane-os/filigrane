@@ -109,7 +109,7 @@ CardDAV is in (branch `carddav` of fili-contact): discovery from the server, the
 `addressbook-multiget`; push of the people the user made or imported (`own-` ids) as vCard 3.0, with `If-None-Match` / `If-Match`
 and DELETE; a conflict (412) takes the server's version and keeps the local one in `conflicts/`. Tested against an in-memory
 server and, with the real `curl` and keyring, against a small local server. Not done: Google Contacts two-way through Facteur's
-grant (the plan's "only if the scope is already accepted": the grant has no write scope), and writing back the edits made on
+grant (the plan's "only if the scope is already accepted": the grant requests no contacts scope at all: Facteur only reads Google Contacts when a grant happens to carry one), and writing back the edits made on
 top of a person that lives on a server (they stay local).
 
 ### P4 status (2026-12-02)
