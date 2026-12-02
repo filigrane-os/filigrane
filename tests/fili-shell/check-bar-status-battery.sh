@@ -44,4 +44,10 @@ echo 435000 > "$T/bat/charge_now"; echo 3870000 > "$T/bat/charge_full"
 echo 387000 > "$T/bat/charge_now"
 "$BIN" batwatch >/dev/null
 grep -q '^notify.*10%' "$T/log" && check "alert shows the level of the bar" ok || check "alert shows the level of the bar" no
+# Weak charger alert (bar-stats decides): shown, then closed on unplug
+: > "$T/log"
+"$BIN" charger warn
+grep -q '^notify.*-a fili-battery' "$T/log" && check "weak charger alert" ok || check "weak charger alert" no
+"$BIN" charger close
+grep -q 'CloseNotification 42$' "$T/log" && [ ! -e "$T/run/charger-notified" ] && check "weak charger alert closed" ok || check "weak charger alert closed" no
 exit $fail

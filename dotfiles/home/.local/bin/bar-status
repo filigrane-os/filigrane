@@ -1,5 +1,5 @@
 #!/bin/sh
-# Bar indicators (JSON, protocol of the custom Waybar modules): mic | night | rec | idle | batwatch. Refreshed by signal (click) or by interval.
+# Bar indicators (JSON, protocol of the custom Waybar modules): mic | night | rec | idle | batwatch | charger warn|close. Refreshed by signal (click) or by interval.
 # CPU, memory, temperature, disk, network, incoming SSH, airplane mode and VPN: bar-stats (apps/bar-stats, Rust, resident).
 # Messages in English, translated by lib/i18n/<language>.sh (see lib/i18n.sh)
 FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
@@ -38,6 +38,19 @@ case "$1" in
             printf '{"text":"\\uf0f4","class":"idle","tooltip":"%s"}\n' "$(t 'Auto lock on (click: keep awake)')"
         else
             printf '{"text":"\\uf0f4","class":"active","tooltip":"%s"}\n' "$(t 'Kept awake: no auto lock (click: turn back on)')"
+        fi ;;
+    charger)
+        # Run by bar-stats: the battery drains although the charger is plugged in (warn), then unplugged (close)
+        f="${XDG_RUNTIME_DIR:-/tmp}/charger-notified"
+        id="$(cat "$f" 2>/dev/null)"
+        case "$id" in *[!0-9]*) id= ;; esac
+        if [ "$2" = warn ]; then
+            notify-send -p ${id:+-r "$id"} -a fili-battery -u critical "$(t 'Charger too weak')" \
+                "$(t 'The battery drains while plugged in: try another charger, cable or port')" > "$f"
+        else
+            [ -z "$id" ] || gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+                --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null 2>&1
+            rm -f "$f"
         fi ;;
     batwatch)
         # Run by bar-stats (below 10% on battery, then once when the charger returns); output ignored.

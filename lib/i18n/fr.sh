@@ -145,6 +145,8 @@ _t_lookup() {
     '%s%%: plug in the charger') _t_fmt='%s%%: brancher le chargeur' ;;
     'Critical battery: power off in 1 min') _t_fmt='Batterie critique: extinction dans 1 min' ;;
     'Plug in the charger to cancel') _t_fmt='Brancher le chargeur pour l'\''annuler' ;;
+    'Charger too weak') _t_fmt='Chargeur trop faible' ;;
+    'The battery drains while plugged in: try another charger, cable or port') _t_fmt='La batterie se vide alors qu’il est branché : essayez un autre chargeur, câble ou port' ;;
     'Power off cancelled') _t_fmt='Extinction annulée' ;;
     'Charger plugged in') _t_fmt='Chargeur branché' ;;
     'Stopwatch') _t_fmt='Chronomètre' ;;

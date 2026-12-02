@@ -504,6 +504,36 @@ fn backup(dir: &str, env: &str) -> String {
     }
 }
 
+// Charger too weak for the load (or bad cable, bad port): plugged in, yet the battery reports Discharging again and
+// again. One sample per round (5 s); 30 s of discharge out of the last 2 min, so the brief state right after plugging
+// in is ignored. Said once, then again after 30 min if it is still the case.
+#[derive(Default)]
+struct WeakCharger {
+    samples: u32, // one bit per round, the last 24
+    warned: Option<Instant>,
+}
+
+#[derive(Debug, PartialEq)]
+enum Charger {
+    Warn,
+    Unplugged, // after a warning: its alert is stale
+}
+
+impl WeakCharger {
+    fn sample(&mut self, plugged: bool, discharging: bool, now: Instant) -> Option<Charger> {
+        if !plugged {
+            self.samples = 0;
+            return self.warned.take().map(|_| Charger::Unplugged);
+        }
+        self.samples = ((self.samples << 1) | u32::from(discharging)) & 0xff_ffff;
+        let due = self.warned.is_none_or(|t| now.duration_since(t) >= Duration::from_secs(1800));
+        (self.samples.count_ones() >= 6 && due).then(|| {
+            self.warned = Some(now);
+            Charger::Warn
+        })
+    }
+}
+
 // Slow-changing indicators, without polling by the bar: read from /proc and /sys without running anything, written only
 // when they change (stat): incoming SSH, airplane mode, VPN, backup.
 struct Watch {
@@ -513,6 +543,7 @@ struct Watch {
     batwatch: String,
     low: bool,
     bat_seen: String,
+    weak: WeakCharger,
     tick: u64,
     ac: Option<bool>,
 }
@@ -529,6 +560,7 @@ impl Watch {
             batwatch: format!("{home}/.local/bin/bar-status"),
             low: false,
             bat_seen: String::new(),
+            weak: WeakCharger::default(),
             tick: 0,
             ac: None,
         }
@@ -595,6 +627,16 @@ impl Watch {
             let _ = process::Command::new(&self.batwatch).arg("batwatch").stdout(process::Stdio::null()).status();
         }
         (self.low, self.bat_seen) = (now_low, fp);
+        // Near full, some firmwares report Discharging on mains without anything being wrong; the status is only read
+        // on mains
+        let plugged = self.ac == Some(true);
+        let discharging = plugged
+            && info::battery_level(BAT).is_some_and(|l| l < 95)
+            && fs::read_to_string(format!("{BAT}/status")).is_ok_and(|s| s.trim() == "Discharging");
+        if let Some(event) = self.weak.sample(plugged, discharging, Instant::now()) {
+            let arg = if event == Charger::Warn { "warn" } else { "close" };
+            let _ = process::Command::new(&self.batwatch).args(["charger", arg]).stdout(process::Stdio::null()).status();
+        }
     }
 }
 
@@ -875,5 +917,28 @@ fn main() {
             let _ = child.wait();
             emit(&format!("info network {}", info::network(&info::ping_time(&out))));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn weak_charger_warns_once_then_closes_on_unplug() {
+        let (mut w, t) = (WeakCharger::default(), Instant::now());
+        // Right after plugging in: a few rounds still discharging
+        for _ in 0..3 {
+            assert_eq!(w.sample(true, true, t), None);
+        }
+        for _ in 0..30 {
+            assert_eq!(w.sample(true, false, t), None);
+        }
+        // Flipping status
+        let events: Vec<_> = (0..40).filter_map(|i| w.sample(true, i % 3 != 0, t)).collect();
+        assert_eq!(events, [Charger::Warn]);
+        assert_eq!(w.sample(true, true, t + Duration::from_secs(1800)), Some(Charger::Warn));
+        assert_eq!(w.sample(false, false, t), Some(Charger::Unplugged));
+        assert_eq!(w.sample(false, false, t), None);
     }
 }
