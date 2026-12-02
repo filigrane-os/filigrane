@@ -15,7 +15,7 @@ pragma Singleton
 //   order = 5
 //   enabled = false
 //   display = "icon"       # "both" (default) | "icon" | "value"
-//   tray = "idle"          # drawer: "never" (default) | "idle" (in the drawer at rest) | "always" (only in the open drawer)
+//   tray = "idle"          # drawer: "never" (default) | "idle" (in the drawer at rest) | "always" (only in the drawer panel)
 //   show = "always"        # "active" (default: hidden while it has nothing to show) | "always"
 // A manifest can also give compact_at = N (squeeze level at which the module shows its compact form: icon alone, clock
 // without the date) and drawer_at = N (level at which it moves into the drawer). The bar raises its squeeze level one
@@ -130,12 +130,11 @@ Singleton {
     // Next level of a bar: `right` = width of its right row at the current level, `avail` = width the row may use,
     // `seen[l]` = width of the right row last measured at level l (to know what a lower level needs before going back)
     // (max: the highest level, the taskbar has fewer)
-    // Width of the right row measured at a level, remembered for the drawer state it was measured in ({ open, closed })
-    function remember(seen, open, level, right) {
-        const key = open ? "open" : "closed";
-        const s = (seen?.[key] ?? []).slice();
+    // Width of the right row measured at a level, remembered
+    function remember(seen, level, right) {
+        const s = (seen ?? []).slice();
         s[level] = right;
-        return Object.assign({ open: [], closed: [] }, seen, { [key]: s });
+        return s;
     }
     function nextLevel(level, avail, right, seen, max) {
         if (right > avail && level < (max ?? maxLevel))
@@ -206,6 +205,17 @@ Singleton {
         if (i >= 0)
             slots.splice(i, 1);
     }
+    // Modules resting in the drawer (tray "idle" or "always") that take no place in the bar, one per name: what the
+    // drawer panel lists, so that an element is either in the bar or in the panel
+    function resting() {
+        const out = {};
+        for (const s of slots) {
+            const m = s.item;
+            if (m && m.trayMode !== "never" && m.implicitWidth <= 0)
+                out[s.modelData] = m;
+        }
+        return Object.keys(out).sort().map(n => ({ name: n, title: setting(n, "title", n), item: out[n] }));
+    }
     // What is wrong with one module of a bar ("" = nothing): not loaded, no data from bar-stats, empty while it must
     // show, or a text with no room
     function problem(slot) {
@@ -238,7 +248,7 @@ Singleton {
                 name: s.modelData,
                 side: left.indexOf(s.modelData) >= 0 ? "left" : "right",
                 loaded: !!m,
-                shown: !!m && m.visible && (m.trayMode === "never" || BarState.trayOpen),
+                shown: !!m && m.visible && m.implicitWidth > 0,
                 width: m ? Math.round(m.implicitWidth) : 0,
                 text: m && typeof m.text === "string" ? m.text : "",
                 tray: m ? m.trayMode : "",

@@ -16,7 +16,7 @@ BarModule {
     // On a column the icon sits above the value, and the module is as wide as the bar
     implicitWidth: !visible ? 0 : vertical ? FiliTheme.barWidth : Math.max(FiliTheme.isIcon(nat.text) ? FiliTheme.iconCell : 0, content.implicitWidth + 2 * pad)
     implicitHeight: !visible ? 0 : vertical ? Math.max(FiliTheme.isIcon(nat.text) ? FiliTheme.iconCell : 0, content.implicitHeight + 2 * FiliTheme.barPadV) : FiliTheme.barHeight
-    visible: nat.text !== "" && (trayMode === "never" || BarState.trayOpen)
+    visible: nat.text !== "" && trayMode === "never"
     // Icon in slate, value in white (FiliTheme.glyph)
     Grid {
         id: content

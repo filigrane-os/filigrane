@@ -37,11 +37,10 @@ PanelWindow {
     }
 
     // Squeeze level (BarLayout.nextLevel): raised one step at a time while the right row does not fit next to the left
-    // row, lowered when it fits again. seen.open[l] / seen.closed[l] = width of the right row measured at level l with the
-    // drawer open / folded: the drawer changes the widths, a width measured in one state would keep the bar squeezed in
-    // the other one. A column never squeezes.
+    // row, lowered when it fits again. seen[l] = width of the right row measured at
+    // level l. A column never squeezes.
     property int level: 0
-    property var seen: ({ open: [], closed: [] })
+    property var seen: []
     // Tests drive the level by hand unless they ask for the measure
     property bool measure: !FiliTheme.testing
     // Width the left row keeps: its modules, the application menu (all its titles up to BarLayout.menuWant, at least
@@ -63,10 +62,9 @@ PanelWindow {
             return;
         }
         const right = rightRow.implicitWidth;
-        seen = BarLayout.remember(seen, BarState.trayOpen, level, right);
-        const s = seen[BarState.trayOpen ? "open" : "closed"];
+        seen = BarLayout.remember(seen, level, right);
         const avail = width - leftNeed() - rightRow.anchors.rightMargin - FiliTheme.space3;
-        const next = BarLayout.nextLevel(level, avail, right, s);
+        const next = BarLayout.nextLevel(level, avail, right, seen);
         if (next !== level) {
             level = next;
             settle.restart();

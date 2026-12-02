@@ -176,6 +176,11 @@ Singleton {
         view = name;
         last = name;
     }
+    // Another view in the open panel, at the same place (a row of the drawer panel opening the panel of its module)
+    function swap(name) {
+        view = name;
+        last = name;
+    }
     function close() {
         view = "";
     }

@@ -14,7 +14,7 @@ Left, from the edge: `logo`, `appmenu` (`workspaces` is off by default: the work
 | `workspaces` | workspaces of the screen | go to one; wheel: previous / next |
 | `appmenu` | name and menus of the active application | open a menu (see below) |
 | `status` | screen recording, incoming SSH, airplane mode, VPN, pending updates (each hidden when idle) | recording: stop; airplane: turn off; updates: run them |
-| `tray` | system tray icons and the drawer chevron | chevron: show or fold the drawer |
+| `tray` | the drawer chevron and the backup while it runs | drawer panel: what is not in the bar |
 | `recorder` | Cassette (k7), the sound recorder: in the drawer at rest, `REC` in the bar while it records | panel: input and output (each one optional), start / stop, Open Cassette (the window: recordings and player); middle: start / stop; right: menu (open Cassette, start / stop, recordings folder) |
 | `baladeur` | "Artist - Title" of Baladeur (fili-music) with previous / next buttons, while it runs (it stays alive when its window is closed) | panel: the player and the whole queue (filter, volume dial, actions); middle: play / pause; wheel: previous / next; right: menu (open Baladeur, play / pause, previous / next) |
 | `media` | current player | play / pause; middle: next; wheel: previous / next; right: menu (player window, controls) |
@@ -36,7 +36,12 @@ A click that opens a panel opens a **fili-panel** under the item. `Esc`, a click
 
 ### The drawer
 
-The `tray` module folds the indicators that are not in use. Folded, only the ones that have something to show stay visible; the chevron unfolds all of them. `bar-tray toggle` does the same from a script.
+An element is **either in the bar or in the drawer**, never both. The chevron of the `tray` module opens the drawer panel, so the bar does not move. It lists:
+
+- the alerts with nothing new (mail, messages...): click for the panel of the module, else its application;
+- the modules resting in the drawer (`tray = "idle"` or `"always"`, or moved there by a squeezed bar);
+- the backup while it is at rest (click: back up now);
+- the system tray icons of the applications (right click: their menu).
 
 ### A bar that adapts to its screen
 
@@ -142,7 +147,7 @@ show = "always"      # "active" (hidden while empty) or "always"
 - An explicit `left` / `right` list is the exact order of the bar, left to right, and wins over `order`.
 - `"..."` stands for the default modules of that row that are not listed yet.
 - `[modules.<name>]` overrides `side`, `order` and `enabled` (`false` removes the module, in the lists too).
-- `display`: the icon alone or the value alone (a module without icon always shows its value). `tray`: `idle` keeps the module in the drawer at rest and in the bar while it has something to say, `always` shows it only in the open drawer. `show`: `always` keeps a module that is empty in the bar (when its code allows it). These three also work in a `module.toml`, and apply to `BarItem` and `BarScript` modules.
+- `display`: the icon alone or the value alone (a module without icon always shows its value). `tray`: `idle` keeps the module in the drawer at rest and in the bar while it has something to say, `always` keeps it in the drawer. `show`: `always` keeps a module that is empty in the bar (when its code allows it). These three also work in a `module.toml`, and apply to `BarItem` and `BarScript` modules.
 - Names that are invalid (anything but lowercase letters, digits and hyphens) and duplicates are ignored. A module that does not exist leaves a loading error in the log and no gap in the bar.
 
 Your own `fili-bar.toml` belongs to the [personal layer](configuration.md): `users/<login>/dotfiles/config/filigrane/fili-bar.toml`.
@@ -335,7 +340,7 @@ A program that is not tied to a bar module (a daemon you want at every login, su
 
 ### Alerts
 
-An alert (new mail, unread messages, next event) is an `AlertModule` of a few lines. It reads `~/.local/state/alerts/<kind>` (one line per item, fields separated by a tab; added with `bar-alert push`) and optionally `<kind>.count`, the real number of unread items, which wins. It shows in the bar while there is something to read and, at rest, only in the open drawer. A click runs `bar-alert open <kind> [URL]`.
+An alert (new mail, unread messages, next event) is an `AlertModule` of a few lines. It reads `~/.local/state/alerts/<kind>` (one line per item, fields separated by a tab; added with `bar-alert push`) and optionally `<kind>.count`, the real number of unread items, which wins. It shows in the bar while there is something to read and, at rest, is listed in the drawer panel. A click runs `bar-alert open <kind> [URL]`.
 
 ```qml
 import QtQuick

@@ -225,7 +225,6 @@ ShellRoot {
                 expectClick("air", L, "bar-toggle air");
                 expectClick("update", L, "bar-update run");
                 expectClick("backup", L, "bar-backup run");
-                expectClick("tray-handle", L, "bar-tray toggle");
                 // Clock: the click pins the calendar, it no longer opens a calendar web app
                 const clk = act("clock", L);
                 ok(clk === "", "fili-bar clock, click -> no command (calendar pinned)", JSON.stringify(clk));
@@ -234,7 +233,7 @@ ShellRoot {
                 ok(card.title && card.rows.length >= 3 && card.rows.every(r => r[0] && r[1]), "horloge: fiche (date, heure, fuseau, semaine)", JSON.stringify(card));
                 // Resources, sound, Bluetooth, network, battery: click = fili-panel (view open, then closed)
                 for (const [name, view] of [["cpu", "monitor"], ["temp", "monitor"], ["mem", "monitor"], ["disk", "monitor"],
-                                            ["volume", "audio"], ["recorder", "recorder"], ["keyboard", "keyboard"], ["display", "display"], ["bluetooth", "bluetooth"], ["network", "network"], ["power", "power"], ["ai", "agent"]]) {
+                                            ["volume", "audio"], ["recorder", "recorder"], ["keyboard", "keyboard"], ["display", "display"], ["bluetooth", "bluetooth"], ["network", "network"], ["power", "power"], ["ai", "agent"], ["tray-handle", "tray"]]) {
                     act(name, L);
                     ok(FiliPanel.view === view, "fili-bar " + name + ", click -> fili-panel " + view, FiliPanel.view);
                     FiliPanel.close();
@@ -295,7 +294,7 @@ ShellRoot {
                 FiliTheme.ran = [];
             },
             // The commands of the clicks exist (scripts of the repository)
-            wait(() => t.shell('for f in menu bar-alert bar-toggle bar-update bar-timer bar-backup bar-tray bar-tui webapp focus-or-run fili-shell bar-stats; do [ -x "' + t.bin + '/$f" ] || echo "$f"; done'),
+            wait(() => t.shell('for f in menu bar-alert bar-toggle bar-update bar-timer bar-backup bar-tui webapp focus-or-run fili-shell bar-stats; do [ -x "' + t.bin + '/$f" ] || echo "$f"; done'),
                  () => t.shellOut !== null),
             () => ok(t.shellOut.out.trim() === "", "scripts called by the fili-bar present in " + t.bin, t.shellOut.out.trim()),
             // impala, bluetui, wiremix... installed
@@ -545,22 +544,21 @@ ShellRoot {
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "waiting", attention: true, window: 7 }] }, 7, {})["class"] === "idle", "BarState: AI agent looked at, no longer highlighted");
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "done", attention: true, window: 7 }, { id: "b", state: "idle" }] }, null, {}).text.endsWith(" DONE"), "BarState: AI agent, turn finished (DONE)");
             },
-            wait(() => t.shell('echo "S $(( $(date +%s) - 65 ))" > "$XDG_RUNTIME_DIR/bar-timer"; : > "$XDG_RUNTIME_DIR/bar-tray-open"'),
-                 () => BarState.timerFile.kind === "S" && BarState.trayOpen),
+            wait(() => t.shell('echo "S $(( $(date +%s) - 65 ))" > "$XDG_RUNTIME_DIR/bar-timer"'),
+                 () => BarState.timerFile.kind === "S"),
             () => {
                 // At once, before any tick: the second is read again when the file changes
                 ok(/ 01:0[3-9]$/.test(BarState.timer.text), "BarState: stopwatch read from bar-timer (FileView), from the current second", BarState.timer.text);
                 const h = t.find(t.bar.contentItem, "tray-handle");
-                ok(h.cls === "open", "BarState: drawer open (bar-tray-open)");
                 // Text actually displayed by the module (a Text child), not only its property
-                const shown = item => (item.children ?? []).some(c => (typeof c.text === "string" && c.text.indexOf("") >= 0) || shown(c));
+                const shown = item => (item.children ?? []).some(c => (typeof c.text === "string" && c.text.indexOf("") >= 0) || shown(c));
                 ok(shown(h), "BarState: drawer chevron shown by BarScript (value)");
                 FiliTheme.ran = [];
             },
             wait(() => t.shell('echo "T $(( $(date +%s) - 1 ))" > "$XDG_RUNTIME_DIR/bar-timer"'), () => FiliTheme.ran.join("\n").indexOf("bar-timer expire") >= 0),
             () => ok(BarState.timer["class"] === "done", "BarState: timer elapsed -> bar-timer expires", FiliTheme.ran.join(" ")),
-            wait(() => t.shell('rm -f "$XDG_RUNTIME_DIR/bar-timer" "$XDG_RUNTIME_DIR/bar-tray-open"'), () => BarState.timerFile.kind === "" && !BarState.trayOpen),
-            () => ok(BarState.timer["class"] === "idle" && t.find(t.bar.contentItem, "tray-handle").cls === "", "BarState: files removed -> idle"),
+            wait(() => t.shell('rm -f "$XDG_RUNTIME_DIR/bar-timer"'), () => BarState.timerFile.kind === ""),
+            () => ok(BarState.timer["class"] === "idle", "BarState: files removed -> idle"),
             // Bluetooth: number of connected devices (or OFF / SHARE), no more ON; icon alone without an adapter (CI)
             () => {
                 const bt = t.find(t.bar.contentItem, "bluetooth");
@@ -1850,6 +1848,8 @@ ShellRoot {
                 FiliPanel.step(-1);
                 FiliPanel.step(-1);
                 FiliPanel.step(-1);
+                ok(FiliPanel.view === "tray", "keyboard: ← to the drawer panel, the first of the ring", FiliPanel.view);
+                FiliPanel.step(-1);
                 ok(FiliPanel.view === "power", "keyboard: ← from the first wraps to the last (power)", FiliPanel.view);
                 FiliPanel.step(-1);
                 ok(FiliPanel.view === "" && FiliNotification.centerOpen && FiliShell.keyNav, "keyboard: ← to the notification centre", FiliPanel.view);
@@ -2050,7 +2050,7 @@ ShellRoot {
                 BarLayout.parsed = ({});
             },
             wait(() => {}, () => t.find(t.bar.contentItem, "network") !== null && t.find(t.bar.contentItem, "appmenu") !== null, 5000),
-            () => ok(FiliPanel.ring().length === 10 && FiliPanel.ring().indexOf("status") < 0, "fili-bar: default modules back, panels registered again (status panel only while an indicator is active)", FiliPanel.ring().join()),
+            () => ok(FiliPanel.ring().length === 11 && FiliPanel.ring().indexOf("status") < 0, "fili-bar: default modules back, panels registered again (status panel only while an indicator is active)", FiliPanel.ring().join()),
             () => {
                 const r = t.find(t.bar.contentItem, "rec");
                 ok(r && r.display === "both" && r.trayMode === "never" && r.inDrawer, "fili-bar: default display/tray (both, never)", r ? r.display + "/" + r.trayMode : "absent");
@@ -2059,7 +2059,10 @@ ShellRoot {
             wait(() => {}, () => t.find(t.bar.contentItem, "rec")?.display === "icon", 3000),
             () => {
                 const r = t.find(t.bar.contentItem, "rec");
-                ok(r && r.display === "icon" && r.trayMode === "always" && !r.inDrawer, "fili-bar: display and tray of a module followed by its items (collapsed drawer = hidden)", r ? r.display + "/" + r.trayMode + "/" + r.inDrawer : "absent");
+                ok(r && r.display === "icon" && r.trayMode === "always" && !r.inDrawer, "fili-bar: display and tray of a module followed by its items (drawer = not in the bar)", r ? r.display + "/" + r.trayMode + "/" + r.inDrawer : "absent");
+                // Either in the bar or in the drawer panel: only the modules that take no place in the bar are listed
+                const resting = BarLayout.resting().map(x => x.name);
+                ok(resting.indexOf("status") >= 0 && resting.indexOf("clock") < 0, "drawer panel: lists the module resting in the drawer, not one shown in the bar", resting.join());
                 ok(BarLayout.choice("bogus", "display", ["both", "icon", "value"], "both") === "both", "BarLayout.choice: invalid value = fallback");
                 BarLayout.parsed = ({});
             },
@@ -2071,10 +2074,8 @@ ShellRoot {
                 ok(BarLayout.nextLevel(4, 100, 700, seen) === 4, "bar squeeze: last level holds");
                 ok(BarLayout.nextLevel(2, 650, 560, [700, 640]) === 2 && BarLayout.nextLevel(2, 660, 560, [700, 640]) === 1, "bar squeeze: back down only when the lower level fits with room to spare");
                 ok(BarLayout.nextLevel(1, 900, 500, []) === 1, "bar squeeze: unknown lower width = no step down");
-                // The widths are remembered per drawer state: a measure with the drawer folded leaves the open one alone
-                const r = BarLayout.remember({ open: [900, 800], closed: [] }, false, 2, 700);
-                ok(r.closed[2] === 700 && r.open.join() === "900,800" && BarLayout.remember(r, true, 0, 950).open.join() === "950,800",
-                    "bar squeeze: widths remembered per drawer state (folded measure, open ones untouched)", JSON.stringify(r));
+                const r = BarLayout.remember([900, 800], 2, 700);
+                ok(r.join() === "900,800,700" && BarLayout.remember(r, 0, 950).join() === "950,800,700", "bar squeeze: widths remembered per level", JSON.stringify(r));
                 ok(BarLayout.level("agent", "compact_at") === 2, "bar squeeze: the agent module compacts at level 2");
                 ok(BarLayout.level("media", "compact_at") === 1 && BarLayout.level("clock", "compact_at") === 2 && BarLayout.level("resources", "drawer_at") === 3 && BarLayout.level("logo", "compact_at") === 0, "bar squeeze: levels of the manifests (media 1, clock 2, resources drawer 3)");
                 t.bar.level = 1;
@@ -2101,7 +2102,7 @@ ShellRoot {
             },
             wait(() => {}, () => t.find(t.bar.contentItem, "cpu")?.trayMode === "always", 3000),
             () => {
-                ok(t.find(t.bar.contentItem, "cpu").trayMode === "always" && !t.find(t.bar.contentItem, "cpu").inDrawer, "bar squeeze 3: resources go into the drawer (hidden while it is folded)");
+                ok(t.find(t.bar.contentItem, "cpu").trayMode === "always" && !t.find(t.bar.contentItem, "cpu").inDrawer, "bar squeeze 3: resources go into the drawer (not in the bar)");
                 t.bar.level = BarLayout.maxLevel;
             },
             wait(() => {}, () => t.bar.level === BarLayout.maxLevel, 3000),

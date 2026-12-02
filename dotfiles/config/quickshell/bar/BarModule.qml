@@ -16,12 +16,14 @@ Item {
     // QML file of the panel view (next to the module); loaded by FiliPanel when the panel opens
     property url panelSource
     property Item anchorItem: mod
+    // Icon of the module in the drawer panel, noted by its BarScript items even while they are hidden
+    property string drawerGlyph: ""
     // The panel is only reachable from the keyboard (fili-panel ring) while the anchor item is shown
     property bool panelNeedsVisible: false
     // How the module shows, from its manifest / fili-bar.toml (BarSlot sets them on the module of a row; the items nested
     // in a module follow the nearest module above them). display: "both" | "icon" | "value" (the icon alone, the value
     // alone; a module without icon always shows its value). trayMode: "never" (always in the bar) | "idle" (in the drawer
-    // at rest, in the bar while it has something to say) | "always" (only in the open drawer)
+    // at rest, in the bar while it has something to say) | "always" (only in the drawer panel)
     property string display: inherited("display", "both")
     property string trayMode: inherited("trayMode", "never")
     // Squeezed bar (compact_at of the manifest, set by BarSlot): the module shows its compact form. BarItem and BarScript
