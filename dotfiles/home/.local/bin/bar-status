@@ -56,18 +56,29 @@ case "$1" in
             break
         done
         f="${XDG_RUNTIME_DIR:-/tmp}/battery-notified"
-        if [ "$(cat "$b/status")" = "Discharging" ] && [ "$level" -le 10 ]; then
+        # Keyed on the charger being there, not on the status alone: with a charger too weak for the load, the status
+        # flips between Charging and Discharging every few seconds, which closed and sent the alert again each time
+        plugged=0
+        for ac in ${FILI_AC:-/sys/class/power_supply/*}; do
+            [ -r "$ac/online" ] || continue
+            [ -n "${FILI_AC:-}" ] || [ "$(cat "$ac/type" 2>/dev/null)" = Mains ] || continue
+            [ "$(cat "$ac/online")" = 1 ] && plugged=1
+        done
+        status="$(cat "$b/status")"
+        # A weak charger does not stop the battery from draining: the power off still applies
+        if [ "$status" = "Discharging" ] && [ "$level" -le 2 ] && [ ! -e "$f.off" ]; then
+            : > "$f.off"
+            notify-send -u critical -t 60000 "$(t 'Critical battery: power off in 1 min')" "$(t 'Plug in the charger to cancel')"
+            setsid -f sh -c '
+                sleep 60
+                if [ "$(cat '"$b"'/status)" = "Discharging" ]; then sync; sudo -n poweroff
+                else rm -f '"$f.off"'; notify-send "$1" "$2"; fi' sh "$(t 'Power off cancelled')" "$(t 'Charger plugged in')" >/dev/null 2>&1
+        fi
+        [ "$level" -le 2 ] || rm -f "$f.off"
+        if [ "$plugged" = 0 ] && [ "$status" = "Discharging" ] && [ "$level" -le 10 ]; then
             # The id of the alert is kept, to close it once the charger is plugged in
             [ -e "$f" ] || notify-send -p -a fili-battery -u critical "$(t 'Low battery')" "$(t '%s%%: plug in the charger' "$level")" > "$f"
-            if [ "$level" -le 2 ] && [ ! -e "$f.off" ]; then
-                : > "$f.off"
-                notify-send -u critical -t 60000 "$(t 'Critical battery: power off in 1 min')" "$(t 'Plug in the charger to cancel')"
-                setsid -f sh -c '
-                    sleep 60
-                    if [ "$(cat '"$b"'/status)" = "Discharging" ]; then sync; sudo -n poweroff
-                    else rm -f '"$f.off"'; notify-send "$1" "$2"; fi' sh "$(t 'Power off cancelled')" "$(t 'Charger plugged in')" >/dev/null 2>&1
-            fi
-        else
+        elif [ "$plugged" = 1 ] || [ "$level" -gt 10 ]; then
             # Charger plugged in (or charged again): the low battery alert, kept until closed, goes away
             id="$(cat "$f" 2>/dev/null)"
             case "$id" in
@@ -75,6 +86,6 @@ case "$1" in
                 *) gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
                        --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null 2>&1 ;;
             esac
-            rm -f "$f" "$f.off"
+            rm -f "$f"
         fi ;;
 esac

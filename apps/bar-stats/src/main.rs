@@ -589,7 +589,8 @@ impl Watch {
         let status =
             if cap <= 10 || self.low { fs::read_to_string(format!("{BAT}/status")).unwrap_or_default() } else { String::new() };
         let now_low = status.trim() == "Discharging" && cap <= 10;
-        let fp = format!("{} {cap}", status.trim());
+        // The charger is part of it: unplugging may leave status and level as they were
+        let fp = format!("{} {cap} {:?}", status.trim(), self.ac);
         if (now_low || self.low) && fp != self.bat_seen {
             let _ = process::Command::new(&self.batwatch).arg("batwatch").stdout(process::Stdio::null()).status();
         }
