@@ -29,4 +29,13 @@ echo Charging > "$T/bat/status"
 "$BIN" batwatch >/dev/null
 grep -q 'CloseNotification 42$' "$T/log" && check "charger plugged in: alert closed" ok || check "charger plugged in: alert closed" no
 [ ! -e "$T/run/battery-notified" ] && check "alert re-armed" ok || check "alert re-armed" no
+# The level is now / full like the fili-bar, not the kernel "capacity" (9 % here for 11 % of the current full)
+echo 9 > "$T/bat/capacity"; echo Discharging > "$T/bat/status"
+echo 435000 > "$T/bat/charge_now"; echo 3870000 > "$T/bat/charge_full"
+: > "$T/log"
+"$BIN" batwatch >/dev/null
+[ ! -s "$T/log" ] && check "11 % of the current full: no alert" ok || check "11 % of the current full: no alert" no
+echo 387000 > "$T/bat/charge_now"
+"$BIN" batwatch >/dev/null
+grep -q '^notify.*10%' "$T/log" && check "alert shows the level of the bar" ok || check "alert shows the level of the bar" no
 exit $fail

@@ -139,13 +139,26 @@ pub fn network(ping: &str) -> String {
     }
 }
 
+// Same level as the fili-bar (PowerModule.qml) and `bar-status batwatch`: now / full (current full capacity),
+// the kernel "capacity" (relative to the design capacity on some firmwares) only as the fallback
+pub fn battery_level(dir: &str) -> Option<u8> {
+    let num = |f: &str| read(&format!("{dir}/{f}")).parse::<u64>().ok();
+    ["charge", "energy"]
+        .iter()
+        .find_map(|k| {
+            let now = num(&format!("{k}_now"))?;
+            let full = num(&format!("{k}_full")).filter(|f| *f > 0)?;
+            Some(((200 * now + full) / (2 * full)).min(100) as u8)
+        })
+        .or_else(|| num("capacity").map(|c| c.min(100) as u8))
+}
+
 pub fn power() -> String {
     let b = "/sys/class/power_supply/BAT0";
     let r = |f: &str| read(&format!("{b}/{f}"));
-    let cap = r("capacity");
-    if cap.is_empty() {
+    let Some(level) = battery_level(b) else {
         return card(tr("Mains power"), tr("click: system menu"), &[]);
-    }
+    };
     let st = r("status");
     let num = |f: &str| r(f).parse::<f64>().ok();
     // charge_* (µAh) and current_now (µA), or energy_* (µWh) and power_now (µW) depending on the hardware
@@ -175,14 +188,14 @@ pub fn power() -> String {
         "Charging" => (tr("Charging").to_string(), tr("Full in")),
         // "Full" below 99 %: charge threshold reached (battery preserved), like "Holding" in Omarchy
         "Full" => (
-            (if cap.parse::<u8>().unwrap_or(100) < 99 { tr("Plugged in, charge limited") } else { tr("Full") }).to_string(),
+            (if level < 99 { tr("Plugged in, charge limited") } else { tr("Full") }).to_string(),
             tr("Time"),
         ),
         _ => (if ac { tr("Plugged in, charging paused").to_string() } else { st.clone() }, tr("Time")),
     };
     let model = format!("{} {}", r("manufacturer"), r("model_name"));
     card(
-        &trf("Battery %1 %", &[&cap]),
+        &trf("Battery %1 %", &[&level]),
         tr("click: power panel · right click: system menu"),
         &[
             (tr("State"), state),

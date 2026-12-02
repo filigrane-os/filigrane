@@ -41,15 +41,25 @@ case "$1" in
         fi ;;
     batwatch)
         # Run by bar-stats (below 10% on battery, then once when the charger returns); output ignored.
-        # Low battery alert (<=10%, stays until closed or until the charger is plugged in), then a clean power off (<=1%) after 1 min unless the charger is plugged in,
+        # Low battery alert (<=10%, stays until closed or until the charger is plugged in), then a clean power off (<=2%) after 1 min unless the charger is plugged in,
         # once per discharge; nothing displayed. No suspend: in S3 the battery would finish draining (hard cut).
         printf '{"text":""}\n'
         b="${FILI_BAT:-/sys/class/power_supply/BAT0}"; [ -r "$b/capacity" ] || exit 0
+        # Same level as the fili-bar: now / full (current full capacity), the kernel "capacity" (relative to the design
+        # capacity on some firmwares) only as the fallback
+        level="$(cat "$b/capacity")"
+        for k in charge energy; do
+            [ -r "$b/${k}_now" ] && [ -r "$b/${k}_full" ] || continue
+            now="$(cat "$b/${k}_now")"; full="$(cat "$b/${k}_full")"
+            [ "$full" -gt 0 ] 2>/dev/null || continue
+            level=$(( (200 * now + full) / (2 * full) )); [ "$level" -le 100 ] || level=100
+            break
+        done
         f="${XDG_RUNTIME_DIR:-/tmp}/battery-notified"
-        if [ "$(cat "$b/status")" = "Discharging" ] && [ "$(cat "$b/capacity")" -le 10 ]; then
+        if [ "$(cat "$b/status")" = "Discharging" ] && [ "$level" -le 10 ]; then
             # The id of the alert is kept, to close it once the charger is plugged in
-            [ -e "$f" ] || notify-send -p -a fili-battery -u critical "$(t 'Low battery')" "$(t '%s%%: plug in the charger' "$(cat "$b/capacity")")" > "$f"
-            if [ "$(cat "$b/capacity")" -le 1 ] && [ ! -e "$f.off" ]; then
+            [ -e "$f" ] || notify-send -p -a fili-battery -u critical "$(t 'Low battery')" "$(t '%s%%: plug in the charger' "$level")" > "$f"
+            if [ "$level" -le 2 ] && [ ! -e "$f.off" ]; then
                 : > "$f.off"
                 notify-send -u critical -t 60000 "$(t 'Critical battery: power off in 1 min')" "$(t 'Plug in the charger to cancel')"
                 setsid -f sh -c '

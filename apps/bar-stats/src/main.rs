@@ -584,8 +584,8 @@ impl Watch {
         self.indicators(self.tick.is_multiple_of(3));
         // Low battery: alert and shutdown stay in `bar-status batwatch`, started only when the state
         // moves below 10 % on battery, and once on return (charger plugged in) to re-arm the alert.
-        // status queries the hardware (~1 ms, against a few µs for capacity): read only below 10 %
-        let cap = fs::read_to_string(format!("{BAT}/capacity")).ok().and_then(|s| s.trim().parse::<u8>().ok()).unwrap_or(100);
+        // status queries the hardware (~1 ms, against a few µs for the level): read only below 10 %
+        let cap = info::battery_level(BAT).unwrap_or(100);
         let status =
             if cap <= 10 || self.low { fs::read_to_string(format!("{BAT}/status")).unwrap_or_default() } else { String::new() };
         let now_low = status.trim() == "Discharging" && cap <= 10;
