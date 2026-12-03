@@ -14,7 +14,7 @@ Left, from the edge: `logo`, `appmenu` (`workspaces` is off by default: the work
 | `workspaces` | workspaces of the screen | go to one; wheel: previous / next |
 | `appmenu` | name and menus of the active application | open a menu (see below) |
 | `status` | screen recording, incoming SSH, airplane mode, VPN, pending updates (each hidden when idle) | recording: stop; airplane: turn off; updates: run them |
-| `tray` | system tray icons and the drawer chevron | chevron: show or fold the drawer |
+| `tray` | the drawer chevron and the backup while it runs | drawer panel: what is not in the bar |
 | `recorder` | Cassette (k7), the sound recorder: in the drawer at rest, `REC` in the bar while it records | panel: input and output (each one optional), start / stop, Open Cassette (the window: recordings and player); middle: start / stop; right: menu (open Cassette, start / stop, recordings folder) |
 | `baladeur` | "Artist - Title" of Baladeur (fili-music) with previous / next buttons, while it runs (it stays alive when its window is closed) | panel: the player and the whole queue (filter, volume dial, actions); middle: play / pause; wheel: previous / next; right: menu (open Baladeur, play / pause, previous / next) |
 | `media` | current player | play / pause; middle: next; wheel: previous / next; right: menu (player window, controls) |
@@ -24,7 +24,7 @@ Left, from the edge: `logo`, `appmenu` (`workspaces` is off by default: the work
 | `keyboard` | layout | panel; middle: next layout |
 | `display` | screens | panel; wheel: brightness |
 | `bluetooth` | adapter and devices | panel; right: menu (open the Bluetooth manager) |
-| `network` | Wi-Fi | panel; right: network menu |
+| `network` | Wi-Fi; hover: throughput per application | panel; right: network menu |
 | `mail` | unread mail over every account (Facteur); hidden when there is none | open Facteur; right: menu (open Facteur) |
 | `notifications` | notification count | history; right: do not disturb |
 | `clock` | date and time | pinned calendar |
@@ -36,7 +36,12 @@ A click that opens a panel opens a **fili-panel** under the item. `Esc`, a click
 
 ### The drawer
 
-The `tray` module folds the indicators that are not in use. Folded, only the ones that have something to show stay visible; the chevron unfolds all of them. `bar-tray toggle` does the same from a script.
+An element is **either in the bar or in the drawer**, never both. The chevron of the `tray` module opens the drawer panel, so the bar does not move. It lists:
+
+- the alerts with nothing new (mail, messages...): click for the panel of the module, else its application;
+- the modules resting in the drawer (`tray = "idle"` or `"always"`, or moved there by a squeezed bar);
+- the backup while it is at rest (click: back up now);
+- the system tray icons of the applications (right click: their menu).
 
 ### A bar that adapts to its screen
 
@@ -50,6 +55,8 @@ When the right row no longer fits next to the left one, the bar **squeezes** its
 | 4 | `audio`, `network`, `bluetooth`, `power`: icon alone |
 
 `compact_at = N` is the level from which a module shows its compact form (`display = "icon"` for `BarItem` and `BarScript`; a module with its own layout reads `compact`), `drawer_at = N` the level from which it goes into the drawer. Both work in a `module.toml` and in `[modules.<name>]`; a module without them never changes. What you set yourself (`display = "value"`, `tray = "idle"`) wins over the squeeze. The application menu is the last to give way: the right row squeezes to leave it all its titles (up to 480 px), then it keeps at least 200 px and truncates its titles with `…`.
+
+The clock has one option of its own: `world`, a list of time zones shown at the bottom of its calendar, with the day when it is not today here and the gap with the local time (`[modules.clock]` then `world = ["America/New_York=New York", "Asia/Tokyo"]`, `ZONE` or `ZONE=Label`).
 
 The `status` module is a single icon for the indicators (recording, SSH, airplane mode, VPN, updates): it shows the most urgent one, with a count when several are active, and nothing while none is. A click opens a panel with one row per indicator and its action.
 
@@ -69,13 +76,13 @@ A second bar, **fili-taskbar** (shown as **Quai** to the user), runs along the b
 | click on a merged icon or a folded workspace | list of its windows |
 | hover | fili-tooltip: application, titles, urgent windows, "Tab 2 of 3" |
 
-**Tabs.** The windows of a column in tabbed display (niri's `Mod+W`) carry a thin line along the outer edge of their icons, one segment per tab, joining them visually (the focus mark says which one is active; the tooltip says "Tab 2 of 3"; the active tab is the last focused of the column). niri does not report tabbed columns, so they are recognised by their height: two or more windows of one column, each taller than 3/4 of the screen (`Niri.isTall`, `TaskbarLayout.tabbed`). Merged icons (squeeze level 2) show none.
+**Tabs.** The windows of a column in tabbed display (niri's `Mod+W`) carry a thin line along the outer edge of their icons, one segment per tab, joining them visually (the focus mark says which one is active; the tooltip says "Tab 2 of 3"; the active tab is the last focused of the column). niri does not report tabbed columns, so they are recognised by their height: two or more windows of one column, each taller than 3/4 of the screen (`Niri.isTall`, `TaskbarLayout.tabbed`). Merged icons (squeeze level 1) show none.
 
 **Numbers.** Every window has a number, shown on its icon at all times: the lowest free number (1, 2, 3...) when it opens, the same on every screen, kept while the window lives and given back when it closes. They are saved in `~/.local/state/filigrane/window-numbers.json`, so reloading the shell does not renumber. A merged icon shows `3+2` (its first number and how many more); the hover and the list show them all.
 
 To go to a window by its number, hold **Mod+Alt**, type the whole number (one or more digits) and release: the focus goes to the window. Esc cancels, Backspace erases a digit, Enter validates at once. niri cannot bind Mod+Alt alone, so the digits are bound (`fili-shell taskbar N`): the keypad (`Mod+Alt+KP_0..9`, with or without NumLock) in the distribution, and the number row of layouts that type symbols (bépo) in the layer of the user, e.g. `Mod+Alt+quotedbl` for the 1. The bar of the focused screen takes the keyboard to see the release; if a key is missed, the mode validates by itself 1.2 s after the last digit.
 
-Like the fili-bar it squeezes itself per screen, one level at a time while its row does not fit: 0 icon and title of every window; 1 the title of the focused window only; 2 the windows of one application in a workspace merge into one icon with a count; 3 the workspaces that are not shown on their screen fold into a label and a count.
+Like the fili-bar it squeezes itself per screen, one level at a time while its row does not fit: 0 icon and title of every window; 1 the windows of one application in a workspace merge into one icon with a count (the lone windows keep their titles); 2 the title of the focused window only; 3 the workspaces that are not shown on their screen fold into a label and a count.
 
 Settings, all optional, in `fili-bar.toml`:
 
@@ -89,7 +96,7 @@ autohide = false   # true: hidden until the pointer touches its edge; it then ta
 background = "solid"  # "solid" (default) | "translucent" | "transparent"
 ```
 
-**Workspaces and titles.** The strip at the left lists the workspaces of the screen in alphanumeric order of their names (`2` before `10`), the unnamed ones last, so a workspace keeps its place whatever niri's order. The titles of the windows share the room: they shrink (down to 64 px) before any is dropped, then only the focused one keeps its title, then the windows of one application merge, then the other workspaces fold.
+**Workspaces and titles.** The strip at the left lists the workspaces of the screen in alphanumeric order of their names (`2` before `10`), the unnamed ones last, so a workspace keeps its place whatever niri's order. The titles of the windows share the room: they shrink down to 120 px, then the windows of one application merge into one icon (so a bar that fills up gathers its windows first), the remaining titles shrink down to 64 px, then only the focused one keeps its title, then the other workspaces fold.
 
 **Edge.** `edge` is `top`, `bottom`, `left` or `right`. On the left or the right the Quai is a narrow column (as wide as the Quai is high on the top or the bottom: `taskbar_height` of the theme, 32): one icon over its number per window. It never shares the edge of the fili-bar (it takes the opposite one) and keeps clear of its corner.
 
@@ -140,7 +147,7 @@ show = "always"      # "active" (hidden while empty) or "always"
 - An explicit `left` / `right` list is the exact order of the bar, left to right, and wins over `order`.
 - `"..."` stands for the default modules of that row that are not listed yet.
 - `[modules.<name>]` overrides `side`, `order` and `enabled` (`false` removes the module, in the lists too).
-- `display`: the icon alone or the value alone (a module without icon always shows its value). `tray`: `idle` keeps the module in the drawer at rest and in the bar while it has something to say, `always` shows it only in the open drawer. `show`: `always` keeps a module that is empty in the bar (when its code allows it). These three also work in a `module.toml`, and apply to `BarItem` and `BarScript` modules.
+- `display`: the icon alone or the value alone (a module without icon always shows its value). `tray`: `idle` keeps the module in the drawer at rest and in the bar while it has something to say, `always` keeps it in the drawer. `show`: `always` keeps a module that is empty in the bar (when its code allows it). These three also work in a `module.toml`, and apply to `BarItem` and `BarScript` modules.
 - Names that are invalid (anything but lowercase letters, digits and hyphens) and duplicates are ignored. A module that does not exist leaves a loading error in the log and no gap in the bar.
 
 Your own `fili-bar.toml` belongs to the [personal layer](configuration.md): `users/<login>/dotfiles/config/filigrane/fili-bar.toml`.
@@ -154,6 +161,7 @@ fili-bar move NAME left|right [ORDER]  side and position
 fili-bar edge [top|bottom|left|right]   edge of the screen the bar sits on
 fili-bar screens [all|NAME...]         screens that get a bar
 fili-bar new NAME [--qml]              skeleton of a plugin (script, or QML module)
+fili-bar check                         check the running bars: bar-stats feed, every module loaded, fed, not empty
 fili-bar check DIR|NAME                check a manifest and its script
 fili-bar install URL [--commit REV]    clone a plugin (a repository `fili-bar-NAME` installs as `NAME`); shows its manifest, then --yes
 fili-bar setup NAME                    run the install.sh of a plugin again
@@ -332,7 +340,7 @@ A program that is not tied to a bar module (a daemon you want at every login, su
 
 ### Alerts
 
-An alert (new mail, unread messages, next event) is an `AlertModule` of a few lines. It reads `~/.local/state/alerts/<kind>` (one line per item, fields separated by a tab; added with `bar-alert push`) and optionally `<kind>.count`, the real number of unread items, which wins. It shows in the bar while there is something to read and, at rest, only in the open drawer. A click runs `bar-alert open <kind> [URL]`.
+An alert (new mail, unread messages, next event) is an `AlertModule` of a few lines. It reads `~/.local/state/alerts/<kind>` (one line per item, fields separated by a tab; added with `bar-alert push`) and optionally `<kind>.count`, the real number of unread items, which wins. It shows in the bar while there is something to read and, at rest, is listed in the drawer panel. A click runs `bar-alert open <kind> [URL]`.
 
 ```qml
 import QtQuick

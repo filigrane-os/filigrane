@@ -290,6 +290,11 @@ setup_system() {
     for list in $(service_lists); do
         [ -f "$list" ] || continue
         for svc in $(read_list "$list"); do
+            # Network time turned off in Settings > Region (fili-region ntp off writes NTP="no" in the personal layer)
+            if [ "$svc" = chronyd ] && [ "${NTP:-yes}" = no ]; then
+                $SUDO rm -f /etc/runit/runsvdir/default/chronyd
+                continue
+            fi
             if [ -d "/etc/sv/$svc" ]; then
                 $SUDO ln -sfn "/etc/sv/$svc" "/etc/runit/runsvdir/default/$svc"
             else
@@ -315,6 +320,11 @@ setup_system() {
     # Administrator confirmation (polkit action of the helper, PAM service of polkit): asked by the fili-shell (FiliPolkit.qml)
     $SUDO install -Dm644 "$ROOT/system/polkit/org.filigrane.firewall.policy" /usr/share/polkit-1/actions/org.filigrane.firewall.policy
     $SUDO install -Dm644 "$ROOT/system/pam/polkit-1" /etc/pam.d/polkit-1
+    # Date and time of Settings > Region (fili-region): time zone without a password, network time and manual date
+    # with one
+    $SUDO install -Dm755 "$ROOT/system/time/fili-time-zone" /usr/local/bin/fili-time-zone
+    $SUDO install -Dm755 "$ROOT/system/time/fili-time-apply" /usr/local/bin/fili-time-apply
+    $SUDO install -Dm644 "$ROOT/system/polkit/org.filigrane.time.policy" /usr/share/polkit-1/actions/org.filigrane.time.policy
     for svc in iptables ip6tables; do
         $SUDO ln -sfn "/etc/sv/$svc" "/etc/runit/runsvdir/default/$svc"
     done
@@ -530,6 +540,8 @@ setup_apps() {
     done
     setup_apps_git
     link_app_shell
+    # The generated theme files (foot, niri, GTK) were written before fili-theme-resolve existed on a first installation
+    run_as_user sh "$ROOT/dotfiles/home/.local/bin/fili-theme" apply || warn 'fili-theme apply failed'
 }
 
 # What an application ships for the desktop: its own `make install-data` when it has one (launcher, icon, licences and shell/
@@ -588,7 +600,7 @@ setup_apps_git() {
 
 # Restricted packages (packages/restricted.txt of the distribution or of the personal layer): built with
 # xbps-src in a clone of void-packages.
-# Update: git pull in the clone, ./xbps-src pkg <package>, then xbps-install -u -R <local repository> <package>
+# Update: fili-restricted update (also run by the system update of the bar and of the menu)
 VOID_PACKAGES="${VOID_PACKAGES:-$TARGET_HOME/Projects/void-packages}"
 
 setup_restricted() {
@@ -747,6 +759,16 @@ setup_dotfiles() {
     # Filigrane identity: master files of the logo (brand/) in ~/.local/share/filigrane (logo of the fili-bar),
     # Jost and JetBrains Mono fonts (dotfiles/home/.local/share/fonts, OFL, absent from the Void repositories)
     link_one "$ROOT/brand" "$TARGET_HOME/.local/share/filigrane"
+    # Named themes of the distribution (themes/, docs/themes.md), found by fili_ui::theme and FiliTheme.qml in
+    # ~/.local/share/filigrane/themes (that folder is brand/: brand/themes is ignored by git)
+    link_one "$ROOT/themes" "$TARGET_HOME/.local/share/filigrane/themes"
+    # The fili-ui kit at its pinned version (libs/fili-ui/upstream) in ~/.local/share/fili-ui: the controls of the
+    # lock screen (fili-lock); without it ~/.local/bin/lock falls back to swaylock
+    if kit=$(run_as_user "$ROOT/scripts/upstream-dir" fili-ui); then
+        link_one "$kit" "$TARGET_HOME/.local/share/fili-ui"
+    else
+        warn 'fili-ui kit not fetched: the lock screen falls back to swaylock'
+    fi
     run_as_user fc-cache -f "$TARGET_HOME/.local/share/fonts" >/dev/null || warn 'fc-cache failed'
     # .desktop des applications web (liste ~/.config/webapps/list)
     HOME="$TARGET_HOME" sh "$ROOT/dotfiles/home/.local/bin/webapp-sync"

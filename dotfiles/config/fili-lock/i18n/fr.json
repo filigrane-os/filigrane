@@ -1,0 +1,18 @@
+{
+  "Password": "Mot de passe",
+  "Checking…": "Vérification…",
+  "Wrong password": "Mot de passe incorrect",
+  "Authentication unavailable": "Authentification indisponible",
+  "Mod+Alt+Space switches the keyboard layout": "Mod+Alt+Espace change la disposition du clavier",
+  "Draw your sign, touch the reader or type your password": "Dessinez votre signe, touchez le lecteur ou tapez votre mot de passe",
+  "Draw your sign or type your password": "Dessinez votre signe ou tapez votre mot de passe",
+  "Touch the fingerprint reader or type your password": "Touchez le lecteur d’empreintes ou tapez votre mot de passe",
+  "Your password is required after a restart": "Votre mot de passe est requis après un redémarrage",
+  "Your password is required after too many attempts": "Votre mot de passe est requis après trop d’essais",
+  "Your password is required every 48 hours": "Votre mot de passe est requis toutes les 48 heures",
+  "Wrong sign, 1 attempt left": "Signe incorrect, encore 1 essai",
+  "Wrong sign, %1 attempts left": "Signe incorrect, encore %1 essais",
+  "Wrong sign": "Signe incorrect",
+  "Fingerprint not recognised": "Empreinte non reconnue",
+  "A sign joins at least 4 dots": "Un signe relie au moins 4 points"
+}

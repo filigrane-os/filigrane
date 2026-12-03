@@ -3,7 +3,7 @@ pragma Singleton
 // duration by urgency (the one requested by the app is ignored), Do Not Disturb (bubbles hidden).
 // fili-notification-center: history of the last 30 (click on the bell of the fili-bar, `fili-shell notification center`).
 // Left click on a bubble: default action then focus on the window of the app (notif-focus); cross or right click: close.
-// The other actions of the notification (notify-send -A id=Text) are buttons under the text, three at most, the
+// The other actions of the notification (notify-send -A id=Text) are buttons under the text, four at most, the
 // first highlighted (fili-ai-ask: Allow / Deny, or the options of a question); a bubble with buttons stays 60 s, or the requested delay (notify-send -t), to leave time to answer.
 import QtQuick
 import QtQuick.Layouts
@@ -53,12 +53,51 @@ Singleton {
             close(p.n, how);
     }
 
-    // Actions offered as buttons (apart from "default", the click on the bubble)
+    // Actions offered as buttons (apart from "default", the click on the bubble); a niri screenshot gets its own:
+    // Open and Edit, with the default applications of pictures
     function buttons(n) {
-        return n.actions.filter(a => a.identifier !== "default").slice(0, 3);
+        if (screenshotPath(n))
+            return [{ identifier: "shot-open", text: FiliI18n.tr("Open") }, { identifier: "shot-edit", text: FiliI18n.tr("Edit") }];
+        const real = n.actions.filter(a => a.identifier !== "default");
+        // A verification code (2FA, sign-in) gets a Copy button first
+        const code = codeOf(n.summary, n.body);
+        return (code ? [{ identifier: "copy-code", text: FiliI18n.tr("Copy %1", code), code: code }] : []).concat(real).slice(0, 4);
+    }
+    // Verification code of a notification (6 to 8 digits, or 123-456; 4 or 5 digits that are not a year), only when the
+    // text speaks of a code; "" otherwise
+    function codeOf(summary, body) {
+        const text = ((summary || "") + " " + (body || "")).replace(/<[^>]*>/g, " ");
+        if (!/(code|verif|v\u00e9rif|otp|2fa|passcode|one.time|sign.?in|log.?in|connexion|authenti)/i.test(text))
+            return "";
+        const long = text.match(/(?:^|\D)(\d{3}[- ]\d{3}|\d{6,8})(?!\d)/);
+        if (long)
+            return long[1].replace(/[- ]/g, "");
+        const short = text.match(/(?:^|[^\d\w:.,\/-])(\d{4,5})(?![\d\w:.,\/-])/);
+        return short && !/^(19|20)\d\d$/.test(short[1]) ? short[1] : "";
+    }
+    // Opens a screenshot with the default application of its type (xdg-open), or edits it with the editor chosen in
+    // Settings > Default applications (fili-defaults edit: the first "Edit with" program for images, else the default one)
+    function openShot(path, edit) {
+        const p = "'" + path.replace(/'/g, "'\\''") + "'";
+        FiliTheme.run(edit ? FiliTheme.bin + "/fili-defaults edit " + p : "xdg-open " + p);
     }
     // Answer to an action: the app is told (ActionInvoked), the bubble closes
     function answer(n, identifier) {
+        if (identifier === "copy-code") {
+            const code = codeOf(n.summary, n.body);
+            if (FiliTheme.testing)
+                FiliTheme.ran = FiliTheme.ran.concat(["wl-copy " + code]);
+            else
+                Quickshell.execDetached(["wl-copy", code]);
+            close(n, "dismiss");
+            return;
+        }
+        const shot = screenshotPath(n);
+        if (shot) {
+            openShot(shot, identifier === "shot-edit");
+            close(n, "dismiss");
+            return;
+        }
         const a = n.actions.find(x => x.identifier === identifier);
         if (a)
             a.invoke();
@@ -69,7 +108,8 @@ Singleton {
         return n.appName === "fili-battery";
     }
     function timeout(n) {
-        if (buttons(n).length > 0)
+        // Real actions only (an app waits for the answer); the screenshot buttons keep the usual delay
+        if (n.actions.some(a => a.identifier !== "default"))
             return n.expireTimeout > 0 ? n.expireTimeout : 60000;
         return n.urgency === NotificationUrgency.Critical ? 10000 : n.urgency === NotificationUrgency.Low ? 3000 : 5000;
     }
@@ -102,6 +142,17 @@ Singleton {
         else
             n.dismiss();
     }
+    // Newest bubble, from the keyboard (Mod+Alt+B): copies its verification code, else does what a click does (opens
+    // the screenshot, the default action, the window of the app)
+    function actNewest() {
+        const p = popups[popups.length - 1];
+        if (!p)
+            return;
+        if (codeOf(p.n.summary, p.n.body))
+            answer(p.n, "copy-code");
+        else
+            activate(p.n);
+    }
     function dismissAll() {
         for (const p of popups.slice())
             close(p.n, "dismiss");
@@ -119,7 +170,21 @@ Singleton {
         if (centerOpen)
             FiliShell.popupOpened("center");
     }
+    // File of a niri screenshot: niri sends it as a file:// URL in app_icon (no default action); image-path also accepted
+    function screenshotPath(n) {
+        if (n.appName !== "niri")
+            return "";
+        const i = [n.appIcon, n.image].find(u => (u || "").startsWith("file://")) || "";
+        return i ? decodeURIComponent(i.slice(7)) : "";
+    }
     function activate(n) {
+        const shot = screenshotPath(n);
+        if (shot) {
+            // Opens with the default application of pictures
+            openShot(shot, false);
+            close(n, "dismiss");
+            return;
+        }
         const def = n.actions.find(a => a.identifier === "default");
         const app = n.appName, entry = n.desktopEntry;
         if (def)
@@ -172,6 +237,8 @@ Singleton {
                 notifs.dnd = args[0] === "on" ? true : args[0] === "off" ? false : !notifs.dnd;
             else if (name === "dismiss-all")
                 notifs.dismissAll();
+            else if (name === "act")
+                notifs.actNewest();
             else if (name === "dismiss") {
                 const s = args.join(" ");
                 const p = notifs.popups.find(p => p.n.summary === s);

@@ -4,6 +4,13 @@
 # printf format, with the same placeholders in the same order. A missing entry falls back to English.
 _t_lookup() {
     case $1 in
+    '%s: running (pid %s)\n') _t_fmt='%s: en marche (pid %s)\n' ;;
+    '%s: stopped\n') _t_fmt='%s: arrêté\n' ;;
+    'Restarts this session:\n') _t_fmt='Relances de cette session:\n' ;;
+    'No restart this session\n') _t_fmt='Aucune relance dans cette session\n' ;;
+    'usage: fili-audio-guard [run|status]\n') _t_fmt='usage: fili-audio-guard [run|status]\n' ;;
+    'Sound: %s keeps stopping') _t_fmt='Son: %s s'\''arrête sans cesse' ;;
+    'Restarted %s times in 2 minutes; trying again every 5 minutes. Log: %s') _t_fmt='Relancé %s fois en 2 minutes; nouvel essai toutes les 5 minutes. Journal: %s' ;;
     'local models') _t_fmt='modèles locaux' ;;
     'No assistant') _t_fmt='Aucun assistant' ;;
     'usage: fili-assistant set agent|model|agent-model VALUE') _t_fmt='usage: fili-assistant set agent|model|agent-model VALEUR' ;;
@@ -18,7 +25,16 @@ _t_lookup() {
     'the time zone was not changed') _t_fmt='le fuseau horaire n'\''a pas été changé' ;;
     'Time zone: %s') _t_fmt='Fuseau horaire: %s' ;;
     'Open applications may need a restart to show the new time.') _t_fmt='Les applications ouvertes demandent peut-être un redémarrage pour afficher la nouvelle heure.' ;;
-    'usage: fili-region [get|list|set LOCALE|zone|zones|zone-set ZONE]') _t_fmt='usage: fili-region [get|list|set LOCALE|zone|zones|zone-set ZONE]' ;;
+    'usage: fili-region [get|list|set LOCALE|zone|zones|zone-set ZONE|time|auto on|off|auto-check|ntp [on|off]|time-set DATE]') _t_fmt='usage: fili-region [get|list|set LOCALE|zone|zones|zone-set ZONE|time|auto on|off|auto-check|ntp [on|off]|time-set DATE]' ;;
+    'usage: fili-region auto on|off') _t_fmt='usage: fili-region auto on|off' ;;
+    'usage: fili-region ntp [on|off]') _t_fmt='usage: fili-region ntp [on|off]' ;;
+    'usage: fili-region time-set "YYYY-MM-DD HH:MM"') _t_fmt='usage: fili-region time-set "AAAA-MM-JJ HH:MM"' ;;
+    'automatic time zone: no answer from the network') _t_fmt='fuseau horaire automatique: pas de réponse du réseau' ;;
+    'Set automatically from the network.') _t_fmt='Réglé automatiquement d'\''après le réseau.' ;;
+    'the network time was not changed') _t_fmt='l'\''heure réseau n'\''a pas été changée' ;;
+    'not a date: %s') _t_fmt='date invalide: %s' ;;
+    'network time is on: turn it off first') _t_fmt='l'\''heure réseau est active: la désactiver d'\''abord' ;;
+    'the date was not changed') _t_fmt='la date n'\''a pas été changée' ;;
     'usage: fili-defaults editor-add DESKTOP_ID | --command COMMAND [NAME]') _t_fmt='usage: fili-defaults editor-add DESKTOP_ID | --command COMMAND [NAME]' ;;
     'usage: fili-defaults editor-rm DESKTOP_ID') _t_fmt='usage: fili-defaults editor-rm DESKTOP_ID' ;;
     'Editor added') _t_fmt='Éditeur ajouté' ;;
@@ -129,6 +145,8 @@ _t_lookup() {
     '%s%%: plug in the charger') _t_fmt='%s%%: brancher le chargeur' ;;
     'Critical battery: power off in 1 min') _t_fmt='Batterie critique: extinction dans 1 min' ;;
     'Plug in the charger to cancel') _t_fmt='Brancher le chargeur pour l'\''annuler' ;;
+    'Charger too weak') _t_fmt='Chargeur trop faible' ;;
+    'The battery drains while plugged in: try another charger, cable or port') _t_fmt='La batterie se vide alors qu’il est branché : essayez un autre chargeur, câble ou port' ;;
     'Power off cancelled') _t_fmt='Extinction annulée' ;;
     'Charger plugged in') _t_fmt='Chargeur branché' ;;
     'Stopwatch') _t_fmt='Chronomètre' ;;
@@ -156,6 +174,9 @@ _t_lookup() {
     'bluez-obex not installed') _t_fmt='bluez-obex non installé' ;;
     'no Bluetooth adapter') _t_fmt='aucun adaptateur Bluetooth' ;;
     'not installed (./bootstrap.sh)') _t_fmt='non installé (./bootstrap.sh)' ;;
+    'Facteur not installed') _t_fmt='Facteur non installé' ;;
+    'Conversations not installed') _t_fmt='Conversations non installé' ;;
+    'Conversations is not running') _t_fmt='Conversations n’est pas lancé' ;;
     'unknown protocol') _t_fmt='protocole inconnu' ;;
     '%s unavailable: %s') _t_fmt='%s indisponible: %s' ;;
     'Send to %s') _t_fmt='Envoyer à %s' ;;
@@ -204,7 +225,19 @@ _t_lookup() {
     'Neither IPv4 nor IPv6') _t_fmt='Ni IPv4 ni IPv6' ;;
     'Captive portal') _t_fmt='Portail captif' ;;
     'Opening the login page') _t_fmt='Ouverture de la page de connexion' ;;
+    'This network asks you to sign in') _t_fmt='Ce réseau demande de se connecter' ;;
+    'Sign In') _t_fmt='Se connecter' ;;
+    'Signed in to the network') _t_fmt='Connecté au réseau' ;;
+    'Connected') _t_fmt='Connecté' ;;
     'Void: %s updates') _t_fmt='Void: %s mises à jour' ;;
+    'Restricted packages: up to date') _t_fmt='Paquets restricted: à jour' ;;
+    'No void-packages clone in %s (run bootstrap.sh)') _t_fmt='Pas de clone void-packages dans %s (lancer bootstrap.sh)' ;;
+    'Local changes in %s: templates not updated') _t_fmt='Modifications locales dans %s: modèles non mis à jour' ;;
+    'Updating %s failed (network?)') _t_fmt='La mise à jour de %s a échoué (réseau ?)' ;;
+    'Building %s') _t_fmt='Construction de %s' ;;
+    'Build of %s failed') _t_fmt='La construction de %s a échoué' ;;
+    'Installing %s failed') _t_fmt='L'\''installation de %s a échoué' ;;
+    'usage: fili-restricted check [--refresh] | update') _t_fmt='usage: fili-restricted check [--refresh] | update' ;;
     '%s... Click the bar icon to update.') _t_fmt='%s... Clic sur l'\''icône de la barre pour mettre à jour.' ;;
     'No package owns %s\n') _t_fmt='Aucun paquet ne possède %s\n' ;;
     'Application: %s\n') _t_fmt='Application: %s\n' ;;
@@ -325,6 +358,7 @@ _t_lookup() {
     'Power off') _t_fmt='Éteindre' ;;
     'Presentation mode') _t_fmt='Mode présentation' ;;
     'Reboot') _t_fmt='Redémarrer' ;;
+    'Reboot to firmware setup') _t_fmt='Redémarrer vers le firmware' ;;
     'Region') _t_fmt='Zone' ;;
     'Reload shell') _t_fmt='Recharger le shell' ;;
     'Remove') _t_fmt='Retirer' ;;
@@ -355,6 +389,7 @@ _t_lookup() {
     'System: Reboot') _t_fmt='Système: Redémarrer' ;;
     'System: Sleep') _t_fmt='Système: Veille' ;;
     'Test connection') _t_fmt='Tester la connexion' ;;
+    'This computer cannot start in its firmware setup') _t_fmt='Cet ordinateur ne peut pas démarrer dans son firmware' ;;
     'Toggles ›') _t_fmt='Bascules ›' ;;
     'Toggles › ') _t_fmt='Bascules › ' ;;
     'Toggles: Airplane mode') _t_fmt='Bascules: Mode avion' ;;
@@ -409,6 +444,7 @@ _t_lookup() {
     'Keyboard shortcuts') _t_fmt='Raccourcis clavier' ;;
     'AI agent in a terminal (fili-ai)') _t_fmt='Agent IA dans un terminal (fili-ai)' ;;
     'AI chat (fili-ai)') _t_fmt='Chat IA (fili-ai)' ;;
+    'Screenshot and mark it up') _t_fmt='Capture d’écran à annoter' ;;
     'Application menu') _t_fmt='Menu des applications' ;;
     'git missing: %s not built') _t_fmt='git absent: %s non compilé' ;;
     'icon-theme failed') _t_fmt='icon-theme a échoué' ;;
@@ -422,9 +458,13 @@ _t_lookup() {
     'Sound: speaker equalizer') _t_fmt='Son: égaliseur haut-parleurs' ;;
     'Menu: apps, clipboard, emoji, system... (press again to close)') _t_fmt='Menu: apps, clipboard, emoji, system... (rappuyer pour fermer)' ;;
     'Lock the screen') _t_fmt='Verrouiller l'\''écran' ;;
-    'Windows: go to') _t_fmt='Fenêtres: aller à' ;;
+    'fili-ui kit not fetched: the lock screen falls back to swaylock') _t_fmt='kit fili-ui non récupéré: l'\''écran de verrouillage se rabat sur swaylock' ;;
+    'Open') _t_fmt='Ouvrir' ;;
+    'Windows: switch (hold Mod, Tab, release)') _t_fmt='Fenêtres: changer (maintenir Mod, Tab, relâcher)' ;;
+    'Windows: switch within the application') _t_fmt='Fenêtres: changer dans l'\''application' ;;
     'Notifications: on/off') _t_fmt='Notifications: activer/couper' ;;
     'Notifications: close all') _t_fmt='Notifications: fermer toutes' ;;
+    'Notifications: open the newest (copies a code)') _t_fmt='Notifications: ouvrir la plus récente (copie un code)' ;;
     'Shortcuts help') _t_fmt='Aide des raccourcis' ;;
     'Open a Terminal: Aéroport') _t_fmt='Ouvrir un terminal: Aéroport' ;;
     'Join the video meeting (fili-cal join)') _t_fmt='Rejoindre la visio (fili-cal join)' ;;
@@ -515,7 +555,14 @@ _t_lookup() {
     'the script prints plain text: %s') _t_fmt='le script écrit du texte brut: %s' ;;
     'This plugin needs api %s, this bar has api %s') _t_fmt='Ce plugin demande l’api %s, cette barre a l’api %s' ;;
     'unknown value') _t_fmt='valeur inconnue' ;;
-    'Usage: fili-bar check DIR|NAME') _t_fmt='Usage: fili-bar check DOSSIER|NOM' ;;
+    'x the fili-shell is not running') _t_fmt='x le fili-shell ne tourne pas' ;;
+    'x no reply from the fili-shell: its command pipe is not read (bar-stats lost); restart the shell: pkill -x quickshell') _t_fmt='x pas de réponse du fili-shell: son tuyau de commandes n’est plus lu (bar-stats perdu); relancer le shell: pkill -x quickshell' ;;
+    'bar-stats silent for %s s (restarts: %s)') _t_fmt='bar-stats muet depuis %s s (relances: %s)' ;;
+    'no data from bar-stats yet (restarts: %s)') _t_fmt='encore aucune donnée de bar-stats (relances: %s)' ;;
+    'no bar-stats: modules fed by a script only') _t_fmt='pas de bar-stats: modules nourris par script seulement' ;;
+    'bar-stats: last data %s s ago (restarts: %s)') _t_fmt='bar-stats: dernière donnée il y a %s s (relances: %s)' ;;
+    'no bar on any screen') _t_fmt='aucune barre sur aucun écran' ;;
+    '%s: in the row but in no bar') _t_fmt='%s: dans la rangée mais dans aucune barre' ;;
     'Usage: fili-bar install URL [--commit REV] [--yes]') _t_fmt='Usage: fili-bar install URL [--commit REV] [--yes]' ;;
     'Usage: fili-bar move NAME left|right [ORDER]') _t_fmt='Usage: fili-bar move NOM left|right [ORDRE]' ;;
     'Usage: fili-bar screens all|NAME...') _t_fmt='Usage: fili-bar screens all|NOM...' ;;
@@ -542,6 +589,8 @@ _t_lookup() {
     'Sleep hooks (/etc/zzz.d, also run when elogind suspends)') _t_fmt='Crochets de mise en veille (/etc/zzz.d, lancés aussi quand elogind suspend)' ;;
     '%s-niri not installed: Void niri kept') _t_fmt='%s-niri non installé: niri de Void conservé' ;;
     'Terminals: tab them together') _t_fmt='Terminaux: les regrouper en onglets' ;;
+    'Keyboard: next layout') _t_fmt='Clavier: disposition suivante' ;;
+    'Force Quit Applications') _t_fmt='Forcer à quitter des applications' ;;
     'The firewall refused these settings: nothing changed.') _t_fmt='Le pare-feu a refusé ces réglages: rien n'\''a changé.' ;;
     'The name and the command are on one line') _t_fmt='Le nom et la commande tiennent sur une ligne' ;;
     'The name and the command cannot contain a double quote or a backslash (use single quotes)') _t_fmt='Le nom et la commande ne peuvent pas contenir de guillemet double ni d'\''antislash (utiliser des guillemets simples)' ;;

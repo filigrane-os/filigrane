@@ -1,0 +1,17 @@
+#!/bin/sh
+# Puts the T2 trackpad back in multitouch mode by reloading hid_magicmouse (it can stay out of it after a wake:
+# clicks only, the pointer no longer moves). Run as root: by the resume hook (/etc/zzz.d/resume/20-t2-trackpad,
+# with --wait) and by hand from the menu ("Trackpad: Reset", sudo asks for the password).
+#   --wait   first waits (up to 15 s) for the trackpad to be back on the bus
+# The keyboard is driven by hid_apple and is not touched.
+[ "$(id -u)" = 0 ] || { echo "t2-trackpad-reset: run as root (sudo)" >&2; exit 1; }
+if [ "$1" = --wait ]; then
+    i=0
+    while [ $i -lt 30 ] && ! ls /sys/bus/hid/drivers/magicmouse/ 2>/dev/null | grep -q '05AC:027E'; do sleep 0.5; i=$((i + 1)); done
+    sleep 1
+fi
+modprobe -r hid_magicmouse && modprobe hid_magicmouse
+rc=$?
+logger -t sleeplog "trackpad reloaded ($rc)"
+[ "$rc" = 0 ] && echo "Trackpad reset." || echo "Trackpad reset failed ($rc)." >&2
+exit $rc

@@ -13,6 +13,7 @@ it does not know and refuses a larger `v` than it understands.
 | [Control](#control-what-an-application-can-be-asked-to-do) | `shell/ctl/<app_id>.json` (catalog) and the application's socket | the package of the application | `fili-api`, the menu fallbacks, the assistant |
 | [Incidents](#incidents-what-went-wrong) | `~/.local/state/filigrane/incidents/<id>.json` | each application | `fili-incident`, handlers |
 | [Handlers](#incident-handlers) | `shell/incident/<name>.toml` | an optional package (`fili-ai`) | `fili-incident` |
+| [Contacts](#contacts-the-people-an-application-knows) | `shell/contacts/<name>.toml` (provider) and its command | each application that knows people | the address book (Rolodex), `fili-api contacts` |
 | [Events](#events-something-happened) | `$XDG_RUNTIME_DIR/fili/events/` | anyone (`fili-event emit`) | anyone (`fili-event watch`) |
 | [Assistant state](#the-assistant) | `$XDG_RUNTIME_DIR/fili/ai/ui.json` | the assistant's interface | the shell (`AiState.qml`) |
 | [Logs](#logs) | `~/.local/state/filigrane/logs/<app>.log` | each application | the Debug panel, `fili-incident` |
@@ -99,7 +100,7 @@ an unknown key is refused, `when` is a number and `signature` 16 hexadecimal dig
 
 `fili-incident` collects, notifies and prepares the GitHub issue (or a +1 on the one that exists), with the private details
 removed; nothing leaves the machine without the user's say. This works **without an assistant**: the notification offers
-*Report…* and *Ignore*.
+*Copy* (the error, to the clipboard), *Report…* and *Ignore*.
 
 ### Incident handlers
 
@@ -114,12 +115,49 @@ command = "fili-ai ask"               # run with the prompt as its last argument
 With a handler, the notification also offers its `label`, and `fili-incident ask <id>` runs it with a prompt that points to
 `fili-incident show <id>`. Without one, `ask` says that no assistant is installed.
 
+## Contacts: the people an application knows
+
+Each application keeps its own half of a person (Facteur the e-mail, Conversations the phone numbers). An application that knows
+people **declares a provider**, `shell/contacts/<name>.toml` (or `~/.config/filigrane/contacts/<name>.toml` for your own,
+which wins over a shipped one of the same name):
+
+```toml
+name = "Facteur"                        # the alias of the application
+command = "fili-mail contacts --json"   # run without a shell, split on spaces
+icon = "mail"                           # optional, a symbolic icon
+```
+
+The command prints a JSON array of rows, read-only, at most 10,000 of them, within 10 s:
+
+```json
+[ { "v": 1, "id": "whatsapp-1:3361…@s.whatsapp.net", "name": "Sam", "emails": [], "phones": ["+33612345678"],
+    "source": "whatsapp", "account": "WhatsApp", "open": "fili-im open 42", "seen": 1795000000 } ]
+```
+
+`v`, `id` (stable across runs, unique in the array), `name` (`""` when unknown), `emails`, `phones` (E.164 when the application
+knows it) and `source` (a lowercase word: `fili-mail`, `google`, `whatsapp`) are required; `account`, `open` (a command that
+shows this person in the application), `seen` (the last exchange, whole seconds) and `org`, `address` (one line), `birthday` (`YYYY-MM-DD` or `--MM-DD`), `note`, `photo` (the absolute path of a picture file that exists, read and never fetched) and `photo_cmd` (a command that fetches the picture and prints the path of its file: the address book runs it in the background for the rows that have no `photo`) are optional. A row has a name, an
+e-mail or a phone. The format is defined by `fili-contacts-lint` (`dotfiles/home/.local/bin/`, rules in its header), which lives
+in the distribution only: unlike the catalogs, the applications do not copy it, they test their rows in their own tests.
+`fili-api contacts` lists the providers, `fili-api contacts check --run` runs them and checks their rows.
+
+The address book of Filigrane (Rolodex, `fili-contact`) runs every provider and merges the rows into one card per person
+(e-mail lower-cased, phone in E.164). It answers the others with commands, and **is optional**: without it, each application
+uses its own book.
+
+- `fili-contact lookup <email|phone> --json`: the card of that person, or `null`.
+- `fili-contact suggest <prefix> --json [--kind email|phone]`: the people whose name, e-mail or phone starts with the prefix.
+
+The book also keeps the birthdays of its people as a calendar, `~/.local/share/filigrane/contacts/birthdays.ics` (a standard iCalendar file, one yearly all-day event each); Agenda follows it with a subscription to its `file:///` link (`fili-contact birthdays --subscribe`).
+
+After an edit or a refresh it emits the event `contacts.changed`, so that open windows reload the names they show.
+
 ## Events: something happened
 
 `fili-event emit NAME [JSON]` writes `$XDG_RUNTIME_DIR/fili/events/<time>-<name>.json` (`{"v":1,"name","when","data"}`),
 `fili-event list [NAME]` shows the latest ones, `fili-event watch [NAME]` prints each new one as a line of JSON (inotify when
 `inotifywait` is installed, a one-second poll otherwise). The folder is a tmpfs, keeps the last 100 events, and nobody has to
-listen: no daemon. Names in use: `incident.new` (`data`: the incident id).
+listen: no daemon. Names in use: `incident.new` (`data`: the incident id), `contacts.changed` (the address book: after a refresh or an edit), `theme.changed` (`fili-theme`: `{"theme","mode","accent"}`, docs/themes.md).
 
 ## The assistant
 

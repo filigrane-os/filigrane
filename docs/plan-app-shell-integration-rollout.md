@@ -76,7 +76,7 @@ scripts/check-shell-menu.py                                                     
 - What **stays here**: the shell (bar, taskbar, panels, launcher), generic modules (clock, audio, network…), `_default.json`,
   the menus of programs that are not Filigrane applications (`foot.json`, `google-chrome.json`), the menu of Rob itself
   (`fili-ai.json`: Rob lives in `apps/fili-ai-daemon` of this repository), the launchers of the shell (`fili-ai`,
-  `fili-settings`, `nvim-foot`).
+  `fili-settings`, `nvim-term`).
 
 ## 3. Per-application steps (the same checklist everywhere)
 

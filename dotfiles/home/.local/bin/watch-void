@@ -1,13 +1,16 @@
 #!/bin/bash
-# Notifies when xbps updates are available. Only notifies when the number changes.
+# Notifies when xbps updates are available (restricted packages included: fili-restricted). Only notifies when the number changes.
 # Messages in English, translated by lib/i18n/<language>.sh (see lib/i18n.sh)
 FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
 # shellcheck source=/dev/null disable=SC2059
 if [ -r "$FILI_LIB/i18n.sh" ]; then . "$FILI_LIB/i18n.sh"; else t() { _t=$1; shift; printf -- "$_t" "$@"; }; fi
 STATE="$HOME/.local/state/watch"
 mkdir -p "$STATE"
-sudo -n xbps-install -S >/dev/null 2>&1 || true   # refreshes the index (allowed without a password)
+# Refreshes the index (allowed without a password); offline, fails without touching anything: cron-watch tries
+# again as soon as the network is back, instead of 6 h later with an old index
+sudo -n xbps-install -S >/dev/null 2>&1 || exit 1
 list="$(xbps-install -un 2>/dev/null)" || exit 1
+list="$(printf '%s\n' "$list"; "$HOME/.local/bin/fili-restricted" check --refresh 2>/dev/null)"
 n="$(printf '%s\n' "$list" | grep -c .)"
 last="$(cat "$STATE/void.count" 2>/dev/null || echo 0)"
 printf '%s\n' "$n" >"$STATE/void.count"

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Light wallpaper (swaybg, static). Usage: wallpaper [image]
-# Without an argument: last image chosen, else the Filigrane background (scripts/brand-assets.sh), light or dark depending on fili-theme.
+# Without an argument: last image chosen, else the wallpaper of the theme in use ([wallpaper] of a named theme, docs/themes.md)
+# or the Filigrane background (scripts/brand-assets.sh), light or dark depending on fili-theme.
 dir="$HOME/.local/share/wallpapers"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/wallpaper"
 img="${1:-$(cat "$state" 2>/dev/null)}"
@@ -9,7 +10,16 @@ if [ "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/filigrane/theme" 2>/dev/null)
 else
     def="$dir/filigrane.png" bg=1c222b
 fi
-case "$img" in "$dir/filigrane.png" | "$dir/filigrane-clair.png") img="$def" ;; esac
+# The theme's own wallpaper and background colour for the mode, if it has one
+resolver=$(command -v fili-theme-resolve 2>/dev/null || echo "$HOME/.local/bin/fili-theme-resolve")
+if [ -x "$resolver" ] && values=$("$resolver" sh 2>/dev/null); then
+    eval "$values"
+    eval "twp=\${${mode}_wallpaper:-} tbg=\${${mode}_background:-}"
+    [ -n "$twp" ] && def="$twp"
+    [ -n "$tbg" ] && bg=${tbg#\#}
+fi
+# Filigrane's or a theme's wallpaper follows the mode and the theme; an image chosen by the user stays
+case "$img" in "$dir/filigrane.png" | "$dir/filigrane-clair.png" | */filigrane/themes/*) img="$def" ;; esac
 [ -f "$img" ] || img="$def"
 mkdir -p "$(dirname "$state")"
 printf '%s\n' "$img" > "$state"

@@ -1,0 +1,129 @@
+#!/bin/bash
+# fili-audio-guard: keeps the sound stack of the session up. Without systemd nothing restarts pipewire, wireplumber or
+# pipewire-pulse when they stop: pipewire launches the other two once (context.exec of /etc/pipewire/pipewire.conf.d), and
+# a wireplumber that dies leaves pipewire with a "Dummy Output" only (no card, no volume in the bar).
+#
+# fili-audio-guard [run]   watch (started by niri, one per session): sleeps on the three processes (tail --pid, no
+#                          polling of the sound stack) and starts again the one that stopped, then reapplies the speaker
+#                          settings (sound-tune --apply). After a restart of pipewire itself the fili-shell is restarted
+#                          too: its PipeWire connection does not come back on its own.
+# fili-audio-guard status  the three processes and the restarts of this session
+#
+# A component that stops 3 times within 2 minutes is a crash loop: one notification, then a try every 5 minutes only.
+# Stops with its niri session (session-reap, or niri gone: nothing is restarted for a session that ended).
+# Log (with the stderr of what it restarts, the trace that was missing): ~/.local/state/filigrane/logs/audio-guard.log
+# Messages in English, translated by lib/i18n/<language>.sh (see lib/i18n.sh)
+FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
+# shellcheck source=/dev/null disable=SC2059
+if [ -r "$FILI_LIB/i18n.sh" ]; then . "$FILI_LIB/i18n.sh"; else t() { _t=$1; shift; printf -- "$_t" "$@"; }; fi
+set -u
+
+# The programs (the tests replace them with fakes)
+PW="${FILI_AUDIO_PIPEWIRE:-pipewire}"
+WP="${FILI_AUDIO_WIREPLUMBER:-wireplumber}"
+GRACE="${FILI_AUDIO_GUARD_GRACE:-5}"      # s: the session start launches the stack itself
+SETTLE="${FILI_AUDIO_GUARD_SETTLE:-2}"    # s: time for pipewire to launch wireplumber and pipewire-pulse
+WINDOW="${FILI_AUDIO_GUARD_WINDOW:-120}"  # s: 3 restarts of one component in this window = crash loop
+BACKOFF="${FILI_AUDIO_GUARD_BACKOFF:-300}" # s: wait between tries during a crash loop
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/filigrane"
+LOG="$STATE/logs/audio-guard.log"
+RUN="${XDG_RUNTIME_DIR:-/tmp}/fili-audio-guard"
+uid="$(id -u)"
+pwb="${PW##*/}"; wpb="${WP##*/}"
+
+# The process of a component (the newest of this user): its command line ends with the program name, run from the PATH,
+# by full path, or as the script of an interpreter (the fakes); pipewire-pulse is "pipewire -c pipewire-pulse.conf".
+pattern() {
+    case $1 in
+        pipewire) echo "(^|/)$pwb\$" ;;
+        pipewire-pulse) echo "(^|/)$pwb( -c pipewire-pulse\\.conf|-pulse)\$" ;;
+        wireplumber) echo "(^|/)$wpb\$" ;;
+    esac
+}
+pid_of() { pgrep -n -u "$uid" -f "$(pattern "$1")"; }
+
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOG"; }
+
+if [ "${1:-run}" = status ]; then
+    for c in pipewire wireplumber pipewire-pulse; do
+        p="$(pid_of "$c")"
+        if [ -n "$p" ]; then t '%s: running (pid %s)\n' "$c" "$p"; else t '%s: stopped\n' "$c"; fi
+    done
+    if [ -s "$RUN/restarts" ]; then t 'Restarts this session:\n'; cat "$RUN/restarts"; else t 'No restart this session\n'; fi
+    exit 0
+fi
+[ "${1:-run}" = run ] || { t 'usage: fili-audio-guard [run|status]\n' >&2; exit 2; }
+
+mkdir -p "$STATE/logs" "$RUN"
+exec 9> "$RUN/lock"
+flock -n 9 || exit 0
+: > "$RUN/restarts"
+# Keep the log small: one previous copy
+[ "$(wc -c 2>/dev/null < "$LOG" || echo 0)" -gt 1048576 ] && mv -f "$LOG" "$LOG.1"
+
+# The niri of this session (NIRI_SOCKET = .../niri.wayland-1.<pid>.sock); without one (tests, TTY) always alive
+niri_pid=""
+case ${NIRI_SOCKET:-} in *.sock) niri_pid="${NIRI_SOCKET%.sock}"; niri_pid="${niri_pid##*.}" ;; esac
+session_alive() { [ -z "$niri_pid" ] || [ "$(cat "/proc/$niri_pid/comm" 2>/dev/null)" = niri ]; }
+
+# Recent restarts of a component (epoch seconds, space separated), kept within WINDOW
+recent() { eval "printf '%s' \"\${hist_$1:-}\""; }
+restart() {
+    key=$1; name=$2; shift 2
+    now="$(date +%s)"; kept=""
+    for s in $(recent "$key"); do [ $((now - s)) -lt "$WINDOW" ] && kept="$kept $s"; done
+    n=$(($(echo "$kept" | wc -w) + 1))
+    if [ "$n" -gt 3 ]; then
+        if [ "$(eval "echo \${warned_$key:-}")" != 1 ]; then
+            eval "warned_$key=1"
+            log "$name keeps stopping ($((n - 1)) restarts in ${WINDOW}s): one try every ${BACKOFF}s"
+            notify-send -u critical -a Filigrane "$(t 'Sound: %s keeps stopping' "$name")" \
+                "$(t 'Restarted %s times in 2 minutes; trying again every 5 minutes. Log: %s' "$((n - 1))" "$LOG")" 2>/dev/null
+        fi
+        sleep "$BACKOFF"
+        session_alive || exit 0
+        # Started again in the meantime (by hand, by pipewire): nothing to do
+        [ -n "$(pid_of "$name")" ] && return 0
+    else
+        eval "warned_$key="
+    fi
+    eval "hist_$key=\"$kept $now\""
+    log "$name was not running: starting it again"
+    printf '%s %s\n' "$(date '+%F %T')" "$name" >> "$RUN/restarts"
+    setsid -f "$@" >> "$LOG" 2>&1 < /dev/null
+    sleep "$SETTLE"
+    # The speaker filter of wireplumber comes back with its defaults: reapply the user's settings (T2 Macs)
+    command -v sound-tune > /dev/null && setsid -f sound-tune --apply > /dev/null 2>&1 < /dev/null
+    return 0
+}
+
+# Sleeps until the first of these pids ends: one tail per pid (tail --pid with several pids waits for all of them)
+wait_any() {
+    local p
+    for p in "$@"; do tail --pid="$p" -s "${FILI_AUDIO_GUARD_POLL:-5}" -f /dev/null & done
+    wait -n
+    # shellcheck disable=SC2046
+    kill $(jobs -p) 2>/dev/null
+    wait 2>/dev/null
+}
+trap 'kill $(jobs -p) 2>/dev/null; exit 0' TERM INT HUP
+
+sleep "$GRACE"
+while session_alive; do
+    pw="$(pid_of pipewire)"
+    if [ -z "$pw" ]; then
+        restart pw pipewire "$PW"
+        # Its clients lost their connection: the fili-shell (bar volume, outputs) restarts in its niri loop
+        [ -z "${FILI_AUDIO_GUARD_NO_SHELL:-}" ] && pkill -u "$uid" -x quickshell
+        continue
+    fi
+    wp="$(pid_of wireplumber)"
+    if [ -z "$wp" ]; then restart wp wireplumber "$WP"; continue; fi
+    pu="$(pid_of pipewire-pulse)"
+    if [ -z "$pu" ]; then restart pu pipewire-pulse "$PW" -c pipewire-pulse.conf; continue; fi
+    # Sleep until one of them ends (tail checks its pid every 5 s: no process started, no read of the sound stack)
+    wait_any "$pw" "$wp" "$pu"
+    session_alive || break
+    for c in pipewire wireplumber pipewire-pulse; do [ -z "$(pid_of "$c")" ] && log "$c stopped"; done
+done
+exit 0

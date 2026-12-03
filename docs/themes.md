@@ -1,0 +1,125 @@
+# Themes
+
+A theme is a named set of values (colours, accents, fonts, type sizes, radii, terminal palette, window borders,
+wallpaper) that the user picks as a whole. It is a file read when it changes: no style engine, no daemon, no effect.
+The design and its phases are in `plan-themes.md`.
+
+## Using a theme
+
+```sh
+fili-theme list               # the themes, * before the one in use, "(yours)" for your own
+fili-theme use graphite       # switch (fili-theme use filigrane: back to the reference)
+fili-theme next | prev        # step through them
+fili-theme current
+fili-theme new mine --from graphite   # copy a theme into ~/.config/filigrane/themes/mine.toml to edit it
+fili-theme check mine         # validate (format, WCAG AA contrast)
+fili-theme reset              # remove your own colour and type tweaks from theme.toml; the theme stays
+fili-theme resolve --json     # the merged values, as the applications see them
+```
+
+The theme in use is one key of `~/.config/filigrane/theme.toml`:
+
+```toml
+[theme]
+base = "graphite"
+```
+
+Mode (dark or light) and accent stay independent: `fili-theme toggle` and `fili-theme accent NAME` work with every theme.
+While no accent is picked (`fili-theme accent default`), the theme's own accent is used.
+
+There is no shortcut by default. To get one, add to `~/.config/niri/local.kdl` (or `users/<login>/dotfiles/config/niri/local.kdl`):
+
+```kdl
+binds {
+    Mod+Shift+T { spawn "fili-theme" "next"; }
+}
+```
+
+## Resolution order
+
+From the strongest layer to the weakest; each layer tries its `[theme.<mode>]` section, then its `[theme]`:
+
+```
+~/.config/filigrane/<app>.toml  >  ~/.config/filigrane/theme.toml  >  the theme in use  >  themes/filigrane.toml (fili-ui, embedded)
+```
+
+So your own keys in `theme.toml` survive a change of theme. A theme that cannot be found falls back to the reference
+(the applications report `meta.found = false`).
+
+## Where themes live
+
+| Layer | Path |
+|---|---|
+| Yours | `~/.config/filigrane/themes/` (wins over a distribution theme of the same id) |
+| Distribution | `themes/` of this repository, linked to `~/.local/share/filigrane/themes/` by `bootstrap.sh`; a package puts them in `/usr/share/filigrane/themes/` |
+| Reference | `themes/filigrane.toml` of the [fili-ui](https://github.com/filigrane-os/fili-ui) kit, embedded in every application |
+
+A theme is `<id>.toml`, or `<id>/theme.toml` when it ships a wallpaper. An id is letters, digits, `-` and `_`.
+
+## Format
+
+Every key is optional: a missing key keeps the reference value. `themes/_template.toml.example` lists them all.
+
+```toml
+[meta]
+name = "Graphite"
+description = "Neutral greys, blue accent"
+author = "Filigrane"
+modes = ["dark", "light"]   # the modes the theme draws; the other one keeps the reference theme
+accent = "bleu"             # accent while the user has not picked one (a name of [theme.accents])
+
+[theme]                     # shared by both modes; any key may also go in a mode section
+font = "Jost"
+radius_control = 4
+
+[theme.dark]                # background, background_deep, surface, surface_hover, surface_active, border, muted,
+background = "#1e1f22"      # text_secondary, text, warning, danger, success, accent, accent_bright
+[theme.light]
+
+[theme.accents]             # name = [dark, dark bright, light, light bright]
+bleu = ["#8ab4f8", "#a8c7fa", "#2f5fb3", "#244c91"]
+
+[terminal.dark]             # foot and Aéroport: palette (16 colours: regular 0-7, bright 0-7), foreground, background,
+palette = ["#2d3744", ...]  # selection_foreground, selection_background
+[terminal.light]
+
+[niri]                      # only these: gaps, focus_ring_width, border_width (px); colours come from the tokens
+focus_ring_width = 3
+
+[wallpaper]                 # a file of the theme's folder for each mode
+dark = "wallpaper-dark.png"
+light = "wallpaper-light.png"
+```
+
+Rules:
+
+- **Only values.** No expressions, no scripts, no imports of another theme (`[theme] base` inside a theme is an error).
+  An unknown key is ignored, and `fili-theme check` reports it.
+- **Only the look.** Colours, fonts (`font`, `mono`), type sizes (`size`, `size_list`, `size_small`, `size_label`,
+  `size_title`), `weight_accent`, radii (`radius_mark`, `radius_control`, `radius_window`) and `border_width`. The
+  layout (row, bar and tab heights, margins, sidebar width), the spacing scale and the icon font are not theme keys:
+  a theme that sets them is ignored there. Your own `theme.toml` can still change them.
+- Colours are `#rgb`, `#rrggbb` or `#aarrggbb`; sizes are integers. An invalid value is ignored (the next layer's
+  value is kept).
+
+## Validation
+
+`fili-theme check FILE|ID...` (run on the distribution's themes by `tests/fili-shell/run.sh`):
+
+- syntax, known sections and keys, colour and integer formats;
+- contrast (WCAG AA) in each mode the theme draws: text, secondary text and text on a selected row at 4.5:1 or more;
+  text on the accent (the background colour) at 4.5:1; accent, muted marks and danger on the background at 3:1;
+- a mode declared in `[meta] modes` that defines no background is an error;
+- the wallpaper files exist and are under 16 MB.
+
+## Who reads what
+
+| Reader | How |
+|---|---|
+| fili-* applications | `fili_ui::theme::theme_json` (fili-ui ≥ 0.11.0); `watch_paths` gives the files to watch |
+| fili-shell | `FiliTheme.qml`: its own parser, one more `FileView` for the theme in use |
+| GTK, foot, niri, fontconfig, wallpaper | generated by `fili-theme` from `fili-theme-resolve sh` (`apps/fili-theme-resolve`, built on `fili_ui::theme`) |
+| Other clients | the event `theme.changed` (`fili-event watch theme.changed`): `{"theme","mode","accent"}` |
+
+Open foot windows switch mode by signal but keep their colours until reopened after a change of theme. A font change
+still needs a restart for GTK and Chrome. Chrome follows the colour scheme (light or dark) only.

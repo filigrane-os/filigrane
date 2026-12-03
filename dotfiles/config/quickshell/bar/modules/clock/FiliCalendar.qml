@@ -1,5 +1,7 @@
 // fili-calendar: calendar then timer / stopwatch under the clock of the fili-bar (ISO weeks on the left): hover = shown
-// (stays open while the mouse is on it), right click = pinned, wheel = month ±1
+// (stays open while the mouse is on it), right click = pinned, wheel = month ±1. World clock: the time zones of
+// [modules.clock] world = ["Asia/Tokyo", "America/New_York=New York"] in fili-bar.toml (ZONE or ZONE=Label), under the
+// events, with the day when it is not today here and the gap with the local time.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -50,6 +52,7 @@ PopupWindow {
             selectedDay = new Date();
             shift = 0;
             reload();
+            readWorld();
         }
     }
     Process {
@@ -81,6 +84,60 @@ PopupWindow {
     }
     readonly property int listRows: Math.min(4, Math.max(1, dayEvents.length))
 
+    // World clock: the zones of fili-bar.toml, their time read with date(1) (the JS engine has no time zones) when the
+    // calendar opens and every minute while it is open
+    readonly property var worldZones: {
+        const w = BarLayout.setting("clock", "world", []);
+        return Array.isArray(w) ? w.filter(z => typeof z === "string" && /^[A-Za-z0-9_+\/-]+(=.*)?$/.test(z)) : [];
+    }
+    property var worldTimes: []
+    function readWorld() {
+        if (worldZones.length === 0 || FiliTheme.testing) {
+            worldTimes = [];
+            return;
+        }
+        worldProc.command = ["sh", "-c", 'for z; do [ -f "/usr/share/zoneinfo/$z" ] && TZ="$z" date "+$z|%H:%M|%z|%F"; done; true', "sh"].concat(worldZones.map(z => z.split("=")[0]));
+        worldProc.running = true;
+    }
+    Process {
+        id: worldProc
+        stdout: StdioCollector {
+            onStreamFinished: cal.worldTimes = cal.worldRows(text, new Date())
+        }
+    }
+    Timer {
+        interval: 60000
+        repeat: true
+        running: cal.visible && cal.worldZones.length > 0
+        onTriggered: cal.readWorld()
+    }
+    // Lines "ZONE|HH:MM|+HHMM|YYYY-MM-DD" -> rows { label, time, detail }: label from ZONE=Label or the city of the
+    // zone; detail = the day when it is not today here, and the gap with the local time ("+8 h", "−4 h 30")
+    function worldRows(text, now) {
+        const labels = {};
+        for (const z of worldZones) {
+            const [zone, label] = z.split("=");
+            labels[zone] = label || zone.split("/").pop().replace(/_/g, " ");
+        }
+        const here = iso(now), localOff = -now.getTimezoneOffset();
+        const rows = [];
+        for (const line of String(text).split("\n")) {
+            const f = line.split("|");
+            if (f.length !== 4)
+                continue;
+            const m = f[2].match(/^([+-])(\d\d)(\d\d)$/);
+            if (!m)
+                continue;
+            const off = (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3]));
+            const gap = off - localOff;
+            const abs = Math.abs(gap);
+            const gapText = gap === 0 ? "" : (gap > 0 ? "+" : "\u2212") + Math.floor(abs / 60) + " h" + (abs % 60 ? " " + (abs % 60) : "");
+            const day = f[3] > here ? FiliI18n.tr("Tomorrow") : f[3] < here ? FiliI18n.tr("Yesterday") : "";
+            rows.push({ label: labels[f[0]] ?? f[0], time: f[1], detail: [day, gapText].filter(x => x).join(" · ") });
+        }
+        return rows;
+    }
+
     visible: false
 
     function show() {
@@ -98,12 +155,13 @@ PopupWindow {
     }
     anchor.edges: FiliTheme.popupEdges
     anchor.gravity: FiliTheme.popupEdges
-    anchor.margins.top: FiliTheme.barGap("top", 4)
-    anchor.margins.bottom: FiliTheme.barGap("bottom", 4)
-    anchor.margins.left: FiliTheme.barGap("left", 4)
-    anchor.margins.right: FiliTheme.barGap("right", 4)
-    implicitWidth: 260
-    implicitHeight: 276 + 60 + 2 * FiliTheme.space1 + 22 + listRows * 24 + (dayEvents.length > 4 ? 16 : 0) + FiliTheme.space1
+    anchor.margins.top: FiliTheme.popupGap("top", FiliTheme.barEdge, FiliTheme.popupSpace)
+    anchor.margins.bottom: FiliTheme.popupGap("bottom", FiliTheme.barEdge, FiliTheme.popupSpace)
+    anchor.margins.left: FiliTheme.popupGap("left", FiliTheme.barEdge, FiliTheme.popupSpace)
+    anchor.margins.right: FiliTheme.popupGap("right", FiliTheme.barEdge, FiliTheme.popupSpace)
+    implicitWidth: 280
+    implicitHeight: 306 + 60 + 2 * FiliTheme.space1 + 22 + listRows * 24 + (dayEvents.length > 4 ? 16 : 0) + FiliTheme.space1
+        + (worldTimes.length > 0 ? 5 + FiliTheme.space1 + worldTimes.length * (22 + FiliTheme.space1) : 0)
     color: "transparent"
 
     Rectangle {
@@ -113,7 +171,24 @@ PopupWindow {
         border.width: FiliTheme.borderWidth
         radius: FiliTheme.radiusWindow
         HoverHandler { id: hover }
-
+        // The software renderer draws a rounded rectangle's corners apart from its straight part: at a fractional scale
+        // (1.75: radius 17.5 px) a one-pixel slit stays between them, through which the screen shows. The cross
+        // between the four corners, painted again without radius, fills it
+        Rectangle {
+            objectName: "corner-fill"
+            x: parent.radius - 1
+            y: parent.border.width
+            width: parent.width - 2 * parent.radius + 2
+            height: parent.height - 2 * parent.border.width
+            color: parent.color
+        }
+        Rectangle {
+            x: parent.border.width
+            y: parent.radius - 1
+            width: parent.width - 2 * parent.border.width
+            height: parent.height - 2 * parent.radius + 2
+            color: parent.color
+        }
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: FiliTheme.space3
@@ -158,6 +233,8 @@ PopupWindow {
                 }
                 MonthGrid {
                     id: grid
+                    // Cells that touch (2 px apart): the frame of the selected day leaves room around its digits
+                    spacing: 2
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     locale: FiliI18n.locale
@@ -177,7 +254,10 @@ PopupWindow {
                         // One dot for each of the first three events of the day: the days that have something are seen at once
                         Row {
                             visible: dayCell.count > 0 && dayCell.model.month === grid.month
-                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
+                            // Under the baseline of the digits, apart from them, whatever the height of the cell; centred on
+                            // the ink of the digits (a "1" or a "4" does not fill its advance evenly), on a whole pixel
+                            x: Math.round(dayText.x + ink.tightBoundingRect.x + ink.tightBoundingRect.width / 2 - width / 2)
+                            anchors { top: dayText.baseline; topMargin: 4 }
                             spacing: 2
                             Repeater {
                                 model: Math.min(3, dayCell.count)
@@ -191,9 +271,17 @@ PopupWindow {
                             onClicked: cal.selectedDay = dayCell.model.date
                             onDoubleClicked: cal.openAgenda(dayCell.model.date)
                         }
+                        // Never moved by the dots (they sit in the space under the digits): the rows stay aligned. Raised a little
+                        // so that digits and dots together are centred in the cell
+                        TextMetrics {
+                            id: ink
+                            text: dayText.text
+                            font: dayText.font
+                        }
                         Text {
+                            id: dayText
                             anchors.centerIn: parent
-                            anchors.verticalCenterOffset: dayCell.count > 0 ? -2 : 0
+                            anchors.verticalCenterOffset: -2
                             text: parent.model.day
                             color: parent.isToday ? FiliTheme.voile : parent.model.month === grid.month ? FiliTheme.brume : FiliTheme.nuit4
                             font { family: FiliTheme.font; pixelSize: FiliTheme.size; weight: parent.isToday ? FiliTheme.weightAccent : Font.Normal }
@@ -243,11 +331,14 @@ PopupWindow {
                     RowLayout {
                         anchors { fill: parent; leftMargin: FiliTheme.space2; rightMargin: FiliTheme.space2 }
                         spacing: FiliTheme.space2
+                        // Hour in fixed-width digits; "All day" in the text font, as wide as it needs (never under the title)
                         Text {
-                            text: evRow.modelData.all_day ? FiliI18n.tr("All day") : String(evRow.modelData.start).slice(11, 16)
+                            objectName: "event-when"
+                            readonly property bool allDay: evRow.modelData.all_day ?? false
+                            text: allDay ? FiliI18n.tr("All day") : String(evRow.modelData.start).slice(11, 16)
                             color: FiliTheme.ardoise
-                            Layout.preferredWidth: 40
-                            font { family: FiliTheme.mono; pixelSize: FiliTheme.sizeSmall }
+                            Layout.preferredWidth: allDay ? implicitWidth : Math.max(40, implicitWidth)
+                            font { family: allDay ? FiliTheme.font : FiliTheme.mono; pixelSize: FiliTheme.sizeSmall }
                         }
                         Text {
                             text: evRow.modelData.title
@@ -289,6 +380,43 @@ PopupWindow {
                 MouseArea { anchors.fill: parent; onClicked: cal.openAgenda(cal.selectedDay) }
             }
             Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: 2
+                Layout.bottomMargin: 2
+                implicitHeight: 1
+                color: FiliTheme.nuit3
+            }
+            // World clock ([modules.clock] world in fili-bar.toml)
+            Repeater {
+                model: cal.worldTimes
+                RowLayout {
+                    required property var modelData
+                    objectName: "world-time"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 22
+                    spacing: FiliTheme.space2
+                    Text {
+                        text: modelData.label
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        color: FiliTheme.brume
+                        font { family: FiliTheme.font; pixelSize: FiliTheme.size }
+                    }
+                    Text {
+                        visible: text !== ""
+                        text: modelData.detail
+                        color: FiliTheme.ardoise
+                        font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+                    }
+                    Text {
+                        text: modelData.time
+                        color: FiliTheme.brume
+                        font { family: FiliTheme.font; pixelSize: FiliTheme.size }
+                    }
+                }
+            }
+            Rectangle {
+                visible: cal.worldTimes.length > 0
                 Layout.fillWidth: true
                 Layout.topMargin: 2
                 Layout.bottomMargin: 2

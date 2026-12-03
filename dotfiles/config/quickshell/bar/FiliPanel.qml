@@ -176,6 +176,11 @@ Singleton {
         view = name;
         last = name;
     }
+    // Another view in the open panel, at the same place (a row of the drawer panel opening the panel of its module)
+    function swap(name) {
+        view = name;
+        last = name;
+    }
     function close() {
         view = "";
     }
@@ -239,6 +244,9 @@ Singleton {
             Keys.onBacktabPressed: panel.moveFocus(scope, Window.activeFocusItem, false)
             Keys.onLeftPressed: panel.step(-1)
             Keys.onRightPressed: panel.step(1)
+            // Option (Alt) alone: alternate items (FiliShell.optionHeld); the event goes on (not accepted)
+            Keys.onPressed: e => { if (e.key === Qt.Key_Alt) FiliShell.optionHeld = true; e.accepted = false; }
+            Keys.onReleased: e => { if (e.key === Qt.Key_Alt) FiliShell.optionHeld = false; e.accepted = false; }
             // Focus received on opening then lost (click on a window): close
             property bool held: false
             Window.onActiveChanged: {
@@ -246,6 +254,8 @@ Singleton {
                     held = true;
                 else if (held)
                     panel.close();
+                if (!Window.active)
+                    FiliShell.optionHeld = false;
             }
             Connections {
                 target: panel

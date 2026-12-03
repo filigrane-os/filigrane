@@ -1,0 +1,56 @@
+# Graphite: neutral greys instead of the blue night and the paper, a blue accent, tighter corners.
+# Format: docs/themes.md. Every key left out keeps the value of the reference theme (filigrane).
+[meta]
+name = "Graphite"
+description = "Neutral greys, blue accent"
+author = "Filigrane"
+modes = ["dark", "light"]
+accent = "bleu"
+
+[theme]
+radius_control = 4
+radius_window = 8
+
+[theme.dark]
+background = "#1e1f22"
+background_deep = "#19191c"
+surface = "#26272b"
+surface_hover = "#303136"
+surface_active = "#3d3f45"
+border = "#3d3f45"
+muted = "#7a7d85"
+text_secondary = "#b4b7bd"
+text = "#e6e7ea"
+warning = "#d9b86c"
+danger = "#e08a8a"
+success = "#8fc59b"
+
+[theme.light]
+background = "#f4f4f5"
+background_deep = "#fafafa"
+surface = "#e8e8ea"
+surface_hover = "#dedee1"
+surface_active = "#cfd0d4"
+border = "#cfd0d4"
+muted = "#6b6e76"
+text_secondary = "#4a4d55"
+text = "#1d1e21"
+warning = "#85631a"
+danger = "#a63d3d"
+success = "#3c7a4a"
+
+# [dark, dark bright, light, light bright]
+[theme.accents]
+bleu = ["#8ab4f8", "#a8c7fa", "#2f5fb3", "#244c91"]
+
+[terminal.dark]
+foreground = "#e6e7ea"
+background = "#1e1f22"
+selection_foreground = "#e6e7ea"
+selection_background = "#3d3f45"
+
+[terminal.light]
+foreground = "#1d1e21"
+background = "#f4f4f5"
+selection_foreground = "#1d1e21"
+selection_background = "#cfd0d4"

@@ -5,5 +5,10 @@
  "encrypted": "chiffré",
  "Password": "Mot de passe",
  "LINK": "LIAISON",
- "Advanced networks (impala)": "Réseaux avancés (impala)"
+ "Advanced networks (impala)": "Réseaux avancés (impala)",
+ "Captive portal": "Portail captif",
+ "Network": "Réseau",
+ "asks you to sign in": "demande de se connecter",
+ "click: sign in": "clic: se connecter",
+ "Sign in to the network…": "Se connecter au réseau…"
 }

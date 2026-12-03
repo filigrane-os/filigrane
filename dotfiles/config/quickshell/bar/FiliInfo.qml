@@ -1,6 +1,6 @@
 pragma Singleton
 // Cards of the fili-tooltip and fili-panel ({ title, hint, rows: [[label, value]...] }), without starting a process:
-// network, power and monitor requested from bar-stats (FiliShell.request), displays composed here (niri outputs and
+// network, traffic, power and monitor requested from bar-stats (FiliShell.request), displays composed here (niri outputs and
 // brightness). request(TOPIC), then ready(TOPIC, card).
 import QtQuick
 import Quickshell

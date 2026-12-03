@@ -75,7 +75,19 @@ def defaults(toml):
 
 
 tok = tokens((shell / "FiliTheme.qml").read_text())
-toml = (app / "demo/theme.toml" if is_kit else at("theme.toml")).read_text()
+def theme_file():
+    """The defaults the shell is compared with: the kit's themes/filigrane.toml (fili-ui 0.11.0 and later: the single copy, read by
+    fili_ui::theme), else the older demo/theme.toml of the kit, or the application's own theme.toml until it moves to the kit's reader"""
+    if is_kit:
+        ref = app / "themes/filigrane.toml"
+        return ref if ref.is_file() else app / "demo/theme.toml"
+    own = at("theme.toml")
+    if not own.is_file() and kit is not None and (kit / "themes/filigrane.toml").is_file():
+        return kit / "themes/filigrane.toml"
+    return own
+
+
+toml = theme_file().read_text()
 d = defaults(toml)
 common = 0
 for token, key in COLORS:
@@ -107,6 +119,8 @@ n = 0
 lines = toml.splitlines()
 if "[theme.accents]" in lines:
     for line in lines[lines.index("[theme.accents]") + 1:]:
+        if line.startswith("["):
+            break
         if "=" not in line:
             continue
         tone, lst = (x.strip() for x in line.split("=", 1))

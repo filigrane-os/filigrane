@@ -4,14 +4,17 @@
 // stat cpu|mem|temp|disk|net|remote|air|vpn|backup JSON   fili-bar modules (protocol of the custom Waybar modules)
 // stat display JSON                                       brightness (at start and on `bar refresh 23`), screen and kbd fields in %
 // ac 0|1                                                  charger plugged in or not (at start, then at every event)
-// info TOPIC JSON                                         card requested on the standard input (`info network|power|monitor`, see info.rs)
+// info TOPIC JSON                                         card requested on the standard input (`info network|traffic|power|monitor|mods`, see
+//                                                         info.rs and traffic.rs)
 // any line written in PIPE (fili-shell client, scripts), copied as is
 // Kernel events (netlink uevent) for the charger, airplane mode and network interfaces: nothing is polled
 // for them. Ends when the bar closes the output or dies.
 mod i18n;
 mod info;
+mod mods;
+mod traffic;
 
-use i18n::{num, tr, trf};
+use i18n::{num, tr, trf, unit};
 use info::js;
 
 use std::{
@@ -223,9 +226,9 @@ impl Temp {
     }
 }
 
-// Taille lisible en octets (base 1024, comme Waybar)
+// Readable size in bytes (base 1024, like Waybar), units written the way of the region
 fn human(b: f64) -> String {
-    let units = [tr("B"), tr("KiB"), tr("MiB"), tr("GiB"), tr("TiB")];
+    let units = ["B", "KiB", "MiB", "GiB", "TiB"].map(unit);
     let mut v = b;
     let mut i = 0;
     while v >= 1024.0 && i < units.len() - 1 {
@@ -501,6 +504,36 @@ fn backup(dir: &str, env: &str) -> String {
     }
 }
 
+// Charger too weak for the load (or bad cable, bad port): plugged in, yet the battery reports Discharging again and
+// again. One sample per round (5 s); 30 s of discharge out of the last 2 min, so the brief state right after plugging
+// in is ignored. Said once, then again after 30 min if it is still the case.
+#[derive(Default)]
+struct WeakCharger {
+    samples: u32, // one bit per round, the last 24
+    warned: Option<Instant>,
+}
+
+#[derive(Debug, PartialEq)]
+enum Charger {
+    Warn,
+    Unplugged, // after a warning: its alert is stale
+}
+
+impl WeakCharger {
+    fn sample(&mut self, plugged: bool, discharging: bool, now: Instant) -> Option<Charger> {
+        if !plugged {
+            self.samples = 0;
+            return self.warned.take().map(|_| Charger::Unplugged);
+        }
+        self.samples = ((self.samples << 1) | u32::from(discharging)) & 0xff_ffff;
+        let due = self.warned.is_none_or(|t| now.duration_since(t) >= Duration::from_secs(1800));
+        (self.samples.count_ones() >= 6 && due).then(|| {
+            self.warned = Some(now);
+            Charger::Warn
+        })
+    }
+}
+
 // Slow-changing indicators, without polling by the bar: read from /proc and /sys without running anything, written only
 // when they change (stat): incoming SSH, airplane mode, VPN, backup.
 struct Watch {
@@ -510,6 +543,7 @@ struct Watch {
     batwatch: String,
     low: bool,
     bat_seen: String,
+    weak: WeakCharger,
     tick: u64,
     ac: Option<bool>,
 }
@@ -526,6 +560,7 @@ impl Watch {
             batwatch: format!("{home}/.local/bin/bar-status"),
             low: false,
             bat_seen: String::new(),
+            weak: WeakCharger::default(),
             tick: 0,
             ac: None,
         }
@@ -581,16 +616,27 @@ impl Watch {
         self.indicators(self.tick.is_multiple_of(3));
         // Low battery: alert and shutdown stay in `bar-status batwatch`, started only when the state
         // moves below 10 % on battery, and once on return (charger plugged in) to re-arm the alert.
-        // status queries the hardware (~1 ms, against a few µs for capacity): read only below 10 %
-        let cap = fs::read_to_string(format!("{BAT}/capacity")).ok().and_then(|s| s.trim().parse::<u8>().ok()).unwrap_or(100);
+        // status queries the hardware (~1 ms, against a few µs for the level): read only below 10 %
+        let cap = info::battery_level(BAT).unwrap_or(100);
         let status =
             if cap <= 10 || self.low { fs::read_to_string(format!("{BAT}/status")).unwrap_or_default() } else { String::new() };
         let now_low = status.trim() == "Discharging" && cap <= 10;
-        let fp = format!("{} {cap}", status.trim());
+        // The charger is part of it: unplugging may leave status and level as they were
+        let fp = format!("{} {cap} {:?}", status.trim(), self.ac);
         if (now_low || self.low) && fp != self.bat_seen {
             let _ = process::Command::new(&self.batwatch).arg("batwatch").stdout(process::Stdio::null()).status();
         }
         (self.low, self.bat_seen) = (now_low, fp);
+        // Near full, some firmwares report Discharging on mains without anything being wrong; the status is only read
+        // on mains
+        let plugged = self.ac == Some(true);
+        let discharging = plugged
+            && info::battery_level(BAT).is_some_and(|l| l < 95)
+            && fs::read_to_string(format!("{BAT}/status")).is_ok_and(|s| s.trim() == "Discharging");
+        if let Some(event) = self.weak.sample(plugged, discharging, Instant::now()) {
+            let arg = if event == Charger::Warn { "warn" } else { "close" };
+            let _ = process::Command::new(&self.batwatch).args(["charger", arg]).stdout(process::Stdio::null()).status();
+        }
     }
 }
 
@@ -662,6 +708,20 @@ fn nonblock(fd: i32) {
     unsafe { libc::fcntl(fd, libc::F_SETFL, libc::fcntl(fd, libc::F_GETFL) | libc::O_NONBLOCK) };
 }
 
+// Title of the throughput card: the Wi-Fi network (SSID known to Net, else asked to iw), else the interface
+fn traffic_title(ssid: &str) -> String {
+    let Some(i) = default_iface() else { return String::new() };
+    if fs::metadata(format!("/sys/class/net/{i}/wireless")).is_err() {
+        return format!("Ethernet {i}");
+    }
+    if !ssid.is_empty() {
+        return clean(ssid);
+    }
+    let out = process::Command::new("iw").args(["dev", &i, "link"]).output();
+    let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    text.lines().find_map(|l| l.trim().strip_prefix("SSID:").map(|v| clean(v.trim()))).unwrap_or(i)
+}
+
 // `bar-stats info TOPIC`: a card on the standard output (network with the ping, monitor over 1 s)
 fn info_cli(topic: &str, page_kb: u64, hz: f64) {
     let json = match topic {
@@ -673,8 +733,14 @@ fn info_cli(topic: &str, page_kb: u64, hz: f64) {
                 .unwrap_or_default();
             info::network(&ping)
         }
+        "traffic" => {
+            let first = traffic::sample();
+            std::thread::sleep(Duration::from_secs(2));
+            traffic::traffic(&traffic_title(""), Some(&first), &traffic::sample()).unwrap_or_default()
+        }
         "power" => info::power(),
         "display" => info::display(),
+        "mods" => mods::json(),
         "monitor" => {
             let mut usage = Usage::new(page_kb, hz);
             std::thread::sleep(Duration::from_secs(1));
@@ -683,7 +749,7 @@ fn info_cli(topic: &str, page_kb: u64, hz: f64) {
             info::monitor(&usage)
         }
         _ => {
-            eprintln!("usage: bar-stats info network|power|display|monitor");
+            eprintln!("usage: bar-stats info network|traffic|power|display|monitor");
             process::exit(2);
         }
     };
@@ -724,6 +790,9 @@ fn main() {
     stat("display", &info::display());
     // Gateway ping in progress for the network card (sent a second time with its result)
     let mut ping: Option<process::Child> = None;
+    // Throughput card: last sample (rates since then on the next request) and the second sample of a first hover
+    let mut traffic_prev: Option<traffic::Sample> = None;
+    let mut traffic_due: Option<Instant> = None;
 
     // Deadlines: CPU and memory 10 s (quick first display), temperature 15 s, disk 5 min, network and indicators 5 s
     let t0 = Instant::now();
@@ -745,7 +814,16 @@ fn main() {
             }
             *due = now + every[i];
         }
-        let wait = next.iter().min().map_or(Duration::ZERO, |d| d.saturating_duration_since(Instant::now()));
+        if traffic_due.is_some_and(|d| d <= Instant::now()) {
+            traffic_due = None;
+            let cur = traffic::sample();
+            if let Some(c) = traffic::traffic(&traffic_title(&net.ssid), traffic_prev.as_ref(), &cur) {
+                emit(&format!("info traffic {c}"));
+            }
+            traffic_prev = Some(cur);
+        }
+        let wait =
+            next.iter().chain(traffic_due.iter()).min().map_or(Duration::ZERO, |d| d.saturating_duration_since(Instant::now()));
 
         let ping_fd = ping.as_ref().and_then(|c| c.stdout.as_ref()).map_or(-1, |o| o.as_raw_fd());
         let mut fds = [
@@ -806,8 +884,22 @@ fn main() {
                                 }
                                 info::network("")
                             }
+                            "traffic" => {
+                                // Rates since the previous request of this hover (re-asked every 5 s), else "measuring"
+                                // now and the card 2 s later
+                                let cur = traffic::sample();
+                                let title = traffic_title(&net.ssid);
+                                let recent = traffic_prev.take().filter(|p| cur.since(p) < Duration::from_secs(12));
+                                let card = traffic::traffic(&title, recent.as_ref(), &cur);
+                                if card.is_none() {
+                                    traffic_due = Some(Instant::now() + Duration::from_secs(2));
+                                }
+                                traffic_prev = Some(cur);
+                                card.unwrap_or_else(|| traffic::measuring(&title))
+                            }
                             "power" => info::power(),
                             "monitor" => info::monitor(&usage),
+                            "mods" => mods::json(),
                             _ => continue,
                         };
                         emit(&format!("info {} {json}", topic.trim()));
@@ -825,5 +917,28 @@ fn main() {
             let _ = child.wait();
             emit(&format!("info network {}", info::network(&info::ping_time(&out))));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn weak_charger_warns_once_then_closes_on_unplug() {
+        let (mut w, t) = (WeakCharger::default(), Instant::now());
+        // Right after plugging in: a few rounds still discharging
+        for _ in 0..3 {
+            assert_eq!(w.sample(true, true, t), None);
+        }
+        for _ in 0..30 {
+            assert_eq!(w.sample(true, false, t), None);
+        }
+        // Flipping status
+        let events: Vec<_> = (0..40).filter_map(|i| w.sample(true, i % 3 != 0, t)).collect();
+        assert_eq!(events, [Charger::Warn]);
+        assert_eq!(w.sample(true, true, t + Duration::from_secs(1800)), Some(Charger::Warn));
+        assert_eq!(w.sample(false, false, t), Some(Charger::Unplugged));
+        assert_eq!(w.sample(false, false, t), None);
     }
 }

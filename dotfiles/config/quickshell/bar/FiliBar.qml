@@ -37,7 +37,8 @@ PanelWindow {
     }
 
     // Squeeze level (BarLayout.nextLevel): raised one step at a time while the right row does not fit next to the left
-    // row, lowered when it fits again. seen[l] = width of the right row measured at level l. A column never squeezes.
+    // row, lowered when it fits again. seen[l] = width of the right row measured at
+    // level l. A column never squeezes.
     property int level: 0
     property var seen: []
     // Tests drive the level by hand unless they ask for the measure
@@ -61,11 +62,9 @@ PanelWindow {
             return;
         }
         const right = rightRow.implicitWidth;
-        const s = seen.slice();
-        s[level] = right;
-        seen = s;
+        seen = BarLayout.remember(seen, level, right);
         const avail = width - leftNeed() - rightRow.anchors.rightMargin - FiliTheme.space3;
-        const next = BarLayout.nextLevel(level, avail, right, s);
+        const next = BarLayout.nextLevel(level, avail, right, seen);
         if (next !== level) {
             level = next;
             settle.restart();

@@ -25,6 +25,7 @@ liberation-fonts-ttf  # same metrics as Arial, Times and Courier (office documen
 font-awesome6
 # All-in-one menu (dotfiles/home/.local/bin/menu)
 cliphist
+wl-clip-persist  # the clipboard survives the closing of the app it was copied from
 libsecret  # keyring (Secret Service) for apps and CLIs that keep a session
 gnome-keyring  # daemon started on demand by D-Bus
 vips  # wallpaper thumbnails in the menu (vipsthumbnail)

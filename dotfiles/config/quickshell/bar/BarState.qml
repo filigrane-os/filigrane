@@ -2,7 +2,6 @@ pragma Singleton
 // fili-bar states read from their files, without running a script: FileView re-reads a file as soon as it changes
 // (inotify), even if it is absent at the start. Each state is a {text, class, tooltip} object, like a line of JSON from
 // a script (BarScript.value), shared by the bars of all screens.
-//   drawer    $XDG_RUNTIME_DIR/bar-tray-open          present = open (bar-tray toggle)
 //   timer     $XDG_RUNTIME_DIR/bar-timer              "T <end>" | "S <start>" | "done" (bar-timer click/add/expire)
 //   backup                                             bar-stats backup stat, kept visible 10 s after the end
 //   agenda    ~/.local/state/filigrane/agenda   next events (clock card, written by fili-cal)
@@ -52,9 +51,23 @@ Singleton {
     }
 
     // ───── tiroir ─────
-    BarWatched { id: trayF; path: st.run + "/bar-tray-open" }
-    readonly property bool trayOpen: trayF.exists
-    readonly property var trayHandle: trayOpen ? { text: "", class: "open", tooltip: { title: FiliI18n.tr("Drawer"), hint: FiliI18n.tr("click: fold") } } : { text: "", tooltip: { title: FiliI18n.tr("Drawer"), hint: FiliI18n.tr("click: show the backup") } }
+    // Captive portal noted by captive-portal check (login page URL), "" when none
+    BarWatched { id: portalF; path: st.run + "/captive-portal" }
+    readonly property string portal: portalF.exists ? (portalF.content.trim() || "-") : ""
+    readonly property var trayHandle: ({ text: "\uf053", tooltip: { title: FiliI18n.tr("Drawer"), hint: FiliI18n.tr("click: open") } })
+
+    // Alert indicators of the loaded modules by kind (AlertModule), listed by the drawer panel whether they show or not
+    property var alertItems: ({})
+    function addAlert(item) {
+        alertItems = Object.assign({}, alertItems, { [item.kind]: item });
+    }
+    function removeAlert(item) {
+        if (alertItems[item.kind] !== item)
+            return;
+        const m = Object.assign({}, alertItems);
+        delete m[item.kind];
+        alertItems = m;
+    }
 
     // ───── status indicators ─────
     // Rows of the status panel ({ key, glyph, title, detail, click }), published by the status module: the active
@@ -62,11 +75,11 @@ Singleton {
     property var statusRows: []
 
     // ───── backup ─────
-    // Folded, visible only while running or on failure; back at rest, it stays 10 s (to be able to run it again
+    // In the bar only while running or on failure; back at rest, it stays 10 s (to be able to run it again
     // after a click by mistake)
     property var backupRaw: empty
     property bool backupLinger: false
-    readonly property var backup: trayOpen || backupLinger || backupRaw["class"] !== "idle" ? backupRaw : empty
+    readonly property var backup: backupLinger || backupRaw["class"] !== "idle" ? backupRaw : empty
     function setBackup(j) {
         if (j["class"] === "idle" && (backupRaw["class"] ?? "idle") !== "idle") {
             backupLinger = true;
@@ -101,6 +114,8 @@ Singleton {
     }
     // Current second, advanced only while a timer or a stopwatch runs
     property real second: Date.now() / 1000
+    // A timer or a stopwatch that starts is shown from the current second, not the one of the last tick (stale while idle)
+    onTimerFileChanged: second = Date.now() / 1000
     readonly property var timer: timerFor(timerFile.kind, timerFile.val, second)
     // Timer elapsed: bar-timer expire (state "done" and notification), once per timer
     property real expired: 0

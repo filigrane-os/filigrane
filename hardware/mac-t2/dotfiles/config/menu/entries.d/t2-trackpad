@@ -1,0 +1,2 @@
+# T2 Mac: trackpad stuck out of multitouch mode (clicks only, the pointer no longer moves): reload its driver
+Trackpad: Reset | hold | sudo /usr/local/bin/t2-trackpad-reset

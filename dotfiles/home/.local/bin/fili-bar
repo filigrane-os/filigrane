@@ -9,6 +9,7 @@
 # fili-bar taskbar [KEY [VALUE...]]   the taskbar (Quai): scale 80-160 (percent), enabled true|false, edge top|bottom|left|right, autohide true|false, background
 #                                     solid|translucent|transparent, screens all|NAME... (shows the settings without argument)
 # fili-bar new NAME [--qml]           skeleton of a plugin (script, or QML module) in the home of the user
+# fili-bar check                      check the running bars: the feed of bar-stats, then every module (loaded, data, not empty)
 # fili-bar check DIR|NAME             check the manifest and the script of a module
 # fili-bar install URL [--commit REV] [--yes]   clone a plugin (shows its manifest first; --yes to confirm)
 # fili-bar setup NAME                run the install.sh of a plugin again (idempotent: credentials, daemons, first-run steps)
@@ -175,9 +176,39 @@ unlink_extras() {
     return 0
 }
 
+# The running bars, as the shell sees them (fili-shell bar check: BarLayout.report). Code 1 on any problem.
+cmd_check_live() {
+    shellc="$(dirname "$0")/fili-shell"; [ -x "$shellc" ] || shellc=fili-shell
+    pgrep -x quickshell > /dev/null || die "$(t 'x the fili-shell is not running')"
+    rep="$("$shellc" bar check)" || die "$(t 'x no reply from the fili-shell: its command pipe is not read (bar-stats lost); restart the shell: pkill -x quickshell')"
+    bad=0
+    age="$(printf '%s' "$rep" | jq -r '.feed.age')"; restarts="$(printf '%s' "$rep" | jq -r '.feed.restarts')"
+    if [ "$(printf '%s' "$rep" | jq -r '.feed.stale')" = true ]; then
+        printf 'x %s\n' "$(t 'bar-stats silent for %s s (restarts: %s)' "$((age / 1000))" "$restarts")"; bad=1
+    elif [ "$age" -lt 0 ]; then
+        if command -v bar-stats > /dev/null 2>&1 || [ -x "$(dirname "$0")/bar-stats" ]; then
+            printf 'x %s\n' "$(t 'no data from bar-stats yet (restarts: %s)' "$restarts")"; bad=1
+        else printf 'ok %s\n' "$(t 'no bar-stats: modules fed by a script only')"; fi
+    else
+        printf 'ok %s\n' "$(t 'bar-stats: last data %s s ago (restarts: %s)' "$((age / 1000))" "$restarts")"
+    fi
+    # Every module of the rows, on every screen; then what the rows list but no bar holds
+    lines="$(printf '%s' "$rep" | jq -r '.modules[] | [(if .problem == "" then "ok" else "x" end), .screen, .side, .name,
+        (if .problem != "" then .problem elif .shown then .text else "(hidden)" end)] | @tsv')"
+    [ -n "$lines" ] || { printf 'x %s\n' "$(t 'no bar on any screen')"; exit 1; }
+    printf '%s\n' "$lines" | while IFS="$(printf '\t')" read -r st scr side name what; do
+        printf '%-3s %-8s %-6s %-16s %s\n' "$st" "$scr" "$side" "$name" "$what"
+    done
+    printf '%s' "$lines" | grep -q '^x' && bad=1
+    for name in $(printf '%s' "$rep" | jq -r '(.expected.left + .expected.right)[] as $n | select([.modules[].name] | index($n) | not) | $n'); do
+        printf 'x %s\n' "$(t '%s: in the row but in no bar' "$name")"; bad=1
+    done
+    exit "$bad"
+}
+
 cmd_check() {
     target="${1:-}"
-    [ -n "$target" ] || die "$(t 'Usage: fili-bar check DIR|NAME')"
+    [ -n "$target" ] || cmd_check_live
     case "$target" in */*) [ -d "$target" ] || die "$(t 'No such folder: %s' "$target")"; dir="$(cd "$target" && pwd)" ;; *) dir="$mods/$target" ;; esac
     f="$dir/module.toml"; name="$(basename "$dir")"; bad=0
     fail() { printf 'x %s\n' "$*"; bad=1; }

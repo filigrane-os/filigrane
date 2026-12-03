@@ -1,14 +1,14 @@
 #!/bin/sh
-# Bar indicator: number of pending xbps updates (empty if none, hence module hidden).
-# `bar-update run` starts the update in a floating terminal.
+# Bar indicator: number of pending xbps updates, restricted packages included (fili-restricted; empty if none,
+# hence module hidden). `bar-update run` starts the update in a floating terminal.
 # Messages in English, translated by lib/i18n/<language>.sh (see lib/i18n.sh)
 FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
 # shellcheck source=/dev/null disable=SC2059
 if [ -r "$FILI_LIB/i18n.sh" ]; then . "$FILI_LIB/i18n.sh"; else t() { _t=$1; shift; printf -- "$_t" "$@"; }; fi
 if [ "$1" = run ]; then
-    exec "$HOME/.local/bin/bar-tui" sh -c 'sudo xbps-install -Su; printf "\n%s" "$1"; read -r _' sh "$(t 'Done, press Enter to close.')"
+    exec "$HOME/.local/bin/bar-tui" sh -c 'sudo xbps-install -Su; "$HOME/.local/bin/fili-restricted" update; printf "\n%s" "$1"; read -r _' sh "$(t 'Done, press Enter to close.')"
 fi
-n="$(xbps-install -un 2>/dev/null | wc -l)"
+n="$( { xbps-install -un 2>/dev/null; "$HOME/.local/bin/fili-restricted" check 2>/dev/null; } | wc -l)"
 if [ "$n" -gt 0 ]; then
     printf '{"text":"\\uf021 %s","tooltip":"%s"}\n' "$n" "$(t '%s updates available (click: update)' "$n")"
 else

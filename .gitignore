@@ -17,3 +17,5 @@ dotfiles/config/htop/htop_history
 
 # What the packages install into ~/.local/share/filigrane/shell (that folder is brand/): not part of the repository
 /brand/shell/
+# The distribution's themes (themes/) are linked to ~/.local/share/filigrane/themes, which is brand/themes
+/brand/themes

@@ -1,6 +1,7 @@
 // Click and fili-tooltip area of a fili-bar module: shell commands per button and wheel, or signals
 // (onLeftClicked...). tip: text or card (see FiliTooltip); tipInfo: card requested on hover only (FiliInfo:
-// network, power, display), which replaces tip; nothing is polled continuously.
+// traffic, power, display), which replaces tip; nothing is polled continuously (tipEvery: asked again every tipEvery ms
+// while the mouse stays, for live figures).
 import QtQuick
 import Quickshell
 import qs
@@ -9,6 +10,7 @@ MouseArea {
     id: area
     property var tip
     property string tipInfo
+    property int tipEvery: 0
     // Edge of the screen of the bar this area belongs to, when it is not the fili-bar's (the taskbar): where the card opens away from
     property string tipEdge: ""
     property string click
@@ -97,6 +99,12 @@ MouseArea {
     }
     onTipChanged: if (containsMouse && !tipInfo) FiliTooltip.update(area, tip)
 
+    Timer {
+        interval: Math.max(area.tipEvery, 500)
+        repeat: true
+        running: area.tipEvery > 0 && area.tipInfo !== "" && area.containsMouse
+        onTriggered: FiliInfo.request(area.tipInfo)
+    }
     Connections {
         target: FiliInfo
         enabled: area.tipInfo !== "" && area.containsMouse

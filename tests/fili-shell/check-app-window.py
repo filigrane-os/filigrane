@@ -22,12 +22,17 @@ KIT_ONLY = ["FiliTheme.qml", "FiliScrollBar.qml", "KineticScroll.qml", "WindowGl
 # Applications that have the Debug panel and the incident pipeline (app-window.md, "Debug panel and incidents"), with the
 # chord that opens the panel. An application joins this list when it gets the panel; it can never leave it.
 DEBUG_PANEL = {"fili-music": "Ctrl+Shift+L", "fili-recorder": "Ctrl+Shift+L", "fili-im": "Ctrl+Shift+L",
-               "fili-term": "Ctrl+Shift+L"}
+               "fili-term": "Ctrl+Shift+L", "fili-preview": "Ctrl+Shift+L",
+               "fili-video": "Ctrl+Shift+L", "fili-branch": "Ctrl+Shift+L"}
 # Applications that have the "Ask Lia" header button (app-window.md, "Ask Lia button"), with the first version that has
 # it: a pinned older version (apps/<name>/upstream) is not held to it, and the check starts by itself when the pin reaches
 # that version. An application joins this list when it gets the button; it can never leave it.
 ROB_BUTTON = {"fili-file": (1, 14, 0), "fili-recorder": (0, 1, 0), "fili-music": (0, 1, 1), "fili-im": (0, 1, 5),
-              "fili-mail": (1, 5, 0), "fili-term": (3, 2, 0)}
+              "fili-mail": (1, 5, 0), "fili-term": (3, 2, 0), "fili-preview": (0, 1, 0),
+              "fili-video": (0, 1, 0), "fili-branch": (0, 1, 0)}
+# Applications whose sidebar folds to a rail (app-window.md, "Folded to a rail"), with the first version that has it, as above
+SIDEBAR_FOLD = {"fili-file": (1, 22, 1), "fili-recorder": (0, 5, 1), "fili-music": (0, 5, 1), "fili-im": (0, 7, 1),
+                "fili-mail": (1, 12, 1), "fili-cal": (0, 3, 1)}
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -90,7 +95,9 @@ def check(src, name):
     every = "\n".join(p.read_text() for p in sorted(qml.glob("*.qml")))
     if "FiliTheme.toolbarHeight" not in main:
         problems.append("Main.qml: header height is not FiliTheme.toolbarHeight")
-    for wid in ("closeButton", "windowButton"):
+    # The kit's FiliHeader draws the close button (`closeButton:`), the window button is the kit's FiliWindowButton
+    kit_header = all(re.search(p, main, re.M) for p in (r"^\s*FiliHeader\s*\{", r"^\s*closeButton:", r"^\s*FiliWindowButton\s*\{"))
+    for wid in () if kit_header else ("closeButton", "windowButton"):
         if f"id: {wid}" not in main:
             problems.append(f"Main.qml: no {wid} in the header")
     if "FiliWindowPanel" not in main:
@@ -111,9 +118,11 @@ def check(src, name):
             if not recessed(i):
                 problems.append(f"Main.qml:{i + 1}: the footer is not on backgroundDeep")
     side = qml / "Sidebar.qml"
-    if side.is_file() and "▸" not in side.read_text():
+    # A sidebar built on the kit (FiliSidebar, FiliSidebarSection) is recessed and foldable by construction
+    kit_side = side.is_file() and re.search(r"^FiliSidebar \{", side.read_text(), re.M) and "FiliSidebarSection" in side.read_text()
+    if side.is_file() and not kit_side and "▸" not in side.read_text():
         problems.append("qml/Sidebar.qml: section headers cannot be folded (▾/▸ arrow)")
-    if side.is_file() and not re.search(r"^\s*color: FiliTheme\.backgroundDeep", side.read_text(), re.M):
+    if side.is_file() and not kit_side and not re.search(r"^\s*color: FiliTheme\.backgroundDeep", side.read_text(), re.M):
         problems.append("qml/Sidebar.qml: the sidebar is not on backgroundDeep")
     if re.search(r"property (var|int) tabs\b|win\.tabs\b", every):
         values = theme_values(theme) if theme.is_file() else {}
@@ -132,6 +141,21 @@ def check(src, name):
         problems += check_debug(src, name, menu)
     if name in ROB_BUTTON and version_of(src) >= ROB_BUTTON[name]:
         problems += check_rob(src)
+    if name in SIDEBAR_FOLD and version_of(src) >= SIDEBAR_FOLD[name]:
+        problems += check_fold(main, every, menu)
+    return problems
+
+
+def check_fold(main, every, menu):
+    """The sidebar folds with the kit's button, state and action, never with a copy of the application."""
+    problems = []
+    for kit in ("FiliSidebarToggle", "FiliSidebarState"):
+        if not re.search(rf"^\s*{kit}\s*\{{", main, re.M):
+            problems.append(f"Main.qml: no {kit} (fili-ui)")
+    if not re.search(r"\bfolded:\s*\w+\.folded\b", every):
+        problems.append("the sidebar is not bound to the folded state (folded: sideState.folded)")
+    if menu.is_file() and "toggle-sidebar" not in menu.read_text():
+        problems.append(f"{menu.name}: no toggle-sidebar entry")
     return problems
 
 

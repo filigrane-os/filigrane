@@ -47,9 +47,10 @@ Singleton {
     }
 
     // Squeeze levels (the bar goes up one step at a time while its row does not fit, down again when it does):
-    // 0 icon and title of every window; 1 the title of the focused window only; 2 the windows of one application in
-    // a workspace merge into one icon with a count; 3 the workspaces that are not shown on their screen fold into a label
-    // and a count. Click on a merged icon or a folded workspace opens the list of its windows.
+    // 0 icon and title of every window; 1 the windows of one application in a workspace merge into one icon with a count
+    // (as soon as the titles would shrink much, so that a bar that fills up gathers its windows first, titles kept for
+    // the lone ones); 2 the title of the focused window only; 3 the workspaces that are not shown on their screen fold
+    // into a label and a count. Click on a merged icon or a folded workspace opens the list of its windows.
     readonly property int maxLevel: 3
     function nextLevel(level, avail, row, seen) {
         const next = BarLayout.nextLevel(level, avail, row, seen, maxLevel);
@@ -118,9 +119,12 @@ Singleton {
     }
     // The groups of one screen: workspaces left to right (those with a window, and the active one), each
     //   { id, label, active, urgent, count, folded, wins: [window...], entries: [entry...] }
-    // entry = { key, app_id, wins: [window...], nums: [number...], focused, urgent, tab, title }: one window, or from level 2 all the windows of
+    // entry = { key, app_id, wins: [window...], nums: [number...], focused, urgent, tab, title }: one window, or from level 1 all the windows of
     // one application of the workspace (tab = { index, count, active } for a window in a tabbed column, else null; title = the title to show, "" for the icon alone).
-    function groups(output, workspaces, windows, focusedId, level) {
+    // noMerge (hint mode: the numbers name the windows): one icon per window, level 1 then keeps the focused title only.
+    function groups(output, workspaces, windows, focusedId, level, noMerge) {
+        const merge = level >= 1 && !noMerge;
+        const focusedOnly = noMerge ? level >= 1 : level >= 2;
         const all = Object.values(windows);
         const numbered = workspaces.some(w => /^[0-9]+$/.test(w.name ?? ""));
         const out = [];
@@ -132,11 +136,11 @@ Singleton {
             const tabs = tabbed(wins);
             const entries = [];
             for (const w of wins) {
-                const prev = level >= 2 ? entries.find(e => e.app_id === (w.app_id ?? "")) : undefined;
+                const prev = merge ? entries.find(e => e.app_id === (w.app_id ?? "")) : undefined;
                 if (prev)
                     prev.wins.push(w);
                 else
-                    entries.push({ key: (level >= 2 ? "a" + ws.id + "/" + (w.app_id ?? "") : "w" + w.id), app_id: w.app_id ?? "", wins: [w] });
+                    entries.push({ key: (merge ? "a" + ws.id + "/" + (w.app_id ?? "") : "w" + w.id), app_id: w.app_id ?? "", wins: [w] });
             }
             for (const e of entries) {
                 e.nums = e.wins.map(w => TaskbarNumbers.numberOf(w.id));
@@ -144,8 +148,8 @@ Singleton {
                 e.urgent = e.wins.some(w => w.is_urgent);
                 // Place among the tabs of its column (one window only: a merged icon has no tab of its own)
                 e.tab = e.wins.length === 1 ? tabs[e.wins[0].id] ?? null : null;
-                // Title: every window at level 0, then the focused one (not a merged icon)
-                e.title = e.wins.length === 1 && (level === 0 || (level >= 1 && e.focused)) ? (e.wins[0].title ?? "") : "";
+                // Title: every lone window, then from level 2 the focused one only (never a merged icon)
+                e.title = e.wins.length === 1 && (!focusedOnly || e.focused) ? (e.wins[0].title ?? "") : "";
             }
             out.push({
                 id: ws.id,

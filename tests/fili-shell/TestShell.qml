@@ -122,6 +122,8 @@ ShellRoot {
 
     // Test shell command (fili-shell client, fili-net...), output and exit code collected
     property var shellOut: null
+    // Values kept between two steps (restarts of the bar-stats reader...)
+    property var mark: ({})
     Process {
         id: sh
         property string out: ""
@@ -223,7 +225,6 @@ ShellRoot {
                 expectClick("air", L, "bar-toggle air");
                 expectClick("update", L, "bar-update run");
                 expectClick("backup", L, "bar-backup run");
-                expectClick("tray-handle", L, "bar-tray toggle");
                 // Clock: the click pins the calendar, it no longer opens a calendar web app
                 const clk = act("clock", L);
                 ok(clk === "", "fili-bar clock, click -> no command (calendar pinned)", JSON.stringify(clk));
@@ -232,7 +233,7 @@ ShellRoot {
                 ok(card.title && card.rows.length >= 3 && card.rows.every(r => r[0] && r[1]), "horloge: fiche (date, heure, fuseau, semaine)", JSON.stringify(card));
                 // Resources, sound, Bluetooth, network, battery: click = fili-panel (view open, then closed)
                 for (const [name, view] of [["cpu", "monitor"], ["temp", "monitor"], ["mem", "monitor"], ["disk", "monitor"],
-                                            ["volume", "audio"], ["recorder", "recorder"], ["keyboard", "keyboard"], ["display", "display"], ["bluetooth", "bluetooth"], ["network", "network"], ["power", "power"], ["ai", "agent"]]) {
+                                            ["volume", "audio"], ["recorder", "recorder"], ["keyboard", "keyboard"], ["display", "display"], ["bluetooth", "bluetooth"], ["network", "network"], ["power", "power"], ["ai", "agent"], ["tray-handle", "tray"]]) {
                     act(name, L);
                     ok(FiliPanel.view === view, "fili-bar " + name + ", click -> fili-panel " + view, FiliPanel.view);
                     FiliPanel.close();
@@ -266,6 +267,19 @@ ShellRoot {
                 FiliTheme.parsed = FiliTheme.parseToml("[theme]\nradius_control = 9 # px\nsize = big\ntext = \"#fff\"\n[theme.dark]\nradius_control = 3\n[theme.accents]\nsauge = [\"#111111\", \"#222222\", \"#333333\", \"#444444\"]\n");
                 ok(FiliTheme.radiusControl === 3 && FiliTheme.size === 14 && FiliTheme.brume.toString() === "#ffffff" && FiliTheme.accentTones.sauge[0] === "#111111",
                    "global theme: mode wins over [theme], invalid value ignored, accents merged", FiliTheme.radiusControl + " " + FiliTheme.size + " " + FiliTheme.brume);
+                // Named theme ([theme] base, docs/themes.md): between the user's file and the defaults; the user's keys win,
+                // layout keys of the theme are ignored, its accent becomes the default one, a mode it does not draw keeps the defaults
+                FiliTheme.baseParsed = FiliTheme.parseToml("[meta]\nmodes = [\"dark\"]\naccent = \"bleu\"\n[theme]\nradius_control = 4\nbar_height = 40\nfont = \"Inter\"\n[theme.dark]\nbackground = \"#1e1f22\"\n[theme.accents]\nbleu = [\"#8ab4f8\", \"#a8c7fa\", \"#2f5fb3\", \"#244c91\"]\n");
+                const acc0 = FiliTheme.accent;
+                FiliTheme.accent = "default";
+                ok(FiliTheme.radiusControl === 3 && FiliTheme.font === "Inter" && Qt.colorEqual(FiliTheme.nuit, "#1e1f22") && FiliTheme.barHeight === 24
+                   && Qt.colorEqual(FiliTheme.voile, "#8ab4f8") && FiliTheme.accentName === "bleu",
+                   "named theme: under the user's file, look only, its accent by default",
+                   FiliTheme.radiusControl + " " + FiliTheme.font + " " + FiliTheme.nuit + " " + FiliTheme.barHeight + " " + FiliTheme.voile + " " + FiliTheme.accentName);
+                FiliTheme.mode = "light";
+                ok(Qt.colorEqual(FiliTheme.nuit, "#f3f1ec") && FiliTheme.font === "Jost", "named theme: a mode it does not draw keeps the defaults", FiliTheme.nuit + " " + FiliTheme.font);
+                FiliTheme.baseParsed = ({});
+                FiliTheme.accent = acc0;
                 FiliTheme.parsed = keep;
                 FiliTheme.mode = was0;
                 ok(FiliTheme.radiusControl === 6, "global theme: without a file, the defaults return");
@@ -280,7 +294,7 @@ ShellRoot {
                 FiliTheme.ran = [];
             },
             // The commands of the clicks exist (scripts of the repository)
-            wait(() => t.shell('for f in menu bar-alert bar-toggle bar-update bar-timer bar-backup bar-tray bar-tui webapp focus-or-run fili-shell bar-stats; do [ -x "' + t.bin + '/$f" ] || echo "$f"; done'),
+            wait(() => t.shell('for f in menu bar-alert bar-toggle bar-update bar-timer bar-backup bar-tui webapp focus-or-run fili-shell bar-stats; do [ -x "' + t.bin + '/$f" ] || echo "$f"; done'),
                  () => t.shellOut !== null),
             () => ok(t.shellOut.out.trim() === "", "scripts called by the fili-bar present in " + t.bin, t.shellOut.out.trim()),
             // impala, bluetui, wiremix... installed
@@ -311,6 +325,44 @@ ShellRoot {
                 ok(Niri.playerWindow(mw, "org.mpris.MediaPlayer2.spotify", "spotify", "x") === 3, "niri: player by desktop entry");
                 ok(Niri.playerWindow(mw, "org.mpris.MediaPlayer2.mpv", "mpv", "x") === null, "niri: player without a window -> null");
             },
+            // ───── Every element of the fili-bar, the modules shipped by the applications included (BarLayout.report) ─────
+            () => {
+                const r = BarLayout.report();
+                const bad = r.modules.filter(m => m.problem !== "");
+                ok(r.modules.length > 0 && bad.length === 0, "fili-bar: every module loaded, fed and not empty (" + r.modules.map(m => m.name).join(" ") + ")", JSON.stringify(bad.map(m => m.name + ": " + m.problem)));
+                const names = r.modules.map(m => m.name);
+                const lost = [...BarLayout.left, ...BarLayout.right].filter(n => names.indexOf(n) < 0);
+                ok(lost.length === 0, "fili-bar: every module of the rows is in the bar", lost.join(" "));
+                const apps = names.filter(n => BarLayout.manifests[n] && ["mail", "agent", "messages", "recorder", "baladeur"].indexOf(n) >= 0);
+                ok(apps.length > 0, "fili-bar: the modules of the pinned applications are in the bar", names.join(" "));
+                ok(r.feed.age >= 0 && !r.feed.stale, "fili-bar: feed of bar-stats fresh", JSON.stringify(r.feed));
+                const net = r.modules.find(m => m.name === "network");
+                ok(net && net.shown && net.width > 0 && net.text !== "", "fili-bar: network module shown with its text", JSON.stringify(net));
+            },
+            wait(() => t.shell(t.bin + "/fili-shell bar check"), () => t.shellOut !== null, 8000),
+            () => {
+                let j = null;
+                try {
+                    j = JSON.parse(t.shellOut.out);
+                } catch (e) {}
+                ok(t.shellOut.code === 0 && j && j.modules.length > 0, "fili-shell bar check: state of the bar as JSON", t.shellOut.out.slice(0, 300));
+            },
+            wait(() => t.shell(t.bin + "/fili-bar check"), () => t.shellOut !== null, 10000),
+            () => ok(t.shellOut.code === 0, "fili-bar check: the running bar passes", t.shellOut.out),
+            // bar-stats lost (it vanished from the session on 2026-11-30: no Wi-Fi, no CPU, no fili-shell command): the
+            // reader comes back by itself and fills the network module again
+            wait(() => {
+                t.mark = { restarts: FiliShell.restarts, at: Date.now() };
+                t.shell("pkill -f 'bar-stats " + FiliShell.fifo + "'");
+            }, () => FiliShell.restarts > t.mark.restarts && FiliShell.lastStat > t.mark.at && FiliShell.stats.net !== undefined, 15000),
+            () => ok(t.find(t.bar.contentItem, "network").text !== "", "bar-stats killed: reader restarted, network module filled again", FiliShell.restarts),
+            // bar-stats silent (alive but saying nothing): the watchdog restarts it
+            wait(() => {
+                t.mark = { restarts: FiliShell.restarts, at: Date.now() };
+                FiliShell.lastStat = Date.now() - FiliShell.staleAfter - 1000;
+                FiliShell.watch();
+            }, () => FiliShell.restarts > t.mark.restarts && FiliShell.lastStat > t.mark.at, 15000),
+            () => ok(BarLayout.report().feed.stale === false, "bar-stats silent: watchdog restarted the reader", JSON.stringify(BarLayout.report().feed)),
             // AppMenu (global menu): fallback per application (pid 0 = no AT-SPI request), then simulated AT-SPI menus
             () => {
                 Niri.setWindows({ 7: { id: 7, pid: 0, app_id: "foot", title: "foot" } });
@@ -492,21 +544,21 @@ ShellRoot {
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "waiting", attention: true, window: 7 }] }, 7, {})["class"] === "idle", "BarState: AI agent looked at, no longer highlighted");
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "done", attention: true, window: 7 }, { id: "b", state: "idle" }] }, null, {}).text.endsWith(" DONE"), "BarState: AI agent, turn finished (DONE)");
             },
-            wait(() => t.shell('echo "S $(( $(date +%s) - 65 ))" > "$XDG_RUNTIME_DIR/bar-timer"; : > "$XDG_RUNTIME_DIR/bar-tray-open"'),
-                 () => BarState.timerFile.kind === "S" && BarState.trayOpen),
+            wait(() => t.shell('echo "S $(( $(date +%s) - 65 ))" > "$XDG_RUNTIME_DIR/bar-timer"'),
+                 () => BarState.timerFile.kind === "S"),
             () => {
-                ok(/ 01:0[3-9]$/.test(BarState.timer.text), "BarState: stopwatch read from bar-timer (FileView)", BarState.timer.text);
+                // At once, before any tick: the second is read again when the file changes
+                ok(/ 01:0[3-9]$/.test(BarState.timer.text), "BarState: stopwatch read from bar-timer (FileView), from the current second", BarState.timer.text);
                 const h = t.find(t.bar.contentItem, "tray-handle");
-                ok(h.cls === "open", "BarState: drawer open (bar-tray-open)");
                 // Text actually displayed by the module (a Text child), not only its property
-                const shown = item => (item.children ?? []).some(c => (typeof c.text === "string" && c.text.indexOf("") >= 0) || shown(c));
+                const shown = item => (item.children ?? []).some(c => (typeof c.text === "string" && c.text.indexOf("") >= 0) || shown(c));
                 ok(shown(h), "BarState: drawer chevron shown by BarScript (value)");
                 FiliTheme.ran = [];
             },
             wait(() => t.shell('echo "T $(( $(date +%s) - 1 ))" > "$XDG_RUNTIME_DIR/bar-timer"'), () => FiliTheme.ran.join("\n").indexOf("bar-timer expire") >= 0),
             () => ok(BarState.timer["class"] === "done", "BarState: timer elapsed -> bar-timer expires", FiliTheme.ran.join(" ")),
-            wait(() => t.shell('rm -f "$XDG_RUNTIME_DIR/bar-timer" "$XDG_RUNTIME_DIR/bar-tray-open"'), () => BarState.timerFile.kind === "" && !BarState.trayOpen),
-            () => ok(BarState.timer["class"] === "idle" && t.find(t.bar.contentItem, "tray-handle").cls === "", "BarState: files removed -> idle"),
+            wait(() => t.shell('rm -f "$XDG_RUNTIME_DIR/bar-timer"'), () => BarState.timerFile.kind === ""),
+            () => ok(BarState.timer["class"] === "idle", "BarState: files removed -> idle"),
             // Bluetooth: number of connected devices (or OFF / SHARE), no more ON; icon alone without an adapter (CI)
             () => {
                 const bt = t.find(t.bar.contentItem, "bluetooth");
@@ -589,6 +641,54 @@ ShellRoot {
             },
             wait(() => t.shell("notify-send -a test 'Deux' 'b'; notify-send -a test 'Trois' 'c'"), () => FiliNotification.popups.length === 2),
             wait(() => t.shell(t.bin + "/fili-shell notification dismiss-all"), () => FiliNotification.popups.length === 0),
+            // niri screenshot: the file comes as a file:// URL (app_icon from niri, image-path from notify-send -i); a click opens it in Épreuve (fili-preview)
+            wait(() => t.shell("notify-send -a niri -i 'file:///tmp/Shot%20it%27s.png' 'Screenshot captured' 'b'"), () => FiliNotification.popups.length === 1),
+            () => {
+                FiliTheme.ran = [];
+                FiliNotification.activate(FiliNotification.popups[0].n);
+                const cmd = FiliTheme.ran.join("\n");
+                ok(cmd === "xdg-open '/tmp/Shot it'\\''s.png'" && FiliNotification.popups.length === 0, "fili-notification: click on a niri screenshot -> its default application", JSON.stringify(FiliTheme.ran));
+            },
+            // The screenshot bubble has Open and Edit buttons: Edit opens fili-photocraft; the usual delay, not 60 s
+            wait(() => t.shell("notify-send -a niri -i 'file:///tmp/Shot2.png' 'Screenshot captured' 'b'"), () => FiliNotification.popups.length === 1),
+            () => {
+                const n = FiliNotification.popups[0].n;
+                const b = FiliNotification.buttons(n).map(x => x.identifier).join(",");
+                ok(b === "shot-open,shot-edit" && FiliNotification.timeout(n) <= 10000, "fili-notification: screenshot with Open and Edit buttons", b + " " + FiliNotification.timeout(n));
+                FiliTheme.ran = [];
+                FiliNotification.answer(n, "shot-edit");
+                const cmd = FiliTheme.ran.join("\n");
+                ok(/\/fili-defaults edit '\/tmp\/Shot2.png'$/.test(cmd) && FiliNotification.popups.length === 0, "fili-notification: Edit goes to the editor of Settings (fili-defaults edit)", JSON.stringify(FiliTheme.ran));
+            },
+            // Verification codes: a Copy button when the text speaks of a code; years, times and plain numbers left alone
+            () => {
+                const c = (a, b) => FiliNotification.codeOf(a, b);
+                ok(c("Google", "G-482913 is your verification code") === "482913" && c("Votre code de connexion", "Code : 123-456") === "123456"
+                   && c("Sign-in code", "<b>4821</b>") === "4821", "fili-notification: verification codes found", [c("Google", "G-482913 is your verification code"), c("Votre code de connexion", "Code : 123-456"), c("Sign-in code", "<b>4821</b>")].join(" "));
+                ok(c("Réunion", "Salle 123456 à 11:00") === "" && c("Your code review", "Merged in 2026") === "" && c("Login", "at 10:30, 2 new") === "",
+                   "fili-notification: no code in ordinary text", [c("Réunion", "Salle 123456 à 11:00"), c("Your code review", "Merged in 2026"), c("Login", "at 10:30, 2 new")].join("|"));
+            },
+            wait(() => t.shell("notify-send -a bank 'Code de vérification' 'Votre code : 905172'"), () => FiliNotification.popups.length === 1),
+            () => {
+                const n = FiliNotification.popups[0].n;
+                const b = FiliNotification.buttons(n);
+                ok(b.length === 1 && b[0].identifier === "copy-code" && b[0].text.indexOf("905172") >= 0, "fili-notification: Copy button for a verification code", JSON.stringify(b.map(x => x.text)));
+                FiliTheme.ran = [];
+                FiliNotification.answer(n, "copy-code");
+                ok(FiliTheme.ran.indexOf("wl-copy 905172") >= 0 && FiliNotification.popups.length === 0, "fili-notification: Copy puts the code in the clipboard", JSON.stringify(FiliTheme.ran));
+                FiliNotification.history = FiliNotification.history.slice(1);
+            },
+            // Mod+Alt+B (fili-shell notification act): the newest bubble, its code copied
+            wait(() => t.shell("notify-send -a a 'Old' 'x'; notify-send -a bank 'Sign-in code' '771204'"), () => FiliNotification.popups.length === 2),
+            wait(() => {
+                FiliTheme.ran = [];
+                t.shell(t.bin + "/fili-shell notification act");
+            }, () => FiliNotification.popups.length === 1),
+            () => {
+                ok(FiliTheme.ran.indexOf("wl-copy 771204") >= 0 && FiliNotification.popups[0].n.summary === "Old", "fili-shell notification act: newest bubble, code copied", JSON.stringify(FiliTheme.ran));
+                FiliNotification.dismissAll();
+                FiliNotification.history = FiliNotification.history.slice(2);
+            },
             () => ok(FiliNotification.history.length === 3, "fili-shell notification dismiss-all"),
             wait(() => {
                 FiliNotification.dnd = true;
@@ -641,16 +741,20 @@ ShellRoot {
             // ───── FiliInfo: cards requested from bar-stats (standard input) or composed (displays, niri socket) ─────
             wait(() => {
                 t.cards = {};
-                for (const x of ["network", "power", "display", "monitor"])
+                for (const x of ["network", "traffic", "power", "display", "monitor"])
                     FiliInfo.request(x);
-            }, () => ["network", "power", "display", "monitor"].every(x => t.cards[x]), 10000),
+            }, () => ["network", "traffic", "power", "display", "monitor"].every(x => t.cards[x]), 10000),
             () => {
-                for (const topic of ["network", "power", "display"]) {
+                for (const topic of ["network", "traffic", "power", "display"]) {
                     const c = t.cards[topic];
                     ok(c && c.title && Array.isArray(c.rows) && c.hint, "FiliInfo " + topic + ": title, rows, hint", JSON.stringify(c));
                 }
                 ok(t.cards.monitor.title === "System" && t.cards.monitor.rows.length > 4, "FiliInfo monitor: fiche", JSON.stringify(t.cards.monitor));
                 ok(t.cards.display.rows.length > 0, "FiliInfo display: sorties de niri", JSON.stringify(t.cards.display));
+                const tr = t.cards.traffic.rows;
+                ok(tr.length > 0 && tr.every(r => r[1] !== ""), "FiliInfo traffic: throughput per application", JSON.stringify(t.cards.traffic));
+                const net = t.find(t.bar.contentItem, "network");
+                ok(net && net.tipInfo === "traffic" && net.tipEvery > 0, "network tooltip: throughput per application, refreshed while hovered", net ? net.tipInfo + " " + net.tipEvery : "no module");
             },
 
             // ───── fili-panel: every view loads without an error, then fili-net ─────
@@ -842,9 +946,12 @@ ShellRoot {
                 ok(g0[0].entries.map(e => e.key).join() === "w2,w1,w3,w6", "taskbar: windows in niri's order (columns left to right, floating last)", g0[0].entries.map(e => e.key).join());
                 ok(g0[0].entries.every(e => e.title !== ""), "taskbar: level 0 shows every title");
                 const g1 = TaskbarLayout.groups(so, Niri.workspaces, Niri.windows, 1, 1);
-                ok(g1[0].entries.filter(e => e.title !== "").map(e => e.key).join() === "w1", "taskbar: level 1 keeps the title of the focused window only", JSON.stringify(g1[0].entries.map(e => e.title)));
+                ok(g1[0].entries.map(e => e.key + ":" + e.wins.length).join() === "a71/firefox:1,a71/foot:2,a71/float:1", "taskbar: level 1 merges the windows of one application", g1[0].entries.map(e => e.key + ":" + e.wins.length).join());
+                ok(g1[0].entries.map(e => e.title !== "").join() === "true,false,true", "taskbar: level 1 keeps the titles of the lone windows, none on a merged icon", JSON.stringify(g1[0].entries.map(e => e.title)));
                 const g2 = TaskbarLayout.groups(so, Niri.workspaces, Niri.windows, 1, 2);
-                ok(g2[0].entries.map(e => e.key + ":" + e.wins.length).join() === "a71/firefox:1,a71/foot:2,a71/float:1", "taskbar: level 2 merges the windows of one application", g2[0].entries.map(e => e.key + ":" + e.wins.length).join());
+                ok(g2[0].entries.length === 3 && g2[0].entries.filter(e => e.title !== "").length <= 1, "taskbar: level 2 keeps the title of the focused window only", JSON.stringify(g2[0].entries.map(e => e.title)));
+                const gh = TaskbarLayout.groups(so, Niri.workspaces, Niri.windows, 1, 1, true);
+                ok(gh[0].entries.map(e => e.key).join() === "w2,w1,w3,w6" && gh[0].entries.filter(e => e.title !== "").map(e => e.key).join() === "w1", "taskbar: hint mode never merges, focused title only", JSON.stringify(gh[0].entries.map(e => e.key + ":" + e.title)));
                 const g3 = TaskbarLayout.groups(so, Niri.workspaces, Niri.windows, 1, 3);
                 ok(!g3[0].folded && g3[1].folded && g3[1].count === 1, "taskbar: level 3 folds the workspaces that are not shown", JSON.stringify(g3.map(g => g.folded)));
                 // Tabbed column: two tall windows in one column; the active tab is the last focused one
@@ -868,9 +975,9 @@ ShellRoot {
                 FiliTheme.ran = [];
                 t.find(tr, "task-w2").hover.press(Qt.MiddleButton);
                 ok(FiliTheme.ran[0] === "niri msg action close-window --id 2", "taskbar: middle click -> close the window", JSON.stringify(FiliTheme.ran));
-                tb.level = 2;
+                tb.level = 1;
                 const merged = t.find(tr, "task-a71/foot");
-                ok(merged !== null && t.find(tr, "task-w1") === null, "taskbar: level 2 -> one icon for the windows of an application");
+                ok(merged !== null && t.find(tr, "task-w1") === null && t.find(tr, "task-a71/firefox") !== null, "taskbar: level 1 -> one icon for the windows of an application, the lone ones keep theirs");
                 FiliTheme.ran = [];
                 merged.hover.press(Qt.LeftButton);
                 ok(tb.listWins.map(w => w.id).join() === "1,3" && FiliTheme.ran.length === 0, "taskbar: click on a merged icon opens the list of its windows", JSON.stringify(tb.listWins.map(w => w.id)));
@@ -1018,6 +1125,28 @@ ShellRoot {
                 d.choosingZone = true;
                 d.setZone("Asia/Tokyo");
                 ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-region zone-set Asia/Tokyo" && d.zone === "Asia/Tokyo" && !d.choosingZone, "fili-settings region: the time zone is changed", JSON.stringify(FiliTheme.ran));
+                // Date and time: automatic time zone hides the manual choice, network time off shows the date and time fields
+                FiliTheme.ran = [];
+                t.find(d, "auto-zone").press();
+                ok(FiliTheme.ran[0] === "auto on" && d.autoZone && !t.find(d, "zone-change").visible, "fili-settings region: automatic time zone", JSON.stringify(FiliTheme.ran));
+                d.autoZone = false;
+                d.ntp = true;
+                ok(!t.find(d, "manual-date").visible, "fili-settings region: no date fields while network time is on");
+                FiliTheme.ran = [];
+                t.find(d, "ntp").press();
+                ok(FiliTheme.ran[0] === "ntp off", "fili-settings region: network time switched off", JSON.stringify(FiliTheme.ran));
+                d.ntp = false;
+                ok(t.find(d, "manual-date").visible && /^\d{4}-\d{2}-\d{2}$/.test(t.find(d, "manual-date").text), "fili-settings region: date fields filled with now", t.find(d, "manual-date").text);
+                t.find(d, "manual-date").text = "2026-12-24";
+                t.find(d, "manual-time").text = "9:05";
+                FiliTheme.ran = [];
+                d.setManual();
+                ok(FiliTheme.ran[0] === "time-set 2026-12-24 09:05", "fili-settings region: time-set with the typed date", JSON.stringify(FiliTheme.ran));
+                t.find(d, "manual-time").text = "later";
+                FiliTheme.ran = [];
+                d.setManual();
+                ok(FiliTheme.ran.length === 0, "fili-settings region: a wrong time is not sent", JSON.stringify(FiliTheme.ran));
+                d.ntp = true;
                 FiliSettings.close();
             },
             // fili-settings default applications: a choice runs fili-defaults set and the page shows it at once
@@ -1129,8 +1258,11 @@ ShellRoot {
                 const wo = [{ id: 1, idx: 1, name: "3" }, { id: 2, idx: 2 }, { id: 3, idx: 3, name: "1" }, { id: 4, idx: 4, name: "10" }, { id: 5, idx: 5, name: "2" }].sort(TaskbarLayout.wsOrder);
                 ok(wo.map(w => w.id).join() === "3,5,1,4,2", "taskbar: workspaces sorted by name, the unnamed ones last", wo.map(w => w.name ?? "-").join());
                 // Titles share the room: the cap goes down before any title is dropped, and back up
-                ok(t.taskbar.capFor([300, 300, 300], 2000) === t.taskbar.titleMax && t.taskbar.capFor([300, 300, 300], 360) === 120 && t.taskbar.capFor([300, 40, 300], 400) === 180 && t.taskbar.capFor([300, 300], 10) === t.taskbar.titleMin,
-                    "taskbar: titles shrink to share the room (cap), at most titleMax, at least titleMin", [t.taskbar.capFor([300, 300, 300], 360), t.taskbar.capFor([300, 40, 300], 400)].join());
+                const tm = t.taskbar.titleMin;
+                ok(t.taskbar.capFor([300, 300, 300], 2000, tm) === t.taskbar.titleMax && t.taskbar.capFor([300, 300, 300], 360, tm) === 120 && t.taskbar.capFor([300, 40, 300], 400, tm) === 180 && t.taskbar.capFor([300, 300], 10, tm) === tm,
+                    "taskbar: titles shrink to share the room (cap), at most titleMax, at least titleMin", [t.taskbar.capFor([300, 300, 300], 360, tm), t.taskbar.capFor([300, 40, 300], 400, tm)].join());
+                ok(t.taskbar.titleFloor(0) === t.taskbar.titleMerge && t.taskbar.titleFloor(1) === tm && t.taskbar.capFor([300, 300], 10, t.taskbar.titleFloor(0)) === t.taskbar.titleMerge,
+                    "taskbar: at level 0 the titles stop shrinking at titleMerge (the windows of an application merge next), at level 1 at titleMin");
                 // No line on the inner edge of a transparent bar
                 BarLayout.parsed = FiliTheme.parseToml('[bar]\nbackground = "transparent"\n[taskbar]\nbackground = "transparent"\n');
                 ok(BarLayout.background === "transparent" && TaskbarLayout.background === "transparent", "quai: transparent background read for both bars");
@@ -1200,6 +1332,36 @@ ShellRoot {
                 FiliTheme.ran = [];
                 d.apply(60, 120, 0);
                 ok(FiliTheme.ran[0] === FiliTheme.bin + "/bar-toggle idle set battery 60 120 0", "fili-settings power: bar-toggle idle set battery", JSON.stringify(FiliTheme.ran));
+                FiliSettings.close();
+            },
+            // fili-settings lock: a sign drawn twice is stored by fili-lock-auth (never in the command line), two different
+            // drawings start over, the switches go through fili-lock-auth enable|disable
+            () => {
+                FiliSettings.show("lock");
+                const d = FiliSettings.loaded;
+                ok(d !== null && FiliSettings.pages.some(p => p.id === "lock"), "fili-settings lock: page listed");
+                d.loadStatus('{"sign":{"enabled":false,"set":false},"fingerprint":{"enabled":false,"pam":false},"password":"restart","failures":0,"max_failures":5}');
+                ok(!d.signSet && !d.signOn && d.ready, "fili-settings lock: status read");
+                ok(d.passwordReason === "restart", "fili-settings lock: password required since the restart, said on the page", d.passwordReason);
+                d.startRecording();
+                d.drawn("1478");
+                ok(d.recording === 2, "fili-settings lock: first drawing, then the confirmation", d.recording);
+                d.drawn("1235");
+                ok(d.recording === 1 && d.firstSign === "", "fili-settings lock: two different signs start over", d.recording);
+                FiliTheme.ran = [];
+                d.drawn("1478");
+                d.drawn("1478");
+                ok(d.recording === 0 && d.signSet && d.signOn && FiliTheme.ran.length === 1 && FiliTheme.ran[0].endsWith("fili-lock-auth sign set"), "fili-settings lock: sign stored without being in the command", JSON.stringify(FiliTheme.ran));
+                FiliTheme.ran = [];
+                d.setWay("sign", false);
+                ok(FiliTheme.ran[0].endsWith("fili-lock-auth disable sign") && !d.signOn, "fili-settings lock: switch off the sign", JSON.stringify(FiliTheme.ran));
+                // Fingerprint: fprintd missing, no reader, a reader with a finger; Touch ID of a T2 Mac said
+                d.loadFingers("t2\nnofprintd\n");
+                ok(!d.hasFprintd && d.macT2, "fili-settings lock: no fprintd, T2 Mac");
+                d.loadFingers("-\nNo devices available\n");
+                ok(d.hasFprintd && !d.hasReader, "fili-settings lock: no reader");
+                d.loadFingers("-\nFingerprints for user t on Goodix (press):\n - #0: right-index-finger\n");
+                ok(d.hasReader && d.fingers.length === 1 && d.nextFinger === "left-index-finger", "fili-settings lock: one finger enrolled", JSON.stringify(d.fingers));
                 FiliSettings.close();
             },
             // fili-settings firewall: settings read from firewall.toml, every change goes through fili-firewall
@@ -1464,6 +1626,43 @@ ShellRoot {
                 }
                 FiliPanel.close();
             },
+            // fili-panel power: Option (Alt) held turns Reboot into Reboot to Firmware, only when the firmware allows it
+            () => {
+                FiliPanel.view = "power";
+                const pv = FiliPanel.loaded;
+                const reboot = () => t.findAll(pv, "system").find(b => b.modelData[2].startsWith("Reboot"));
+                pv.firmwareSetup = false;
+                FiliShell.optionHeld = true;
+                ok(reboot().modelData[2] === "Reboot", "fili-panel power: Option without firmware setup keeps Reboot", reboot().label);
+                pv.firmwareSetup = true;
+                ok(reboot().modelData[2] === "Reboot to firmware", "fili-panel power: Option shows Reboot to Firmware", reboot().label);
+                FiliTheme.ran = [];
+                reboot().press(Qt.LeftButton);
+                ok(FiliTheme.ran.join("\n").indexOf("menu system 'Reboot to firmware'") >= 0, "fili-panel power: Reboot to Firmware runs the menu action", JSON.stringify(FiliTheme.ran));
+                ok(!FiliShell.optionHeld, "fili-panel power: Option forgotten when the panel closes");
+                FiliPanel.view = "power";
+                FiliPanel.loaded.firmwareSetup = true;
+                ok(t.findAll(FiliPanel.loaded, "system").some(b => b.modelData[2] === "Reboot"), "fili-panel power: Reboot again without Option");
+                FiliPanel.close();
+            },
+            // Captive portal (captive-portal check writes $XDG_RUNTIME_DIR/captive-portal): network icon turns to a warning,
+            // the network panel offers the login page; gone once the file is removed (signed in)
+            wait(() => t.shell('echo http://portal.example/login > "$XDG_RUNTIME_DIR/captive-portal"'), () => BarState.portal !== ""),
+            () => {
+                const n = t.find(t.bar.contentItem, "network");
+                ok(n.cls === "portal" && n.text === "\uf071" && n.tipInfo === "", "fili-bar network: captive portal shown as a warning", n.cls + " " + n.text);
+                FiliPanel.view = "network";
+                const b = t.find(FiliPanel.loaded, "captive-portal");
+                ok(b && b.visible, "fili-panel network: Sign in to the network offered");
+                FiliTheme.ran = [];
+                b.press(Qt.LeftButton);
+                ok(FiliTheme.ran.join("\n").indexOf("captive-portal open") >= 0 && FiliPanel.view === "", "fili-panel network: sign in opens the login page", JSON.stringify(FiliTheme.ran));
+            },
+            wait(() => t.shell('rm -f "$XDG_RUNTIME_DIR/captive-portal"'), () => BarState.portal === ""),
+            () => {
+                const n = t.find(t.bar.contentItem, "network");
+                ok(n.cls !== "portal" && n.tipInfo === "traffic", "fili-bar network: back to normal after the sign-in", n.cls);
+            },
             // fili-panel displays, appearance: dark by default, "Light" turns the shell to paper and runs fili-theme
             () => {
                 FiliPanel.view = "display";
@@ -1498,6 +1697,22 @@ ShellRoot {
                 FiliTheme.accent = "inconnu";
                 ok(Qt.colorEqual(FiliTheme.voile, "#d2bf92"), "unknown accent: fall back to the default", String(FiliTheme.voile));
                 FiliTheme.accent = "default";
+                // Theme picker: a card per theme of `fili-theme list --json` (the distribution's and the user's), drawn in its
+                // own colours; the one in use is outlined; a click runs fili-theme use
+                const grid = t.find(FiliSettings.loaded, "themes");
+                ok(grid, "fili-settings appearance: theme picker present");
+                const sw = { background: "#1e1f22", surface: "#26272b", text: "#e6e7ea", accent: "#8ab4f8", border: "#3d3f45" };
+                grid.parent.themes = [
+                    { id: "filigrane", name: "Filigrane", description: "", modes: ["dark", "light"], user: false, current: true, dark: sw, light: sw },
+                    { id: "mine", name: "Mine", description: "", modes: ["dark"], user: true, current: false, dark: sw, light: sw }
+                ];
+                const cards = grid.children.filter(c => c.modelData !== undefined);
+                ok(cards.length === 2 && cards[0].on && !cards[1].on && Qt.colorEqual(cards[1].sw.background, "#1e1f22"),
+                   "fili-settings appearance: one card per theme, the one in use outlined", cards.length);
+                FiliTheme.ran = [];
+                grid.parent.pickTheme("mine");
+                ok(FiliTheme.ran.length === 1 && /\/fili-theme use 'mine'$/.test(FiliTheme.ran[0]), "fili-settings appearance: picking a theme runs fili-theme use", JSON.stringify(FiliTheme.ran));
+                ok(!t.find(FiliSettings.loaded, "theme-missing").visible, "fili-settings appearance: no missing-theme notice for Filigrane");
                 FiliSettings.close();
             },
             // fili-settings appearance, system font and headless apps: the choices run fili-theme (written to theme.toml)
@@ -1556,6 +1771,58 @@ ShellRoot {
                 ok(secs.length > 1 && secs[0].first && secs.slice(1).every(s => !s.first), "fili-panel: rule between sections, not before the first", secs.map(s => s.first).join(","));
                 FiliPanel.close();
             },
+            // Clock: `fili-shell clock` (new time zone) takes the time again at once; an all-day event of the calendar is
+            // labelled in the text font and as wide as its label (it was cut to 40 px, under the title)
+            () => {
+                const clk = t.find(t.bar.contentItem, "clock").parent;
+                clk.now = new Date(2000, 0, 1);
+                FiliShell.command("clock", "sync", []);
+                ok(clk.now.getFullYear() > 2000, "clock: fili-shell clock takes the time again", String(clk.now));
+                clk.now = new Date(2000, 0, 1);
+                clk.sync();
+                ok(clk.now.getFullYear() > 2000, "clock: the check every 10 s catches a stale minute (after a sleep)", String(clk.now));
+                const c = t.find(t.bar.contentItem, "clock").calendar;
+                const key = c.iso(c.selectedDay);
+                c.byDay = { [key]: [{ id: "e1", all_day: true, title: "Birthday", start: key }] };
+                const when = t.find(c.contentItem, "event-when");
+                ok(when !== null && when.text === FiliI18n.tr("All day") && when.font.family !== FiliTheme.mono && when.width >= when.implicitWidth - 0.5, "fili-calendar: all-day label in the text font, not cut", when ? when.font.family + " " + when.width + "/" + when.implicitWidth : "missing");
+                c.byDay = {};
+            },
+            // World clock of the calendar ([modules.clock] world): labels, day and gap with the local time
+            () => {
+                const c = t.find(t.bar.contentItem, "clock").calendar;
+                const now = new Date(2026, 11, 1, 22, 0);
+                const off = -now.getTimezoneOffset();
+                const fmt = m => (m < 0 ? "-" : "+") + String(Math.floor(Math.abs(m) / 60)).padStart(2, "0") + String(Math.abs(m) % 60).padStart(2, "0");
+                BarLayout.parsed = Object.assign({}, BarLayout.parsed, { "modules.clock": { world: ["Asia/Tokyo", "America/St_Johns=St. John's", "bad zone"] } });
+                ok(c.worldZones.length === 2, "fili-calendar world clock: zones from fili-bar.toml, invalid one left out", JSON.stringify(c.worldZones));
+                const rows = c.worldRows("Asia/Tokyo|07:00|" + fmt(off + 540) + "|2026-12-02\nAmerica/St_Johns|17:30|" + fmt(off - 270) + "|2026-12-01\njunk\n", now);
+                ok(rows.length === 2 && rows[0].label === "Tokyo" && rows[0].time === "07:00" && rows[0].detail === "Tomorrow · +9 h"
+                   && rows[1].label === "St. John's" && rows[1].detail === "\u22124 h 30", "fili-calendar world clock: rows (label, tomorrow, gap)", JSON.stringify(rows));
+                BarLayout.parsed = Object.assign({}, BarLayout.parsed, { "modules.clock": {} });
+            },
+            // Popups of the bar: a gap from the bar (Quickshell removes anchor.margins from the anchor rect: only a negative
+            // margin on the side the popup opens on moves it away); `fili-shell clock calendar` opens and closes the calendar;
+            // the rounded card of the calendar is filled again under its corners (slit at a fractional scale)
+            () => {
+                ok(FiliTheme.popupGap("bottom", "top", 6) === -6 && FiliTheme.popupGap("top", "top", 6) === 0
+                   && FiliTheme.popupGap("left", "right", 6) === -6 && FiliTheme.popupGap("right", "right", 6) === 0,
+                   "popups of the bar: negative margin on the side away from the bar only");
+                const c = t.find(t.bar.contentItem, "clock").calendar;
+                const away = ({ top: "bottom", bottom: "top", left: "right", right: "left" })[FiliTheme.barEdge];
+                ok(c.anchor.margins[away] === -FiliTheme.popupSpace && c.anchor.margins[FiliTheme.barEdge] === 0,
+                   "fili-calendar: opens " + FiliTheme.popupSpace + " px away from the bar", JSON.stringify([c.anchor.margins.top, c.anchor.margins.bottom]));
+                const tip = FiliTooltip.children.find(w => w.anchor !== undefined);
+                ok(!tip || tip.anchor.margins[away] === -FiliTheme.popupSpace, "fili-tooltip: opens away from the bar");
+                c.pinned = false;
+                c.visible = false;
+                FiliShell.command("clock", "calendar", []);
+                // (pinned: the popup itself is not mapped on the bench)
+                const opened = c.pinned;
+                FiliShell.command("clock", "calendar", []);
+                ok(opened && !c.pinned && !c.visible, "fili-shell clock calendar: opens then closes the calendar", String(opened) + " " + c.pinned);
+                ok(t.find(c.contentItem, "corner-fill") !== null, "fili-calendar: the cross under the rounded corners is painted again");
+            },
             // A single open panel: panel, pinned calendar and notification center close each other
             () => {
                 const cal = t.find(t.bar.contentItem, "clock");
@@ -1580,6 +1847,8 @@ ShellRoot {
                 ok(FiliPanel.view === "audio", "keyboard: → again (sound)", FiliPanel.view);
                 FiliPanel.step(-1);
                 FiliPanel.step(-1);
+                FiliPanel.step(-1);
+                ok(FiliPanel.view === "tray", "keyboard: ← to the drawer panel, the first of the ring", FiliPanel.view);
                 FiliPanel.step(-1);
                 ok(FiliPanel.view === "power", "keyboard: ← from the first wraps to the last (power)", FiliPanel.view);
                 FiliPanel.step(-1);
@@ -1651,6 +1920,70 @@ ShellRoot {
                 FiliShell.popupOpened("panel");
                 ok(!FiliAbout.open, "fili-about: closed when another panel opens");
             },
+            // fili-force-quit: one row per process owning windows (sorted), the fili-shell last; ask then confirm = kill -KILL;
+            // Escape leaves the confirmation first; another popup closes it
+            () => {
+                const saved = Niri.windows;
+                FiliForceQuit.shellPid = 4242;
+                Niri.setWindows({ 1: { id: 1, pid: 300, app_id: "zz.app", title: "z" }, 2: { id: 2, pid: 100, app_id: "aa.app", title: "a1" },
+                    3: { id: 3, pid: 100, app_id: "aa.app", title: "a2" }, 4: { id: 4, pid: 4242, app_id: "org.quickshell", title: "Settings" } });
+                const apps = FiliForceQuit.apps;
+                ok(apps.map(a => a.pid).join() === "100,300,4242" && apps[2].shell && apps[0].detail === FiliI18n.tr("%1 windows", 2),
+                    "fili-force-quit: one row per process, sorted, fili-shell last, window count", JSON.stringify(apps));
+                FiliForceQuit.show();
+                FiliForceQuit.move(1);
+                FiliForceQuit.ask(FiliForceQuit.current);
+                ok(FiliForceQuit.open && FiliForceQuit.confirming?.pid === 300, "fili-force-quit: Enter on a row asks to confirm", JSON.stringify(FiliForceQuit.confirming));
+                FiliForceQuit.back();
+                ok(FiliForceQuit.open && FiliForceQuit.confirming === null, "fili-force-quit: Escape leaves the confirmation, the window stays");
+                FiliTheme.ran = [];
+                FiliForceQuit.ask(0);
+                FiliForceQuit.confirm();
+                ok(FiliTheme.ran[0] === "kill -KILL 100" && !FiliForceQuit.open, "fili-force-quit: confirm kills the process (SIGKILL) and closes", JSON.stringify(FiliTheme.ran));
+                FiliForceQuit.toggle();
+                FiliShell.popupOpened("panel");
+                ok(!FiliForceQuit.open, "fili-force-quit: closed when another panel opens");
+                Niri.setWindows(saved);
+            },
+            // fili-switcher (Mod+Tab): most recently used first, the first press picks the previous window, presses walk on,
+            // the commit focuses the chosen window; "app" keeps the current application; Escape and other popups close it
+            () => {
+                const saved = Niri.windows, savedFocus = Niri.focusedId;
+                Niri.setWindows({ 1: { id: 1, app_id: "a.app", title: "one" }, 2: { id: 2, app_id: "b.app", title: "two" },
+                    3: { id: 3, app_id: "a.app", title: "three" } });
+                Niri.setFocused(1);
+                Niri.setFocused(3);
+                Niri.setFocused(2);
+                FiliSwitcher.step("next", false);
+                ok(FiliSwitcher.open && FiliSwitcher.items.map(i => i.id).join() === "2,3,1" && FiliSwitcher.current === 1,
+                    "fili-switcher: windows by recent use, first press on the previous one", JSON.stringify(FiliSwitcher.items.map(i => i.id)));
+                FiliSwitcher.step("next", false);
+                FiliSwitcher.step("next", false);
+                ok(FiliSwitcher.current === 0, "fili-switcher: presses walk on and wrap around");
+                FiliSwitcher.step("prev", false);
+                FiliTheme.ran = [];
+                FiliSwitcher.commit();
+                ok(!FiliSwitcher.open && FiliTheme.ran[0] === "niri msg action focus-window --id 1", "fili-switcher: commit focuses the chosen window", JSON.stringify(FiliTheme.ran));
+                Niri.setFocused(3);
+                FiliSwitcher.step("next", true);
+                ok(FiliSwitcher.items.map(i => i.id).join() === "3,1", "fili-switcher: app keeps the windows of the current application", JSON.stringify(FiliSwitcher.items.map(i => i.id)));
+                FiliTheme.ran = [];
+                FiliSwitcher.close();
+                ok(!FiliSwitcher.open && FiliTheme.ran.length === 0, "fili-switcher: Escape closes without switching");
+                // Quick tap: bar-stats says Mod / Alt is up (`info mods`) -> go at once; held or unknown -> stay open
+                FiliSwitcher.step("next", false);
+                FiliShell.info("mods", { held: true });
+                FiliShell.info("mods", { held: null });
+                ok(FiliSwitcher.open, "fili-switcher: stays open while the keys are held or unknown");
+                FiliTheme.ran = [];
+                FiliShell.info("mods", { held: false });
+                ok(!FiliSwitcher.open && FiliTheme.ran[0] === "niri msg action focus-window --id 2", "fili-switcher: keys up (quick tap) -> goes to the previous window", JSON.stringify(FiliTheme.ran));
+                FiliSwitcher.step("next", false);
+                FiliShell.popupOpened("panel");
+                ok(!FiliSwitcher.open, "fili-switcher: closed when another panel opens");
+                Niri.setWindows(saved);
+                Niri.setFocused(savedFocus);
+            },
             // fili-audio-switch: answer keeps or switches, the checkbox remembers the choice per device
             () => {
                 const fake = { id: -1, name: "bluez_output.AA", description: "Test headset", properties: { "api.bluez5.address": "AA" } };
@@ -1717,7 +2050,7 @@ ShellRoot {
                 BarLayout.parsed = ({});
             },
             wait(() => {}, () => t.find(t.bar.contentItem, "network") !== null && t.find(t.bar.contentItem, "appmenu") !== null, 5000),
-            () => ok(FiliPanel.ring().length === 10 && FiliPanel.ring().indexOf("status") < 0, "fili-bar: default modules back, panels registered again (status panel only while an indicator is active)", FiliPanel.ring().join()),
+            () => ok(FiliPanel.ring().length === 11 && FiliPanel.ring().indexOf("status") < 0, "fili-bar: default modules back, panels registered again (status panel only while an indicator is active)", FiliPanel.ring().join()),
             () => {
                 const r = t.find(t.bar.contentItem, "rec");
                 ok(r && r.display === "both" && r.trayMode === "never" && r.inDrawer, "fili-bar: default display/tray (both, never)", r ? r.display + "/" + r.trayMode : "absent");
@@ -1726,7 +2059,10 @@ ShellRoot {
             wait(() => {}, () => t.find(t.bar.contentItem, "rec")?.display === "icon", 3000),
             () => {
                 const r = t.find(t.bar.contentItem, "rec");
-                ok(r && r.display === "icon" && r.trayMode === "always" && !r.inDrawer, "fili-bar: display and tray of a module followed by its items (collapsed drawer = hidden)", r ? r.display + "/" + r.trayMode + "/" + r.inDrawer : "absent");
+                ok(r && r.display === "icon" && r.trayMode === "always" && !r.inDrawer, "fili-bar: display and tray of a module followed by its items (drawer = not in the bar)", r ? r.display + "/" + r.trayMode + "/" + r.inDrawer : "absent");
+                // Either in the bar or in the drawer panel: only the modules that take no place in the bar are listed
+                const resting = BarLayout.resting().map(x => x.name);
+                ok(resting.indexOf("status") >= 0 && resting.indexOf("clock") < 0, "drawer panel: lists the module resting in the drawer, not one shown in the bar", resting.join());
                 ok(BarLayout.choice("bogus", "display", ["both", "icon", "value"], "both") === "both", "BarLayout.choice: invalid value = fallback");
                 BarLayout.parsed = ({});
             },
@@ -1738,6 +2074,8 @@ ShellRoot {
                 ok(BarLayout.nextLevel(4, 100, 700, seen) === 4, "bar squeeze: last level holds");
                 ok(BarLayout.nextLevel(2, 650, 560, [700, 640]) === 2 && BarLayout.nextLevel(2, 660, 560, [700, 640]) === 1, "bar squeeze: back down only when the lower level fits with room to spare");
                 ok(BarLayout.nextLevel(1, 900, 500, []) === 1, "bar squeeze: unknown lower width = no step down");
+                const r = BarLayout.remember([900, 800], 2, 700);
+                ok(r.join() === "900,800,700" && BarLayout.remember(r, 0, 950).join() === "950,800,700", "bar squeeze: widths remembered per level", JSON.stringify(r));
                 ok(BarLayout.level("agent", "compact_at") === 2, "bar squeeze: the agent module compacts at level 2");
                 ok(BarLayout.level("media", "compact_at") === 1 && BarLayout.level("clock", "compact_at") === 2 && BarLayout.level("resources", "drawer_at") === 3 && BarLayout.level("logo", "compact_at") === 0, "bar squeeze: levels of the manifests (media 1, clock 2, resources drawer 3)");
                 t.bar.level = 1;
@@ -1751,16 +2089,33 @@ ShellRoot {
             wait(() => {}, () => t.find(t.bar.contentItem, "clock")?.parent.compact === true, 3000),
             () => {
                 ok(t.find(t.bar.contentItem, "clock").parent.compact, "bar squeeze 2: clock without the date");
+                // BarRow outside any window (the bar windows of the bench are hidden, so nothing has a width there): its
+                // size follows its visible children only, a positioner otherwise keeps its last size (gap in the bar)
+                const row = Qt.createQmlObject('import QtQuick; import qs.bar; BarRow { property bool shown: true; Rectangle { visible: parent.shown; implicitWidth: 100; implicitHeight: 10 } Rectangle { visible: parent.shown; implicitWidth: 50; implicitHeight: 10 } }', t);
+                const before = row.width;
+                row.shown = false;
+                ok(before === 150 && row.width === 0 && row.height === 0, "fili-bar: a module whose parts are all hidden (folded drawer) leaves no gap", before + " -> " + row.width);
+                row.shown = true;
+                ok(row.width === 150, "fili-bar: the module takes its room back when its parts show again", row.width);
+                row.destroy();
                 t.bar.level = 3;
             },
             wait(() => {}, () => t.find(t.bar.contentItem, "cpu")?.trayMode === "always", 3000),
             () => {
-                ok(t.find(t.bar.contentItem, "cpu").trayMode === "always" && !t.find(t.bar.contentItem, "cpu").inDrawer, "bar squeeze 3: resources go into the drawer (hidden while it is folded)");
-                BarLayout.parsed = FiliTheme.parseToml('[modules.media]\ndisplay = "value"\n[modules.resources]\ntray = "idle"\n');
+                ok(t.find(t.bar.contentItem, "cpu").trayMode === "always" && !t.find(t.bar.contentItem, "cpu").inDrawer, "bar squeeze 3: resources go into the drawer (not in the bar)");
+                t.bar.level = BarLayout.maxLevel;
+            },
+            wait(() => {}, () => t.bar.level === BarLayout.maxLevel, 3000),
+            () => {
+                const p = t.find(t.bar.contentItem, "power");
+                ok(p && p.display !== "icon" && BarLayout.level("power", "compact_at") === 0, "bar squeeze max: the battery keeps its percentage", p ? p.display : "absent");
+                t.bar.level = 3;
+                BarLayout.parsed = FiliTheme.parseToml('[modules.media]\ndisplay = "value"\n[modules.resources]\ntray = "idle"\n[modules.power]\ndisplay = "icon"\n');
             },
             wait(() => {}, () => t.find(t.bar.contentItem, "cpu")?.trayMode === "idle", 3000),
             () => {
                 ok(t.find(t.bar.contentItem, "media").display === "value", "bar squeeze: what the user chose (display, tray) wins over the squeeze");
+                ok(t.find(t.bar.contentItem, "power").display === "both", "fili-bar: the battery keeps its percentage even with display = \"icon\"", t.find(t.bar.contentItem, "power").display);
                 BarLayout.parsed = ({});
                 t.bar.level = 0;
             },

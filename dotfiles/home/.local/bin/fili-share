@@ -1,9 +1,12 @@
 #!/bin/sh
-# File sharing of the Bluetooth panel of the fili-shell: a single interface, three protocols.
+# File sharing of the Bluetooth panel of the fili-shell and of the Share sheet of the fili-* applications: a single
+# interface, three protocols and two applications.
 # airdrop    omdrop (https://github.com/netmojo-systems/omdrop-plugin), AWDL radio (awdl0) required
 # bluetooth  OBEX Object Push (bluez-obex: obexd, over D-Bus), paired devices
 # localsend  LocalSend v2 (apps/localsend: lsend to send, localsendd to receive), same local network
-# Usage: fili-share protocols                    JSON [{id, label, available, why}]
+# mail       Facteur (fili-mail --attach): a new message with the files attached, no peer (direct)
+# im         Conversations (fili-im send --file): the peers are the conversations
+# Usage: fili-share protocols [--apps]           JSON [{id, label, available, why, direct}] (--apps: with mail and im)
 # fili-share peers PROTO                  JSON [{id, name}]
 # fili-share send PROTO ID NAME           chooses the files (fili-file), sends them, notifies
 # fili-share send-files PROTO ID NAME F... sends these files (Casier: Share…), notifies
@@ -57,6 +60,10 @@ why() {
         [ -x "$OBEXD" ] || { t 'bluez-obex not installed'; return; }
         bluetoothctl list 2>/dev/null | grep -q Controller || t 'no Bluetooth adapter' ;;
     localsend) command -v lsend >/dev/null && command -v localsendd >/dev/null || t 'not installed (./bootstrap.sh)' ;;
+    mail) command -v fili-mail >/dev/null || t 'Facteur not installed' ;;
+    im)
+        command -v fili-im >/dev/null || { t 'Conversations not installed'; return; }
+        fili-im status >/dev/null 2>&1 || t 'Conversations is not running' ;;
     *) t 'unknown protocol' ;;
     esac
 }
@@ -111,9 +118,12 @@ bt_running() { [ -r "$PIDF" ] && [ "$(cat "/proc/$(cat "$PIDF")/comm" 2>/dev/nul
 
 case "$1" in
 protocols)
-    for p in airdrop:AirDrop bluetooth:Bluetooth localsend:LocalSend; do
-        id="${p%%:*}"; r="$(why "$id")"
-        jq -nc --arg id "$id" --arg label "${p#*:}" --arg why "$r" '{ id: $id, label: $label, available: ($why == ""), why: $why }'
+    list="airdrop:AirDrop bluetooth:Bluetooth localsend:LocalSend"
+    [ "$2" = --apps ] && list="mail:Facteur im:Conversations $list"
+    for p in $list; do
+        id="${p%%:*}"; r="$(why "$id")"; direct=false; [ "$id" = mail ] && direct=true
+        jq -nc --arg id "$id" --arg label "${p#*:}" --arg why "$r" --argjson direct "$direct" \
+            '{ id: $id, label: $label, available: ($why == ""), why: $why, direct: $direct }'
     done | jq -sc .
     ;;
 peers)
@@ -137,6 +147,9 @@ peers)
         # 2 s multicast scan; the tool announces itself as "lsend-scanner" to the others, hence this preference.
         if ls_running; then peers="$(lsend peers --json 2>/dev/null)"; else peers="$(lsend scan --json -d 2 2>/dev/null)"; fi
         printf '%s' "${peers:-[]}" | jq -c --arg me "$ME" '[.[] | select(.alias != $me and .alias != "lsend-scanner") | { id: .ip, name: .alias }]' ;;
+    im)
+        # The most recent conversations (pinned first), archived ones left out
+        fili-im chats --json --limit 40 2>/dev/null | jq -c '[.[] | select(.archived | not) | { id: (.id | tostring), name: .title }]' 2>/dev/null || echo '[]' ;;
     *) echo '[]' ;;
     esac
     ;;
@@ -158,11 +171,17 @@ send | send-files)
         [ "$skipped" -eq 0 ] || notify "$(t '%s item(s) not sent: only files can be sent, not folders' "$skipped")"
     fi
     [ "$#" -gt 0 ] || exit 0
+    # Facteur: a new message with the files attached, the user writes it and sends it
+    if [ "$proto" = mail ]; then
+        for f in "$@"; do set -- "$@" --attach "$f"; shift; done
+        exec fili-mail "$@"
+    fi
     status "$(t 'Sending to %s…' "$name")"
     case "$proto" in
     airdrop) omdrop send "$@" "$name" ;;
     bluetooth) bt_send "$id" "$@" ;;
     localsend) ls_send "$id" "$name" "$@" ;;
+    im) for f in "$@"; do set -- "$@" --file "$f"; shift; done; fili-im send "$id" "$@" >/dev/null ;;
     esac
     if [ $? -eq 0 ]; then status_end "$(t 'Sent to %s' "$name")" ✓; else status_end "$(t 'Sending to %s failed' "$name")" ✕; exit 1; fi
     ;;
@@ -229,5 +248,5 @@ receive-info)
 received)
     fili-receive received "${2:-20}" 2>/dev/null || echo '[]'
     ;;
-*) echo "usage: fili-share protocols | peers PROTO | send PROTO ID NAME | send-files PROTO ID NAME FILE... | receive PROTO on|off|status | receive-info | received [N]" >&2; exit 2 ;;
+*) echo "usage: fili-share protocols [--apps] | peers PROTO | send PROTO ID NAME | send-files PROTO ID NAME FILE... | receive PROTO on|off|status | receive-info | received [N]" >&2; exit 2 ;;
 esac

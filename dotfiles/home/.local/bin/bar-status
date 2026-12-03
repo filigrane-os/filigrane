@@ -1,5 +1,5 @@
 #!/bin/sh
-# Bar indicators (JSON, protocol of the custom Waybar modules): mic | night | rec | idle | batwatch. Refreshed by signal (click) or by interval.
+# Bar indicators (JSON, protocol of the custom Waybar modules): mic | night | rec | idle | batwatch | charger warn|close. Refreshed by signal (click) or by interval.
 # CPU, memory, temperature, disk, network, incoming SSH, airplane mode and VPN: bar-stats (apps/bar-stats, Rust, resident).
 # Messages in English, translated by lib/i18n/<language>.sh (see lib/i18n.sh)
 FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
@@ -39,24 +39,66 @@ case "$1" in
         else
             printf '{"text":"\\uf0f4","class":"active","tooltip":"%s"}\n' "$(t 'Kept awake: no auto lock (click: turn back on)')"
         fi ;;
+    charger)
+        # Run by bar-stats: the battery drains although the charger is plugged in (warn), then unplugged (close)
+        f="${XDG_RUNTIME_DIR:-/tmp}/charger-notified"
+        id="$(cat "$f" 2>/dev/null)"
+        case "$id" in *[!0-9]*) id= ;; esac
+        if [ "$2" = warn ]; then
+            notify-send -p ${id:+-r "$id"} -a fili-battery -u critical "$(t 'Charger too weak')" \
+                "$(t 'The battery drains while plugged in: try another charger, cable or port')" > "$f"
+        else
+            [ -z "$id" ] || gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+                --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null 2>&1
+            rm -f "$f"
+        fi ;;
     batwatch)
         # Run by bar-stats (below 10% on battery, then once when the charger returns); output ignored.
-        # Low battery alert (<=10%, stays until closed), then a clean power off (<=1%) after 1 min unless the charger is plugged in,
+        # Low battery alert (<=10%, stays until closed or until the charger is plugged in), then a clean power off (<=2%) after 1 min unless the charger is plugged in,
         # once per discharge; nothing displayed. No suspend: in S3 the battery would finish draining (hard cut).
         printf '{"text":""}\n'
-        b=/sys/class/power_supply/BAT0; [ -r "$b/capacity" ] || exit 0
+        b="${FILI_BAT:-/sys/class/power_supply/BAT0}"; [ -r "$b/capacity" ] || exit 0
+        # Same level as the fili-bar: now / full (current full capacity), the kernel "capacity" (relative to the design
+        # capacity on some firmwares) only as the fallback
+        level="$(cat "$b/capacity")"
+        for k in charge energy; do
+            [ -r "$b/${k}_now" ] && [ -r "$b/${k}_full" ] || continue
+            now="$(cat "$b/${k}_now")"; full="$(cat "$b/${k}_full")"
+            [ "$full" -gt 0 ] 2>/dev/null || continue
+            level=$(( (200 * now + full) / (2 * full) )); [ "$level" -le 100 ] || level=100
+            break
+        done
         f="${XDG_RUNTIME_DIR:-/tmp}/battery-notified"
-        if [ "$(cat "$b/status")" = "Discharging" ] && [ "$(cat "$b/capacity")" -le 10 ]; then
-            [ -e "$f" ] || { notify-send -a fili-battery -u critical "$(t 'Low battery')" "$(t '%s%%: plug in the charger' "$(cat "$b/capacity")")"; : > "$f"; }
-            if [ "$(cat "$b/capacity")" -le 1 ] && [ ! -e "$f.off" ]; then
-                : > "$f.off"
-                notify-send -u critical -t 60000 "$(t 'Critical battery: power off in 1 min')" "$(t 'Plug in the charger to cancel')"
-                setsid -f sh -c '
-                    sleep 60
-                    if [ "$(cat '"$b"'/status)" = "Discharging" ]; then sync; sudo -n poweroff
-                    else rm -f '"$f.off"'; notify-send "$1" "$2"; fi' sh "$(t 'Power off cancelled')" "$(t 'Charger plugged in')" >/dev/null 2>&1
-            fi
-        else
-            rm -f "$f" "$f.off"
+        # Keyed on the charger being there, not on the status alone: with a charger too weak for the load, the status
+        # flips between Charging and Discharging every few seconds, which closed and sent the alert again each time
+        plugged=0
+        for ac in ${FILI_AC:-/sys/class/power_supply/*}; do
+            [ -r "$ac/online" ] || continue
+            [ -n "${FILI_AC:-}" ] || [ "$(cat "$ac/type" 2>/dev/null)" = Mains ] || continue
+            [ "$(cat "$ac/online")" = 1 ] && plugged=1
+        done
+        status="$(cat "$b/status")"
+        # A weak charger does not stop the battery from draining: the power off still applies
+        if [ "$status" = "Discharging" ] && [ "$level" -le 2 ] && [ ! -e "$f.off" ]; then
+            : > "$f.off"
+            notify-send -u critical -t 60000 "$(t 'Critical battery: power off in 1 min')" "$(t 'Plug in the charger to cancel')"
+            setsid -f sh -c '
+                sleep 60
+                if [ "$(cat '"$b"'/status)" = "Discharging" ]; then sync; sudo -n poweroff
+                else rm -f '"$f.off"'; notify-send "$1" "$2"; fi' sh "$(t 'Power off cancelled')" "$(t 'Charger plugged in')" >/dev/null 2>&1
+        fi
+        [ "$level" -le 2 ] || rm -f "$f.off"
+        if [ "$plugged" = 0 ] && [ "$status" = "Discharging" ] && [ "$level" -le 10 ]; then
+            # The id of the alert is kept, to close it once the charger is plugged in
+            [ -e "$f" ] || notify-send -p -a fili-battery -u critical "$(t 'Low battery')" "$(t '%s%%: plug in the charger' "$level")" > "$f"
+        elif [ "$plugged" = 1 ] || [ "$level" -gt 10 ]; then
+            # Charger plugged in (or charged again): the low battery alert, kept until closed, goes away
+            id="$(cat "$f" 2>/dev/null)"
+            case "$id" in
+                ''|*[!0-9]*) ;;
+                *) gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+                       --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null 2>&1 ;;
+            esac
+            rm -f "$f"
         fi ;;
 esac

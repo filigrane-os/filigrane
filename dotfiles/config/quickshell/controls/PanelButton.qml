@@ -1,11 +1,14 @@
 // Clickable row of the fili-panel: glyph, label, detail on the right; hover = nuit3 background, sel = voile
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Widgets
 import qs
 
 Rectangle {
     id: btn
     property string glyph
+    // Image shown in place of the glyph (system tray icons)
+    property string icon
     property string label
     property string detail
     property bool sel: false
@@ -31,6 +34,12 @@ Rectangle {
     RowLayout {
         anchors { fill: parent; leftMargin: FiliTheme.space2; rightMargin: FiliTheme.space2 }
         spacing: FiliTheme.space2
+        IconImage {
+            visible: btn.icon !== ""
+            source: btn.icon
+            implicitSize: 16
+            Layout.preferredWidth: 18
+        }
         Text {
             visible: btn.glyph !== ""
             text: btn.glyph

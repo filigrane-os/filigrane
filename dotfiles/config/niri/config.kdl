@@ -115,9 +115,14 @@ input {
 }
 
 // Settings that influence how windows are positioned and sized.
-// Vue d'ensemble (Mod+O): fond nuit profond (brand.md)
+// Overview (Mod+O): deep night backdrop (brand.md)
 overview {
     backdrop-color "#181d25"
+}
+
+// niri's own window switcher (thumbnails) is off: Mod+Tab / Alt+Tab open the fili-switcher (icons, FiliSwitcher.qml)
+recent-windows {
+    off
 }
 
 // No hot corner: moving the mouse to the top-left corner must not open the Overview (Mod+O does).
@@ -305,6 +310,8 @@ environment {
 // must know which display to use: the D-Bus session is created before niri.
 spawn-at-startup "dbus-update-activation-environment" "WAYLAND_DISPLAY" "XDG_CURRENT_DESKTOP" "XDG_SESSION_TYPE" "DISPLAY" "LANG"
 spawn-at-startup "pipewire"
+// Restarts wireplumber, pipewire-pulse or pipewire when one stops (nothing else would: no systemd), see fili-audio-guard
+spawn-at-startup "sh" "-c" "exec $HOME/.local/bin/fili-audio-guard"
 // Speaker DSP settings (sound-tune), applied again when the filter appears
 spawn-at-startup "sh" "-c" "$HOME/.local/bin/sound-tune --apply"
 // fili-shell (Quickshell, ~/.config/quickshell): fili-bar, fili-notification and fili-launcher in one process.
@@ -342,6 +349,8 @@ switch-events {
 // Clipboard history for the menu (cliphist), text and images
 spawn-sh-at-startup "wl-paste --type text --watch cliphist store"
 spawn-sh-at-startup "wl-paste --type image --watch cliphist store"
+// Keep the clipboard when the app it was copied from closes (wl-clip-persist; the primary selection stays as is)
+spawn-sh-at-startup "wl-clip-persist --clipboard regular"
 
 // To run a shell command (with variables, pipes, etc.), use spawn-sh-at-startup:
 // spawn-sh-at-startup "qs -c ~/source/qs/MyAwesomeShell"
@@ -528,7 +537,14 @@ binds {
     // Keyboard backlight (Mac T2: apple::kbd_backlight); no effect if it does not exist
     XF86KbdBrightnessUp   allow-when-locked=true { spawn "brightnessctl" "-d" "*kbd_backlight" "set" "+10%"; }
     XF86KbdBrightnessDown allow-when-locked=true { spawn "brightnessctl" "-d" "*kbd_backlight" "set" "10%-"; }
-    Mod+Tab hotkey-overlay-title="Windows: go to" { spawn-sh "$HOME/.local/bin/menu windows"; }
+    // Window switcher (fili-switcher), as on macOS and Windows: hold Mod (or Alt), press Tab to walk the windows from the
+    // most recently used, release to go there; Shift goes back, Escape cancels. Mod+` walks the current application only.
+    Mod+Tab hotkey-overlay-title="Windows: switch (hold Mod, Tab, release)" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher next"; }
+    Mod+Shift+Tab hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher prev"; }
+    Alt+Tab hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher next"; }
+    Alt+Shift+Tab hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher prev"; }
+    Mod+grave hotkey-overlay-title="Windows: switch within the application" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher next app"; }
+    Mod+Shift+grave hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher prev app"; }
     // Taskbar (Quai): every window has a number (shown in the bar). Hold Mod+Alt, type the number, release to go there
     // (fili-shell taskbar N: a digit starts or continues the number; TaskbarHint reads the release)
     Mod+Alt+1 hotkey-overlay-title="Windows: go to by number (hold Mod+Alt, type it)" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 1"; }
@@ -566,6 +582,7 @@ binds {
     Mod+Alt+KP_Insert hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 0"; }
     Mod+B hotkey-overlay-title="Notifications: on/off" { spawn-sh "$HOME/.local/bin/fili-shell notification dnd toggle"; }
     Mod+Shift+B hotkey-overlay-title="Notifications: close all" { spawn-sh "$HOME/.local/bin/fili-shell notification dismiss-all"; }
+    Mod+Alt+B hotkey-overlay-title="Notifications: open the newest (copies a code)" { spawn-sh "$HOME/.local/bin/fili-shell notification act"; }
     Mod+Shift+Space hotkey-overlay-title="Shortcuts help" { spawn-sh "$HOME/.local/bin/menu keys"; }
     // Display: 1% steps, Shift for a fine step of 30 units (~0.17%, max 17777)
     XF86MonBrightnessUp allow-when-locked=true { spawn-sh "brightnessctl -q -d intel_backlight set +1%; $HOME/.local/bin/fili-shell bar refresh 23"; }
@@ -778,6 +795,8 @@ binds {
     // since it will switch twice upon pressing the hotkey (once by xkb, once by niri).
     // Mod+Space       { switch-layout "next"; }
     // Mod+Shift+Space { switch-layout "prev"; }
+    // Next keyboard layout (XKB_LAYOUT with several layouts), also on the lock screen to type the password (allow-when-locked only takes spawn binds).
+    Mod+Alt+Space allow-when-locked=true hotkey-overlay-title="Keyboard: next layout" { spawn "niri" "msg" "action" "switch-layout" "next"; }
 
     // Screenshots (niri's built-in tool, 0 MB). Saved in ~/Screenshots (local, outside any cloud-synced folder) and copied to the clipboard.
     // Alternatives without a Print key (Mac keyboards): Mod+Shift+3 screen, 4 area, 5 interface.
@@ -789,6 +808,10 @@ binds {
     Print { screenshot; }
     Ctrl+Print { screenshot-screen; }
     Alt+Print { screenshot-window; }
+    // Screenshot then markup: niri's area tool, then the picture opens in Épreuve (arrows, text, blur; Ctrl+C copies it back,
+    // Ctrl+S saves it in the screenshot folder)
+    Mod+Shift+6 hotkey-overlay-title="Screenshot and mark it up" { spawn "fili-preview" "--shot"; }
+    Shift+Print hotkey-overlay-title="Screenshot and mark it up" { spawn "fili-preview" "--shot"; }
 
     // Applications such as remote-desktop clients and software KVM switches may
     // request that niri stops processing the keyboard shortcuts defined here
@@ -799,6 +822,8 @@ binds {
     // The allow-inhibiting=false property can be applied to other binds as well,
     // which ensures niri always processes them, even when an inhibitor is active.
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+    // Force Quit Applications (like Cmd+Option+Esc on the Mac): running applications and the fili-shell, killed after a confirmation
+    Mod+Alt+Escape allow-inhibiting=false hotkey-overlay-title="Force Quit Applications" { spawn-sh "$HOME/.local/bin/fili-shell forcequit"; }
 
     // The quit action will show a confirmation dialog to avoid accidental exits.
     Mod+Shift+E { quit; }
@@ -824,7 +849,7 @@ debug {
     dbus-interfaces-in-non-session-instances
 }
 
-// Layers: keyboard layout generated by bootstrap.sh, light/dark mode colors written by fili-theme, then
+// Layers: keyboard layout generated by bootstrap.sh, colours and borders of the theme written by fili-theme, then
 // personal settings (users/<login>/dotfiles/config/niri/local.kdl). Missing = ignored. Settings included after
 // override the earlier ones.
 include optional=true "keyboard.kdl"

@@ -1,7 +1,11 @@
 #!/bin/sh
 # Opens a terminal window: Aéroport (fili-term), or foot while it is not installed.
-# Usage: fili-terminal [--app-id ID] [--title TITLE|-T TITLE] [--hold] [-e COMMAND [ARGS...]]
+# Usage: fili-terminal [--app-id ID] [--title TITLE|-T TITLE] [--hold] [--sober] [-e COMMAND [ARGS...]]
+# --sober: no header, footer or sidebar (Aéroport only; foot has none, so it is dropped there)
 # Both terminals understand these options, so scripts name neither of them.
 t="$(command -v fili-term || echo "$HOME/.local/bin/fili-term")"
-[ -x "$t" ] || t=foot
+if [ ! -x "$t" ]; then
+    t=foot
+    for a; do shift; [ "$a" = --sober ] || set -- "$@" "$a"; done
+fi
 exec "$t" "$@"

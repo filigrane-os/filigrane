@@ -1,0 +1,60 @@
+# Contraste: high contrast for low vision or a bright room. Pure black and white, strong borders, bolder emphasis,
+# slightly larger small text. Format: docs/themes.md.
+[meta]
+name = "Contraste"
+description = "High contrast, for legibility"
+author = "Filigrane"
+modes = ["dark", "light"]
+accent = "jaune"
+
+[theme]
+border_width = 2
+weight_accent = 700
+size_small = 13
+size_label = 12
+
+[theme.dark]
+background = "#000000"
+background_deep = "#000000"
+surface = "#121212"
+surface_hover = "#262626"
+surface_active = "#3a3a3a"
+border = "#9a9a9a"
+muted = "#a0a0a0"
+text_secondary = "#e0e0e0"
+text = "#ffffff"
+warning = "#ffd866"
+danger = "#ff8080"
+success = "#7ee08a"
+
+[theme.light]
+background = "#ffffff"
+background_deep = "#ffffff"
+surface = "#f0f0f0"
+surface_hover = "#e0e0e0"
+surface_active = "#c8c8c8"
+border = "#595959"
+muted = "#595959"
+text_secondary = "#262626"
+text = "#000000"
+warning = "#6b4f00"
+danger = "#a10000"
+success = "#1e6b2c"
+
+[theme.accents]
+jaune = ["#ffd866", "#ffe599", "#5c4400", "#3d2d00"]
+
+[terminal.dark]
+foreground = "#ffffff"
+background = "#000000"
+selection_foreground = "#ffffff"
+selection_background = "#3a3a3a"
+
+[terminal.light]
+foreground = "#000000"
+background = "#ffffff"
+selection_foreground = "#000000"
+selection_background = "#c8c8c8"
+
+[niri]
+focus_ring_width = 3

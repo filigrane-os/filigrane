@@ -30,10 +30,13 @@ right = ["resources", "audio", "keyboard", "notifications", "clock", "power"]
 # enabled = false     # false removes the module (also from the lists above)
 # display = "icon"    # "both" (default), "icon" (the icon alone) or "value" (the value alone)
 # tray = "idle"       # drawer: "never" (default, always in the bar), "idle" (in the bar only while it has something to
-#                     # say, in the drawer at rest) or "always" (only in the open drawer)
+#                     # say, in the drawer at rest) or "always" (only in the drawer panel)
 # show = "always"     # "active" (default, hidden while empty) or "always"
 # compact_at = 2      # squeeze level (1-4) from which the module shows its compact form (icon alone, clock without the date)
 # drawer_at = 3       # squeeze level from which the module moves into the drawer (0 = never)
+# World clock, in the calendar of the clock: time zones (ZONE or ZONE=Label), with the day and the gap with here
+# [modules.clock]
+# world = ["America/New_York=New York", "Asia/Tokyo"]
 
 # The taskbar: every window of a screen, grouped by workspace (docs/bar.md, "The taskbar").
 # [taskbar]

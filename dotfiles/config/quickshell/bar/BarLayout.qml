@@ -15,7 +15,7 @@ pragma Singleton
 //   order = 5
 //   enabled = false
 //   display = "icon"       # "both" (default) | "icon" | "value"
-//   tray = "idle"          # drawer: "never" (default) | "idle" (in the drawer at rest) | "always" (only in the open drawer)
+//   tray = "idle"          # drawer: "never" (default) | "idle" (in the drawer at rest) | "always" (only in the drawer panel)
 //   show = "always"        # "active" (default: hidden while it has nothing to show) | "always"
 // A manifest can also give compact_at = N (squeeze level at which the module shows its compact form: icon alone, clock
 // without the date) and drawer_at = N (level at which it moves into the drawer). The bar raises its squeeze level one
@@ -130,6 +130,12 @@ Singleton {
     // Next level of a bar: `right` = width of its right row at the current level, `avail` = width the row may use,
     // `seen[l]` = width of the right row last measured at level l (to know what a lower level needs before going back)
     // (max: the highest level, the taskbar has fewer)
+    // Width of the right row measured at a level, remembered
+    function remember(seen, level, right) {
+        const s = (seen ?? []).slice();
+        s[level] = right;
+        return s;
+    }
     function nextLevel(level, avail, right, seen, max) {
         if (right > avail && level < (max ?? maxLevel))
             return level + 1;
@@ -187,5 +193,72 @@ Singleton {
             return Qt.resolvedUrl("ScriptModule.qml");
         const type = name.split("-").map(s => s.charAt(0).toUpperCase() + s.slice(1)).join("");
         return Qt.resolvedUrl("modules/" + name + "/" + type + "Module.qml");
+    }
+    // Live modules, for `fili-bar check` and the tests: every BarSlot of every bar registers here (a plain list, not
+    // bound to anything)
+    property var slots: []
+    function attach(slot) {
+        slots.push(slot);
+    }
+    function detach(slot) {
+        const i = slots.indexOf(slot);
+        if (i >= 0)
+            slots.splice(i, 1);
+    }
+    // Modules resting in the drawer (tray "idle" or "always") that take no place in the bar, one per name: what the
+    // drawer panel lists, so that an element is either in the bar or in the panel
+    function resting() {
+        const out = {};
+        for (const s of slots) {
+            const m = s.item;
+            if (m && m.trayMode !== "never" && m.implicitWidth <= 0)
+                out[s.modelData] = m;
+        }
+        return Object.keys(out).sort().map(n => ({ name: n, title: setting(n, "title", n), item: out[n] }));
+    }
+    // What is wrong with one module of a bar ("" = nothing): not loaded, no data from bar-stats, empty while it must
+    // show, or a text with no room
+    function problem(slot) {
+        const m = slot.item;
+        if (!m)
+            return slot.status === Loader.Loading ? "" : "not loaded (QML error, see the log of the shell)";
+        if (m.stat && FiliShell.stats[m.stat] === undefined)
+            return "no data from bar-stats (stat " + m.stat + ")";
+        if (m.hideEmpty === false && m.text === "" && (m.stat || m.cmd))
+            return "empty";
+        if (m.visible && typeof m.text === "string" && m.text !== "" && m.implicitWidth <= 0)
+            return "no width";
+        return "";
+    }
+    // fili-shell bar check REPLY (fili-bar check)
+    Connections {
+        target: FiliShell
+        function onCommand(target, action, args) {
+            if (target === "bar" && action === "check")
+                FiliShell.reply(args[0], JSON.stringify(layout.report()));
+        }
+    }
+    // State of every bar: its modules (row, shown, width, text, problem) and the feed of bar-stats
+    function report() {
+        const now = Date.now();
+        const mods = slots.map(s => {
+            const m = s.item;
+            return {
+                screen: s.bar?.screen?.name ?? "",
+                name: s.modelData,
+                side: left.indexOf(s.modelData) >= 0 ? "left" : "right",
+                loaded: !!m,
+                shown: !!m && m.visible && m.implicitWidth > 0,
+                width: m ? Math.round(m.implicitWidth) : 0,
+                text: m && typeof m.text === "string" ? m.text : "",
+                tray: m ? m.trayMode : "",
+                problem: problem(s)
+            };
+        });
+        return {
+            feed: { age: FiliShell.feedAge(now), stale: FiliShell.feedAge(now) > FiliShell.staleAfter, restarts: FiliShell.restarts },
+            expected: { left: left, right: right },
+            modules: mods
+        };
     }
 }

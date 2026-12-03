@@ -5,8 +5,10 @@
 # commands without a reply are ignored.
 # Usage:
 # fili-shell bar refresh N...                       refreshes the fili-bar modules (ex-`pkill -RTMIN+N waybar`)
+# fili-shell bar check                             state of the modules of the running bars, as JSON (code 1 without a reply in 5 s)
 # fili-shell notification dnd on|off|toggle         do not disturb
 # fili-shell notification dismiss-all | dismiss SUMMARY | center (opens/closes the fili-notification-center)
+# fili-shell notification act                       newest bubble: copies its code, else what a click does
 # fili-shell panel network|audio|bluetooth|power|monitor|keyboard|display|close   opens/closes a fili-panel (under its module)
 # fili-shell panel toggle                           reopens the last fili-panel or closes (Mod+A, keyboard navigation)
 # fili-shell notification history                   history as JSON (fields of makoctl history -j)
@@ -21,8 +23,11 @@
 # fili-shell ai [ACTION]                          forwarded to the assistant (`fili-ai act ACTION`; Mod+Y is `fili-ai toggle`, which also notes the active application)
 # fili-shell settings [PAGE]                        opens/closes the Settings window (fili-settings), on page PAGE (display, language, power, files, about)
 # fili-shell about                                  opens/closes the "About" window (fili-about: Filigrane, system, machine)
+# fili-shell forcequit                              opens/closes the "Force Quit Applications" window (Mod+Alt+Escape)
 # fili-shell lang                                   re-reads the chosen language (fili-lang)
+# fili-shell clock                                  the time zone changed (fili-region): the clock of the bar takes it at once
 # fili-shell taskbar [hint|DIGIT]                    taskbar: type the number of a window (Mod+Alt+0..9), release the keys to go there
+# fili-shell switcher next|prev [app]               window switcher (Mod+Tab / Alt+Tab, hold and release); app: current application only
 # fili-shell reload                                 reloads the config
 D="${XDG_RUNTIME_DIR:-/tmp}"
 F="$D/fili-shell"
@@ -40,12 +45,17 @@ request() {
     cat "$r"
     rm -f "$r"
 }
-usage() { sed -n '6,24p' "$0" >&2; exit 2; }
+usage() { sed -n '6,31p' "$0" >&2; exit 2; }
 
 case "$1 $2" in
     "bar refresh") shift 2; send "bar refresh $*"; exit 0 ;;
+    # A reader that no longer copies the pipe (bar-stats lost) leaves the request unanswered: give up after 5 s
+    "bar check") [ -p "$F" ] && pgrep -x quickshell >/dev/null || exit 1
+        r="$(mktemp -u "$D/fili-shell.XXXXXX")"; mkfifo -m 600 "$r" || exit 1
+        send "bar check $r"
+        timeout 5 cat "$r"; rc=$?; rm -f "$r"; [ "$rc" = 0 ]; exit ;;
     "notification dnd") send "notification dnd ${3:-toggle}"; exit 0 ;;
-    "notification dismiss-all"|"notification center") send "$1 $2"; exit 0 ;;
+    "notification dismiss-all"|"notification center"|"notification act") send "$1 $2"; exit 0 ;;
     "notification dismiss") send "notification dismiss $(printf '%s' "$3" | tr '\n' ' ')"; exit 0 ;;
     "panel "*) send "panel $2"; exit 0 ;;
     "notification history") request "notification history"; exit ;;
@@ -53,12 +63,15 @@ case "$1 $2" in
     "appmenu "*) send "appmenu ${2:-toggle}"; exit 0 ;;
     "hotkeys "*) send "hotkeys toggle"; exit 0 ;;
     "about "*) send "about toggle"; exit 0 ;;
+    "forcequit "*) send "forcequit toggle"; exit 0 ;;
     "settings "*) send "settings${2:+ $2}"; exit 0 ;;
     # The assistant is an application of its own (fili-ai package): its commands are forwarded to it
     "ai "*) shift; [ $# -gt 0 ] || set -- toggle
         case "$1" in toggle | here | ask | show | hide) exec fili-ai "$@" ;; *) exec fili-ai act "$@" ;; esac ;;
     "lang "*) send "lang reload"; exit 0 ;;
+    "clock "*) send "clock sync"; exit 0 ;;
     "taskbar "*) send "taskbar ${2:-hint}"; exit 0 ;;
+    "switcher "*) send "switcher ${2:-next}${3:+ $3}"; exit 0 ;;
     "reload "*) send reload; exit 0 ;;
     "launcher "*) shift ;;
     *) usage ;;

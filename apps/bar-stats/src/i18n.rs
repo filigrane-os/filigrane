@@ -5,6 +5,7 @@
 use std::{collections::HashMap, env, fmt::Display, fs, sync::OnceLock};
 
 static CATALOG: OnceLock<HashMap<String, String>> = OnceLock::new();
+static FORMATS: OnceLock<HashMap<String, String>> = OnceLock::new();
 
 fn lang() -> String {
     // The tests expect the English texts of the code, whatever the language chosen by the user (the catalog
@@ -13,8 +14,7 @@ fn lang() -> String {
         return "en".into();
     }
     // Choice of the user (fili-lang), after FILI_LANG; the fili-shell restarts bar-stats when it changes
-    let state = env::var("XDG_STATE_HOME").unwrap_or_else(|_| format!("{}/.local/state", env::var("HOME").unwrap_or_default()));
-    let choice = fs::read_to_string(format!("{state}/filigrane/locale")).map(|s| s.trim().to_string()).unwrap_or_default();
+    let choice = fs::read_to_string(format!("{}/locale", state_dir())).map(|s| s.trim().to_string()).unwrap_or_default();
     let v = env::var("FILI_LANG")
         .ok()
         .filter(|v| !v.is_empty())
@@ -25,9 +25,36 @@ fn lang() -> String {
     if !l.is_empty() && l.chars().all(|c| c.is_ascii_lowercase()) { l } else { "en".into() }
 }
 
+fn state_dir() -> String {
+    let state = env::var("XDG_STATE_HOME").unwrap_or_else(|_| format!("{}/.local/state", env::var("HOME").unwrap_or_default()));
+    format!("{state}/filigrane")
+}
+
+// Language of the region formats (fili-region: "fr_CH.UTF-8" -> fr), None when the formats follow the language
+fn region() -> Option<String> {
+    if cfg!(test) {
+        return None;
+    }
+    let r = fs::read_to_string(format!("{}/region", state_dir())).unwrap_or_default();
+    let l: String = r.trim().chars().take_while(|c| !matches!(c, '_' | '.' | '@')).collect();
+    (!l.is_empty() && l.chars().all(|c| c.is_ascii_lowercase())).then_some(l)
+}
+
 fn catalog() -> &'static HashMap<String, String> {
-    CATALOG.get_or_init(|| {
-        let lang = lang();
+    CATALOG.get_or_init(|| load(&lang()))
+}
+
+// Catalog of the region (units, decimal separator): the language of the region when one is chosen, else the one of the
+// interface. The fili-shell restarts bar-stats when either changes.
+fn formats() -> &'static HashMap<String, String> {
+    FORMATS.get_or_init(|| match region() {
+        Some(r) if r != lang() => load(&r),
+        _ => catalog().clone(),
+    })
+}
+
+fn load(lang: &str) -> HashMap<String, String> {
+    {
         if lang == "en" {
             return HashMap::new();
         }
@@ -37,7 +64,12 @@ fn catalog() -> &'static HashMap<String, String> {
             format!("{config}/quickshell/i18n")
         });
         fs::read_to_string(format!("{dir}/{lang}.json")).map(|t| parse(&t)).unwrap_or_default()
-    })
+    }
+}
+
+// Unit symbol written the way of the region ("MiB" -> "Mio" in a French region)
+pub fn unit(s: &str) -> &str {
+    formats().get(s).map(String::as_str).unwrap_or(s)
 }
 
 // Flat JSON object {"key": "value", ...}; whatever is not a pair of strings is ignored
@@ -96,10 +128,10 @@ pub fn trf(s: &str, args: &[&dyn Display]) -> String {
     out
 }
 
-// Number with d decimals and the separator of the language ("@decimal" key of the catalog)
+// Number with d decimals and the separator of the region (else of the language) ("@decimal" key of the catalog)
 pub fn num(v: f64, d: usize) -> String {
     let s = format!("{v:.d$}");
-    match catalog().get("@decimal") {
+    match formats().get("@decimal") {
         Some(sep) => s.replacen('.', sep, 1),
         None => s,
     }

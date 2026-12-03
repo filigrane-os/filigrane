@@ -7,19 +7,61 @@ mkdir -p "$STATE"
 exec 9>"$STATE/lock"
 flock -n 9 || exit 0
 
+# Between two rounds (30 min), the default route is read every 30 s (no fork: /proc/net/route); when the network
+# comes back (offline -> online), the round starts at once, so a task that failed offline (update check, backup)
+# does not wait 30 min more. Settings for the tests: CRON_WATCH_ROUND, CRON_WATCH_STEP, CRON_WATCH_SETTLE (s),
+# CRON_WATCH_ROUTES (file).
+ROUND="${CRON_WATCH_ROUND:-1800}"
+STEP="${CRON_WATCH_STEP:-30}"
+SETTLE="${CRON_WATCH_SETTLE:-10}"
+ROUTES="${CRON_WATCH_ROUTES:-/proc/net/route}"
+
+# A default route exists (IPv4)
+online() {
+    local iface dest rest
+    while read -r iface dest rest; do
+        [ "$dest" = 00000000 ] && return 0
+    done <"$ROUTES"
+    return 1
+}
+
+# Waits for the next round, cut short when the network comes back (SETTLE: time for DNS and the like)
+wait_round() {
+    local left=$ROUND was=0
+    NET_BACK=0
+    online && was=1
+    while [ "$left" -gt 0 ]; do
+        sleep "$STEP"
+        left=$((left - STEP))
+        if online; then
+            [ "$was" = 0 ] && { sleep "$SETTLE"; NET_BACK=1; return; }
+            was=1
+        else
+            was=0
+        fi
+    done
+}
+
 # Tasks: one per line "name:interval in minutes:script:argument" in ~/.config/cron-watch/jobs.d/*
 # (one file per layer: 00-core for the distribution, then hardware and personal). Re-read at each round.
+# Interval "online": the task runs at the start and each time the network comes back, never in between.
 JOBS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/cron-watch/jobs.d"
+# First round = as if the network had just come back
+NET_BACK=1
 
 while :; do
     mapfile -t JOBS < <(cat "$JOBS_DIR"/* 2>/dev/null | sed -e 's/#.*//' -e '/^[[:space:]]*$/d')
     for job in "${JOBS[@]}"; do
         IFS=: read -r name every script arg <<<"$job"
         stamp="$STATE/$name.stamp"
+        if [ "$every" = online ]; then
+            [ "$NET_BACK" = 1 ] && PATH="$HOME/.local/bin:$PATH" "$script" $arg
+            continue
+        fi
         if [ ! -e "$stamp" ] || [ -n "$(find "$stamp" -mmin "+$every")" ]; then
             # ~/.local/bin first (dotfiles, compiled tools), then the PATH (fili-apps package in /usr/bin)
             PATH="$HOME/.local/bin:$PATH" "$script" $arg && touch "$stamp"
         fi
     done
-    sleep 1800
+    wait_round
 done

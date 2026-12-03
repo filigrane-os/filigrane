@@ -6,7 +6,8 @@
 
 - niri starts from `tty1` through `~/.zprofile` (`dbus-run-session niri`). To get a plain console instead: `touch ~/.no-niri`, or log in on `tty2` to `tty6`.
 - Auto-login on `tty1` is controlled by `AUTOLOGIN` (on in VMs, off on physical machines by default, see [configuration.md](configuration.md)).
-- `Mod+L` locks the screen (swaylock).
+- `Mod+L` locks the screen (fili-lock: password, keyboard layouts clickable with the mouse or `Mod+Alt+Space`; swaylock as a fallback).
+  Settings > Lock Screen adds other ways to unlock: a sign joining 4 to 9 of 3 x 3 dots (trackpad or mouse) and a fingerprint (`fprintd`, optional package, with a reader supported by libfprint; the Touch ID of T2 Macs is not reachable from Linux). The password always works and is the only way after a restart, after 5 failures and 48 hours after it was last typed (`fili-lock-auth`, `apps/fili-lock-auth`).
 
 ## Main shortcuts
 
@@ -16,11 +17,12 @@
 | `Mod+D` | Application launcher, most used first |
 | `Mod+Return` | Terminal (Aéroport, foot if not installed) |
 | `Mod+Y` | AI agent (`fili-ai`), see [ai-agent.md](ai-agent.md) |
-| `Mod+Tab` | Go to a window |
+| `Mod+Tab` / `Alt+Tab` | Window switcher, one icon per window (hold, Tab to walk recent windows, release to go) |
+| ``Mod+` `` | Same, windows of the current application only |
 | `Mod+O` | Overview of all workspaces |
 | `Mod+Q` | Close the window |
 | `Mod+Arrows` | Move the focus; with `Ctrl`, move the window; with `Shift`, change monitor |
-| `Mod+B`, `Mod+Shift+B` | Do-not-disturb on/off, dismiss all notifications |
+| `Mod+B`, `Mod+Shift+B`, `Mod+Alt+B` | Do-not-disturb on/off, dismiss all notifications, open the newest one (copies its verification code) |
 | `Mod+Ctrl+A`, `W`, `B`, `D` | Audio (wiremix), Wi-Fi (impala), Bluetooth (bluetui), displays panel (`Mod+P` also); the `Mod+Ctrl+P` key saves the display profile |
 | `Mod+Ctrl+P` | Save the current display layout as a profile |
 | `Super+Alt+S` | Screen reader (orca) on/off |
@@ -65,7 +67,7 @@ Built into niri, no extra software. Saved in `~/Screenshots` and copied to the c
 
 ## Background tasks
 
-There is no cron daemon. `cron-watch`, started by niri, is a sleeping shell (~3 MB) that runs periodic jobs from `~/.config/cron-watch/jobs.d/` and catches up after a reboot. `watch-void` notifies when xbps updates are available (every 6 hours).
+There is no cron daemon. `cron-watch`, started by niri, is a sleeping shell (~3 MB) that runs periodic jobs from `~/.config/cron-watch/jobs.d/` and catches up after a reboot. `watch-void` notifies when xbps updates are available (every 6 hours), restricted packages built with xbps-src included (`fili-restricted check`; the update of the bar runs `fili-restricted update` after `xbps-install -Su`).
 
 ## Packages
 

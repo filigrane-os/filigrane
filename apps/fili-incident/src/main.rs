@@ -5,7 +5,7 @@
 //
 // fili-incident list [--all]       incidents (the ones still to look at; --all adds ignored and reported)
 // fili-incident show ID            one incident: what happened and the last lines of the log
-// fili-incident notify ID          notification "<app> had a problem" with the buttons of the handler (e.g. Ask Lia), Report… and Ignore (waits for the answer)
+// fili-incident notify ID          notification "<app> had a problem" with the buttons of the handler (e.g. Ask Lia), Copy, Report… and Ignore (waits for the answer)
 // fili-incident ask ID             asks the assistant (the first incident handler) to look at it; none installed: says so
 // fili-incident handlers           the installed incident handlers
 // fili-incident check ID           is it already on GitHub? (public search by signature, no account needed)
@@ -230,6 +230,12 @@ fn copy(text: &str) {
         }
         let _ = c.wait();
     }
+}
+
+// What the Copy button puts in the clipboard: the application and the whole error, with the private details removed
+// (it is usually pasted somewhere else)
+fn error_text(incident: &Value) -> String {
+    format!("{} {}: {}", text(incident, "app"), text(incident, "version"), redact(text(incident, "message")))
 }
 
 fn submit(id: &str, yes: bool) -> Result<(), String> {
@@ -500,7 +506,7 @@ fn notify(id: &str) -> Result<(), String> {
     announce(id);
     let title = format!("{} had a problem", text(&incident, "app"));
     let body = shorten(&redact(first_line(text(&incident, "message"))), 140);
-    // The buttons: the assistant's (when a handler is installed), then Report and Ignore. --wait: notify-send stays until a
+    // The buttons: the assistant's (when a handler is installed), then Copy, Report and Ignore. --wait: notify-send stays until a
     // button is pressed and prints its identifier
     let mut cmd = Command::new("notify-send");
     cmd.args(["--wait", "-a", text(&incident, "app")]);
@@ -508,13 +514,17 @@ fn notify(id: &str) -> Result<(), String> {
         cmd.args(["-A", &format!("ask={}", h.label)]);
     }
     let out = cmd
-        .args(["-A", "report=Report…", "-A", "ignore=Ignore", &title, &body])
+        .args(["-A", "copy=Copy", "-A", "report=Report…", "-A", "ignore=Ignore", &title, &body])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
         .map_err(|e| format!("notify-send: {e}"))?;
     match String::from_utf8_lossy(&out.stdout).trim() {
         "ask" => ask(id),
+        "copy" => {
+            copy(&error_text(&incident));
+            Ok(())
+        }
         "report" => submit(id, false),
         "ignore" => {
             set_state(id, "ignored", None);
@@ -663,6 +673,12 @@ mod tests {
         assert!(body.contains("Fixes #7") && body.contains("fili-incident:abc123") && !body.contains(&home()), "{body}");
         let (title, _) = pr_text(&incident, None, "", None);
         assert_eq!(title, "Fix: boom");
+    }
+
+    #[test]
+    fn the_copied_error_is_whole_and_hides_the_home_folder() {
+        let incident = json!({ "app": "fili-file", "version": "v1.0.0", "message": format!("boom\nat {}/x.rs", home()) });
+        assert_eq!(error_text(&incident), "fili-file v1.0.0: boom\nat ~/x.rs");
     }
 
     #[test]

@@ -1,0 +1,88 @@
+#!/bin/sh
+# Restricted packages (packages/restricted.txt of the distribution and of the personal layer): built locally
+# with xbps-src (licence without binary redistribution), so `xbps-install -Su` never updates them.
+#
+#   fili-restricted check [--refresh]   prints "PKG INSTALLED -> AVAILABLE" for each outdated package
+#   fili-restricted update              updates the void-packages clone, rebuilds and installs the outdated ones
+#
+# The available version is read from the template of void-packages master (one small HTTP request per package,
+# cached 6 hours in ~/.cache/filigrane/restricted/). Not installed packages are bootstrap.sh's job.
+# Messages in English, translated by lib/i18n/<language>.sh (see lib/i18n.sh)
+FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
+# shellcheck source=/dev/null disable=SC2059
+if [ -r "$FILI_LIB/i18n.sh" ]; then . "$FILI_LIB/i18n.sh"; else t() { _t=$1; shift; printf -- "$_t" "$@"; }; fi
+ROOT="${FILI_ROOT:-$(cd "$FILI_LIB/.." 2>/dev/null && pwd)}"
+VOID_PACKAGES="${VOID_PACKAGES:-$HOME/Projects/void-packages}"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/filigrane/restricted"
+TEMPLATE_URL="https://raw.githubusercontent.com/void-linux/void-packages/master/srcpkgs"
+MAX_AGE=360   # minutes
+say() { printf '%s\n' "$(t "$@")"; }
+
+lists() {
+    echo "$ROOT/packages/restricted.txt"
+    layer="$(cat "$ROOT/.user-layer" 2>/dev/null)"
+    case $layer in '' | none | auto) ;; *) echo "$ROOT/users/$layer/packages/restricted.txt" ;; esac
+}
+packages() {
+    for f in $(lists); do
+        [ -f "$f" ] && sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$f" | grep -v '^$'
+    done | sort -u
+}
+
+# available PKG: VERSION_REVISION of the template on void-packages master (cached), empty if unknown
+available() {
+    c="$CACHE/$1"
+    if [ "$refresh" = 1 ] || [ -z "$(find "$c" -mmin -$MAX_AGE 2>/dev/null)" ]; then
+        tpl="$(curl -fsS --max-time 10 "$TEMPLATE_URL/$1/template" 2>/dev/null)" || { cat "$c" 2>/dev/null; return; }
+        v="$(printf '%s\n' "$tpl" | sed -n 's/^version=//p' | head -1)"
+        r="$(printf '%s\n' "$tpl" | sed -n 's/^revision=//p' | head -1)"
+        case $v$r in '' | *[!A-Za-z0-9._+~]*) cat "$c" 2>/dev/null; return ;; esac   # not a literal version
+        mkdir -p "$CACHE" && echo "${v}_$r" > "$c"
+    fi
+    cat "$c" 2>/dev/null
+}
+
+# outdated: "PKG INSTALLED AVAILABLE" per line
+outdated() {
+    for p in $(packages); do
+        cur="$(xbps-query -p pkgver "$p" 2>/dev/null)"; cur="${cur#"$p"-}"
+        [ -n "$cur" ] || continue
+        new="$(available "$p")"
+        [ -n "$new" ] || continue
+        xbps-uhelper cmpver "$cur" "$new" >/dev/null 2>&1
+        [ $? = 255 ] && echo "$p $cur $new"
+    done
+}
+
+update() {
+    list="$(outdated)"
+    if [ -z "$list" ]; then say 'Restricted packages: up to date'; return 0; fi
+    [ -x "$VOID_PACKAGES/xbps-src" ] || { say 'No void-packages clone in %s (run bootstrap.sh)' "$VOID_PACKAGES" >&2; return 1; }
+    cd "$VOID_PACKAGES" || return 1
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        say 'Local changes in %s: templates not updated' "$VOID_PACKAGES" >&2
+    else
+        git fetch -q --depth 1 origin master && git reset -q --hard FETCH_HEAD \
+            || say 'Updating %s failed (network?)' "$VOID_PACKAGES" >&2
+    fi
+    rc=0
+    for p in $(printf '%s\n' "$list" | awk '{print $1}'); do
+        say 'Building %s' "$p"
+        ./xbps-src pkg "$p" || { say 'Build of %s failed' "$p" >&2; rc=1; continue; }
+        repos=""
+        for d in $(find "$VOID_PACKAGES/hostdir/binpkgs" -name '*-repodata' -printf '%h\n' | sort -u); do
+            repos="$repos --repository=$d"
+        done
+        # shellcheck disable=SC2086
+        sudo xbps-install -yu $repos "$p" || { say 'Installing %s failed' "$p" >&2; rc=1; continue; }
+        rm -f "$CACHE/$p"
+    done
+    return $rc
+}
+
+refresh=0
+case $1 in
+    check) [ "$2" = --refresh ] && refresh=1; outdated | awk '{print $1, $2, "->", $3}' ;;
+    update) refresh=1; update ;;
+    *) say 'usage: fili-restricted check [--refresh] | update' >&2; exit 2 ;;
+esac

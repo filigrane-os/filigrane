@@ -43,15 +43,29 @@ BarModule {
     property string title
     // Card read on hover (replaces the text of the script), see BarHover
     property string tipInfo
+    property int tipEvery: 0
     property bool pending: false
 
     // Drawer (trayMode): "idle" shows the module in the bar only while it is in use (not in the "idle" class)
-    readonly property bool inDrawer: trayMode === "never" || BarState.trayOpen || (trayMode === "idle" && cls !== "idle")
+    readonly property bool inDrawer: trayMode === "never" || (trayMode === "idle" && cls !== "idle")
     visible: !(hideEmpty && text === "") && inDrawer
     readonly property bool vertical: FiliTheme.barVertical
     // On a column the icon sits above the value (and the tag above both), and the module is as wide as the bar
     implicitWidth: !visible ? 0 : vertical ? FiliTheme.barWidth : Math.max(FiliTheme.isIcon(mod.text) ? FiliTheme.iconCell : 0, content.implicitWidth + 2 * pad)
     implicitHeight: !visible ? 0 : vertical ? Math.max(FiliTheme.isIcon(mod.text) ? FiliTheme.iconCell : 0, content.implicitHeight + 2 * FiliTheme.barPadV) : FiliTheme.barHeight
+
+    // The outermost module (the one of the bar row) keeps the icon, for its row in the drawer panel
+    onTextChanged: {
+        // A lone icon, or the icon of "<icon> value"
+        const glyph = FiliTheme.isIcon(text) ? text : FiliTheme.glyph(text);
+        if (glyph === "")
+            return;
+        let module = mod;
+        for (let p = mod.parent; p; p = p.parent)
+            if (p.drawerGlyph !== undefined)
+                module = p;
+        module.drawerGlyph = glyph;
+    }
 
     function parse(line) {
         line = line.trim();
@@ -183,6 +197,7 @@ BarModule {
             return mod.tip;
         }
         tipInfo: mod.tipInfo
+        tipEvery: mod.tipEvery
         click: mod.click
         rclick: mod.rclick
         mclick: mod.mclick

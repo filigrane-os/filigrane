@@ -18,7 +18,15 @@ Loader {
     // Fills the thickness of the bar: its height in a row, its width in a column
     Layout.fillHeight: !FiliTheme.barVertical
     Layout.fillWidth: FiliTheme.barVertical
-    Component.onCompleted: setSource(BarLayout.source(modelData), BarLayout.isScript(modelData) ? { bar: slot.bar, name: modelData, conf: BarLayout.manifests[modelData] } : { bar: slot.bar })
+    // Its length along the bar is the module's implicit size, even when it drops to 0 (a module hidden in the folded
+    // drawer): left unset, a layout falls back to the item's current size for a 0 implicit size and the place stays empty
+    Layout.preferredWidth: FiliTheme.barVertical ? -1 : implicitWidth
+    Layout.preferredHeight: FiliTheme.barVertical ? implicitHeight : -1
+    Component.onDestruction: BarLayout.detach(slot)
+    Component.onCompleted: {
+        BarLayout.attach(slot);
+        setSource(BarLayout.source(modelData), BarLayout.isScript(modelData) ? { bar: slot.bar, name: modelData, conf: BarLayout.manifests[modelData] } : { bar: slot.bar });
+    }
     onLoaded: {
         if (!item)
             return;

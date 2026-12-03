@@ -88,6 +88,17 @@ ColumnLayout {
             onToggled: view.act(["power", view.wifi.powered ? "off" : "on"])
         }
     }
+    // Captive portal (captive-portal check): sign in first
+    PanelButton {
+        objectName: "captive-portal"
+        visible: BarState.portal !== ""
+        glyph: "\uf071"
+        label: FiliI18n.tr("Sign in to the network…")
+        onClicked: {
+            FiliPanel.close();
+            FiliTheme.run("setsid -f " + FiliTheme.bin + "/captive-portal open");
+        }
+    }
     PanelSection { visible: view.wifi.networks.length > 0; text: FiliI18n.tr("NETWORKS") }
     Repeater {
         model: view.wifi.powered ? view.wifi.networks : []

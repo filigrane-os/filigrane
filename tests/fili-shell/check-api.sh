@@ -70,6 +70,29 @@ echo "$INC" | jq '.when = "1"' > "$XDG_STATE_HOME/filigrane/incidents/demo-1-ab.
 check "doctor reports a file that drifts" 'out="$(fili-api doctor)"; [ $? -ne 0 ] && echo "$out" | grep -q "demo-1-ab.json: when"'
 rm -f "$XDG_STATE_HOME/filigrane/incidents/demo-1-ab.json"
 
+# Contacts (docs/api.md, "Contacts"): providers and the rows of their command
+CL="$BIN/fili-contacts-lint"
+mkdir -p "$T/shell/contacts" "$T/k"
+printf '#!/bin/sh\necho %s\n' "'[{\"v\":1,\"id\":\"a\",\"name\":\"Ada\",\"emails\":[\"ada@example.org\"],\"phones\":[],\"source\":\"demo\",\"seen\":1}]'" > "$T/k/demo-contacts"; chmod +x "$T/k/demo-contacts"
+printf 'name = "Demo"\ncommand = "%s"\nicon = "mail"\n' "$T/k/demo-contacts" > "$T/shell/contacts/demo.toml"
+check "a contacts provider is accepted" 'python3 -I "$CL" provider "$T/shell/contacts/demo.toml" | grep -q "^ok"'
+check "a provider has no unknown key" 'printf "name = \"X\"\ncommand = \"x\"\ncmd = \"x\"\n" > "$T/k/x.toml"; python3 -I "$CL" provider "$T/k/x.toml" | grep -q "unknown key cmd"'
+check "fili-api contacts lists a provider" 'fili-api contacts | grep -q "^demo .*Demo"'
+check "fili-api contacts check --run checks its rows" 'fili-api contacts check --run | grep -q "^ok demo rows"'
+row() { printf '%s' "[$1]" | python3 -I "$CL" rows -; }
+R='{"v":1,"id":"a","name":"Ada","emails":[],"phones":["+33612345678"],"source":"demo"}'
+check "a row with a phone only is accepted" 'row "$R" | grep -q "^ok"'
+check "a row id is unique" 'row "$R,$R" | grep -q "listed twice"'
+check "a row without name, e-mail or phone is no one" 'row "$(echo "$R" | jq -c ".name = \"\" | .phones = []")" | grep -q "no name, e-mail or phone"'
+check "a row e-mail has an @" 'row "$(echo "$R" | jq -c ".emails = [\"nope\"]")" | grep -q "emails: a list"'
+check "a row birthday is a date" 'row "$(echo "$R" | jq -c ".birthday = \"31/01\"")" | grep -q "birthday: YYYY-MM-DD"'
+check "a row may carry an address, a birthday and a note" 'row "$(echo "$R" | jq -c ".address = \"1 rue X, Lyon\" | .birthday = \"--01-31\" | .note = \"a\\nb\"")" | grep -q "^ok"'
+check "a row time is a number" 'row "$(echo "$R" | jq -c ".seen = \"1\"")" | grep -q "whole seconds"'
+check "a row has no unknown key" 'row "$(echo "$R" | jq -c ".extra = 1")" | grep -q "unknown key extra"'
+mkdir -p "$XDG_CONFIG_HOME/filigrane/contacts"; printf 'name = "Mine"\ncommand = "true"\n' > "$XDG_CONFIG_HOME/filigrane/contacts/demo.toml"
+check "a provider of the user wins over the shipped one" 'fili-api contacts | grep -q "^demo .*Mine"'
+rm -rf "$XDG_CONFIG_HOME/filigrane/contacts"
+
 # The applications: each catalog it ships follows the format and its source, and its copy of the validator is this one
 for pin in "$ROOT"/apps/*/upstream; do
     [ -f "$pin" ] || continue
@@ -80,6 +103,9 @@ for pin in "$ROOT"/apps/*/upstream; do
     root="$src"; [ -d "$src/src" ] || root="$(dirname "$(ls -d "$src"/crates/*/shell 2> /dev/null | head -1)")"
     check "$app: its catalog follows the format and its source" 'python3 -I "$src/scripts/fili-api-lint" --app "$root" > /dev/null'
     check "$app: its fili-api-lint is the distribution one" 'cmp -s "$src/scripts/fili-api-lint" "$LINT"'
+    for p in "$src"/shell/contacts/*.toml; do
+        [ -f "$p" ] && check "$app: its contacts provider follows the format" 'python3 -I "$CL" provider "$p" > /dev/null'
+    done
 done
 echo '{"app":"Demo","pid":'$$',"location":"/tmp"}' > "$XDG_RUNTIME_DIR/fili/context/$$.json"
 echo '{"app":"Dead","pid":999999}' > "$XDG_RUNTIME_DIR/fili/context/999999.json"

@@ -107,6 +107,9 @@ if want "$SHELL_RE|^apps/fili-file/upstream|^libs/fili-ui/upstream"; then app_pa
 if want "$SHELL_RE|^apps/fili-recorder/upstream|^apps/fili-file/upstream"; then app_parity fili-recorder Cassette; app_anatomy fili-recorder; fi
 if want "$SHELL_RE|^apps/fili-music/upstream|^apps/fili-file/upstream"; then app_parity fili-music Baladeur; app_anatomy fili-music; fi
 if want "$SHELL_RE|^apps/fili-term/upstream|^apps/fili-file/upstream"; then app_anatomy fili-term; fi
+if want "$SHELL_RE|^apps/fili-preview/upstream|^apps/fili-file/upstream"; then app_anatomy fili-preview; fi
+if want "$SHELL_RE|^apps/fili-video/upstream|^apps/fili-file/upstream"; then app_parity fili-video Cinema; app_anatomy fili-video; fi
+if want "$SHELL_RE|^apps/fili-branch/upstream|^apps/fili-file/upstream"; then app_parity fili-branch Aiguillage; app_anatomy fili-branch; fi
 if want "$SHELL_RE|^apps/fili-ai/upstream|^apps/fili-file/upstream"; then app_parity fili-ai Lia; fi
 app_suite fili-file Casier check
 app_suite fili-ai Lia check
@@ -116,6 +119,9 @@ app_suite fili-music Baladeur test
 app_suite fili-im Conversations test
 app_suite fili-mail Facteur test
 app_suite fili-cal Agenda test
+app_suite fili-preview Epreuve test
+app_suite fili-video Cinema test
+app_suite fili-branch Aiguillage test
 # Agenda (fili-cal), pinned in apps/fili-cal/upstream: the command line the fili-bar and Lia use (tick, list, add...)
 if want '^apps/fili-cal/|check-fili-cal'; then "$ROOT/tests/fili-shell/check-fili-cal.sh" || exit 1; fi
 if want '^apps/fili-incident/'; then
@@ -138,6 +144,10 @@ if want 'bin/fili-theme|check-fili-theme-font|fontconfig/|config/gtk-'; then
 # The interface font reaches GTK and fontconfig (fili-theme font)
 "$ROOT/tests/fili-shell/check-fili-theme-font.sh" || exit 1
 fi
+if want 'bin/fili-theme|check-fili-theme-named|theme-resolver|^themes/|^apps/fili-theme-resolve/|config/foot/'; then
+# Named themes: the distribution's pass fili-theme check; use/next/prev/new/reset; the user's tweaks stay on top; cost
+"$ROOT/tests/fili-shell/check-fili-theme-named.sh" || exit 1
+fi
 if want 'bin/fili-theme|check-fili-theme-window'; then
 # Headless windows and status bars (fili-theme header|footer)
 "$ROOT/tests/fili-shell/check-fili-theme-window.sh" || exit 1
@@ -154,6 +164,10 @@ if want 'fili-about|SettingsAbout'; then
 # The Filigrane version of the About card: tags of the distribution only
 "$ROOT/tests/fili-shell/check-fili-about-version.sh" || exit 1
 fi
+if want 'fili-audio-guard'; then
+# fili-audio-guard: the sound stack restarted when a part of it stops, crash loop warned once (fakes, not the real stack)
+"$ROOT/tests/fili-shell/check-fili-audio-guard.sh" || exit 1
+fi
 if want 'fili-assistant|SettingsAssistant'; then
 # The fili-assistant command (agent, model, sign-in state; the login files are never opened)
 "$ROOT/tests/fili-shell/check-fili-assistant.sh" || exit 1
@@ -162,9 +176,47 @@ if want 'fili-region|fili-lang|SettingsRegion|FiliI18n'; then
 # The fili-region command and what fili-lang writes for the applications (language and region formats)
 "$ROOT/tests/fili-shell/check-fili-region.sh" || exit 1
 fi
+if want '^apps/bar-stats/|check-bar-stats-units|quickshell/i18n/'; then
+# Sizes and rates of bar-stats in the units of the region (octets in a French region), one unit per throughput card
+"$ROOT/tests/fili-shell/check-bar-stats-units.sh" || exit 1
+fi
+if want 'fili-lock|bin/lock$|check-fili-lock'; then
+# The lock screen (fili-lock) and ~/.local/bin/lock with its swaylock fallback
+"$ROOT/tests/fili-shell/check-fili-lock.sh" || exit 1
+# For real in a nested niri (opens a window for a few seconds): FILI_LOCK_NESTED=1
+if [ "${FILI_LOCK_NESTED:-0}" = 1 ]; then "$ROOT/tests/fili-shell/check-fili-lock-nested.sh" || exit 1; fi
+fi
+if want 'fili-lock-auth|check-fili-lock-auth'; then
+# fili-lock-auth: the sign (hash only), the password required after a restart, 5 failures or 48 hours
+"$ROOT/tests/fili-shell/check-fili-lock-auth.sh" || exit 1
+fi
 if want 'fili-defaults|SettingsDefaults'; then
 # The fili-defaults command (default applications)
 "$ROOT/tests/fili-shell/check-fili-defaults.sh" || exit 1
+fi
+if want 'fili-restricted|bin/bar-update|bin/watch-void'; then
+# fili-restricted (updates of the restricted packages built with xbps-src)
+"$ROOT/tests/fili-shell/check-fili-restricted.sh" || exit 1
+fi
+if want 'hardware/mac-t2/(setup.sh|t2-trackpad-reset|dotfiles/config/menu)|check-t2-trackpad-reset'; then
+# T2 Mac: trackpad reset (resume hook and menu entry)
+"$ROOT/tests/fili-shell/check-t2-trackpad-reset.sh" || exit 1
+fi
+if want 'bin/bar-toggle|check-bar-toggle-rec'; then
+# Screen recording: the end notification opens the file in Cinema
+"$ROOT/tests/fili-shell/check-bar-toggle-rec.sh" || exit 1
+fi
+if want 'bin/bar-status|check-bar-status-battery'; then
+# Low battery alert: one alert, closed when the charger is plugged in
+"$ROOT/tests/fili-shell/check-bar-status-battery.sh" || exit 1
+fi
+if want 'bin/captive-portal|check-captive-portal'; then
+# captive-portal: portal noted for the bar, notified once, cleared after the sign-in
+"$ROOT/tests/fili-shell/check-captive-portal.sh" || exit 1
+fi
+if want 'bin/cron-watch|bin/watch-void|check-cron-watch'; then
+# cron-watch and watch-void: a new round as soon as the network comes back
+"$ROOT/tests/fili-shell/check-cron-watch.sh" || exit 1
 fi
 if want 'bin/webapp-edit|check-webapp-edit\.sh'; then
 # webapp-edit (name, URL and icon of a web app)
@@ -203,6 +255,10 @@ python3 -I "$ROOT/tests/fili-shell/check-packaged-tools.py" "$ROOT" || exit 1
 fi
 if want 'FiliNotification|check-notification-buttons'; then
 python3 -I "$ROOT/tests/fili-shell/check-notification-buttons.py" "$ROOT" || exit 1
+fi
+if want 'fili-share|lib/i18n/'; then
+# fili-share towards Facteur and Conversations (Share sheet of the applications)
+"$ROOT/tests/fili-shell/check-fili-share-apps.sh" || exit 1
 fi
 if want 'fili-bt-pair|fili-bt-autoconnect|bluetooth|zzz.d'; then
 "$ROOT/tests/fili-shell/check-fili-bt-pair.sh" || exit 1

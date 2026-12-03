@@ -1,8 +1,11 @@
 #!/bin/sh
-# Locks the screen (swaylock, background = current wallpaper). Usage: lock [auto]
+# Locks the screen: fili-lock (Quickshell, ~/.config/fili-lock: wallpaper, password, keyboard layouts clickable),
+# swaylock as a fallback if fili-lock has not locked within 3 s. Usage: lock [auto]
 # In auto mode (inactivity, sleep): no lock if the current Wi-Fi is in
 # ~/.config/lock-trusted (one SSID per line, local file outside the repository). The manual lock always locks.
+run="${XDG_RUNTIME_DIR:-/tmp}"
 pgrep -x swaylock >/dev/null && exit 0
+[ -f "$run/fili-lock.pid" ] && kill -0 "$(cat "$run/fili-lock.pid")" 2>/dev/null && exit 0
 if [ "$1" = auto ] && [ -f "$HOME/.config/lock-trusted" ]; then
     dev=$(iwctl station list 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '/connected/{print $1; exit}')
     ssid=$(iwctl station "$dev" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '/Connected network/{sub(/^.*Connected network +/,""); sub(/ +$/,""); print; exit}')
@@ -18,10 +21,29 @@ case "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/filigrane/accent" 2>/dev/null
     cendre) acc=c98f93 ;;
     *) acc=dbe7f4 ;;
 esac
-set -- --ring-ver-color "$acc" --key-hl-color "$acc" --text-ver-color "$acc"
-if [ -f "$img" ]; then swaylock -f -i "$img" "$@"; else swaylock -f "$@"; fi || exit
+pid=
+if command -v quickshell >/dev/null && [ -f "$HOME/.config/fili-lock/shell.qml" ]; then
+    ready="$run/fili-lock.ready"
+    rm -f "$ready"
+    # Controls of the fili-ui kit, linked by bootstrap.sh
+    FILI_LOCK_READY="$ready" QML_IMPORT_PATH="$HOME/.local/share/fili-ui/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}" setsid -f sh -c 'echo $$ > "$1/fili-lock.pid"; exec quickshell -p "$HOME/.config/fili-lock" >/dev/null 2>&1' _ "$run"
+    # Returns only once the screen is locked (before-sleep of swayidle relies on it)
+    i=0
+    while [ ! -s "$ready" ] && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
+    pid=$(cat "$run/fili-lock.pid" 2>/dev/null)
+    if [ ! -s "$ready" ]; then
+        [ -n "$pid" ] && kill "$pid" 2>/dev/null
+        rm -f "$run/fili-lock.pid"
+        pid=
+    fi
+    rm -f "$ready"
+fi
+if [ -z "$pid" ]; then
+    set -- --ring-ver-color "$acc" --key-hl-color "$acc" --text-ver-color "$acc"
+    if [ -f "$img" ]; then swaylock -f -i "$img" "$@"; else swaylock -f "$@"; fi || exit
+    pid=$(pgrep -nx swaylock) || exit 0
+fi
 # Locked and idle: screen off after one minute (the swayidle one, 10 min, counts from the last
-# activity, not from the lock). That swayidle stops at unlock (end of swaylock).
-pid=$(pgrep -nx swaylock) || exit 0
+# activity, not from the lock). That swayidle stops at unlock (end of the locker).
 setsid -f sh -c 'swayidle timeout 60 "niri msg action power-off-monitors" resume "niri msg action power-on-monitors" &
     s=$!; tail --pid="$1" -f /dev/null; kill "$s"' _ "$pid" >/dev/null 2>&1

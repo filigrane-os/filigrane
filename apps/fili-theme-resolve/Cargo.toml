@@ -1,0 +1,17 @@
+[package]
+name = "fili-theme-resolve"
+version = "0.1.0"
+edition = "2024"
+description = "The merged theme values for the scripts (fili-theme): the same reader as the applications (fili_ui::theme), without Qt"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+# The theme reader alone (no QML module, no Qt): default-features = false
+fili-ui = { git = "https://github.com/filigrane-os/fili-ui", branch = "theme-reader", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
