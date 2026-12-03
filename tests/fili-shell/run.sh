@@ -155,6 +155,9 @@ if want 'FiliTheme\.qml|check-fili-theme-lookup|^themes/'; then
 # The shell loads the file of the named theme in use and follows each switch
 "$ROOT/tests/fili-shell/check-fili-theme-lookup.sh" || exit 1
 fi
+if want 'config/quickshell/|check-packaged-paths|^apps/'; then
+"$ROOT/tests/fili-shell/check-packaged-paths.sh" || exit 1
+fi
 if want 'bin/fili-theme|check-fili-theme-window'; then
 # Headless windows and status bars (fili-theme header|footer)
 "$ROOT/tests/fili-shell/check-fili-theme-window.sh" || exit 1
