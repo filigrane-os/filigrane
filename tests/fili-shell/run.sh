@@ -144,6 +144,9 @@ if want 'bin/fili-theme|check-fili-theme-font|fontconfig/|config/gtk-'; then
 # The interface font reaches GTK and fontconfig (fili-theme font)
 "$ROOT/tests/fili-shell/check-fili-theme-font.sh" || exit 1
 fi
+if want '^scripts/release-app.sh|check-release-app'; then
+"$ROOT/tests/fili-shell/check-release-app.sh" || exit 1
+fi
 if want 'bin/fili-theme|check-fili-theme-named|theme-resolver|^themes/|^apps/fili-theme-resolve/|config/foot/'; then
 # Named themes: the distribution's pass fili-theme check; use/next/prev/new/reset; the user's tweaks stay on top; cost
 "$ROOT/tests/fili-shell/check-fili-theme-named.sh" || exit 1
