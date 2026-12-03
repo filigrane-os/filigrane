@@ -1,8 +1,9 @@
 # Plan: Carnet (fili-notes), the notes of Filigrane
 
-Status: P0 accepted on 2026-12-03. The seven "P1 steps" below are done the same day (`~/Projects/fili-notes`, version 0.1.0,
-installed locally), waiting for the live test. Left from the P1 row of the phases: templates, capture field, pinned notes,
-and updating the `[[links]]` to a note that is renamed.
+Status: P0 accepted on 2026-12-03; P1 complete the same day (`~/Projects/fili-notes` up to 019aee2, version 0.1.0,
+installed locally), waiting for the live test: window, links and backlinks, daily note, templates, pins, links updated on
+rename, capture (`fili-notes capture`). At publication: pin the application in the distribution, bind a niri key to the
+capture, add "Add to Note" with the selection to the default bar menu (the latter may come with P2).
 
 ## What it is
 
