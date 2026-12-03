@@ -78,8 +78,11 @@ def uses_kit(src):
 def check(src, name):
     problems = []
     theme = src / "theme.toml"
+    # An application on the kit's shared reader (fili_ui::theme) has no theme.toml: its sizes are the kit's
+    kit_theme = not theme.is_file() and any("fili_ui::theme" in p.read_text() for p in (src / "src").rglob("*.rs"))
     if not theme.is_file():
-        problems.append("theme.toml missing")
+        if not kit_theme:
+            problems.append("theme.toml missing")
     else:
         values = theme_values(theme)
         for key, want in SIZES.items():
@@ -124,7 +127,7 @@ def check(src, name):
         problems.append("qml/Sidebar.qml: section headers cannot be folded (▾/▸ arrow)")
     if side.is_file() and not kit_side and not re.search(r"^\s*color: FiliTheme\.backgroundDeep", side.read_text(), re.M):
         problems.append("qml/Sidebar.qml: the sidebar is not on backgroundDeep")
-    if re.search(r"property (var|int) tabs\b|win\.tabs\b", every):
+    if not kit_theme and re.search(r"property (var|int) tabs\b|win\.tabs\b", every):
         values = theme_values(theme) if theme.is_file() else {}
         for key, want in TABS.items():
             if values.get(key) != want:
