@@ -76,14 +76,18 @@ Singleton {
             theme.baseParsed = theme.parseToml(text());
             theme.baseFound = true;
         }
-        onLoadFailed: {
-            if (theme.baseIndex + 1 < theme.baseCandidates.length) {
-                theme.baseIndex++;
-                return;
-            }
-            theme.baseParsed = ({});
-            theme.baseFound = theme.baseId === "filigrane";
+        // A path set from inside this handler is never loaded (FileView stays silent): step to the next one later
+        onLoadFailed: Qt.callLater(theme.nextBase, path)
+    }
+    function nextBase(failed) {
+        if (failed !== baseCandidates[baseIndex])
+            return; // the theme changed meanwhile
+        if (baseIndex + 1 < baseCandidates.length) {
+            baseIndex++;
+            return;
         }
+        baseParsed = ({});
+        baseFound = baseId === "filigrane";
     }
     readonly property string baseName: baseParsed.meta?.name || (baseId === "filigrane" ? "Filigrane" : baseId)
     readonly property var baseModes: {

@@ -151,6 +151,10 @@ if want 'bin/fili-theme|check-fili-theme-named|theme-resolver|^themes/|^apps/fil
 # Named themes: the distribution's pass fili-theme check; use/next/prev/new/reset; the user's tweaks stay on top; cost
 "$ROOT/tests/fili-shell/check-fili-theme-named.sh" || exit 1
 fi
+if want 'FiliTheme\.qml|check-fili-theme-lookup|^themes/'; then
+# The shell loads the file of the named theme in use and follows each switch
+"$ROOT/tests/fili-shell/check-fili-theme-lookup.sh" || exit 1
+fi
 if want 'bin/fili-theme|check-fili-theme-window'; then
 # Headless windows and status bars (fili-theme header|footer)
 "$ROOT/tests/fili-shell/check-fili-theme-window.sh" || exit 1
