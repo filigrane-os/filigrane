@@ -99,14 +99,14 @@ impl Config {
             let line = line.split('#').next().unwrap_or("").trim();
             if line.starts_with('[') {
                 section = line.trim_matches(|ch| ch == '[' || ch == ']').trim().to_string();
-            } else if section == "unlock" {
-                if let Some((k, v)) = line.split_once('=') {
-                    let on = v.trim() == "true";
-                    match k.trim() {
-                        "sign" => c.sign = on,
-                        "fingerprint" => c.fingerprint = on,
-                        _ => {}
-                    }
+            } else if section == "unlock"
+                && let Some((k, v)) = line.split_once('=')
+            {
+                let on = v.trim() == "true";
+                match k.trim() {
+                    "sign" => c.sign = on,
+                    "fingerprint" => c.fingerprint = on,
+                    _ => {}
                 }
             }
         }
