@@ -63,6 +63,9 @@ for f in glob.glob("dotfiles/config/filigrane/appmenu/_default.json"):
 for f in glob.glob("apps/bar-stats/src/*.rs") + glob.glob("apps/fili-automount/src/*.rs"):
     src = open(f).read().split("#[cfg(test)]")[0]
     keys |= {json.loads('"' + k + '"') for k in re.findall(r'\btrf?\("((?:[^"\\]|\\.)*)"', src)}
+    # Unit symbols looked up as a list: ["B", "KiB", ...].map(unit)
+    for units in re.findall(r'\[([^\]]*)\]\.map\(unit\)', src):
+        keys |= set(re.findall(r'"([^"]+)"', units))
 print(f"fili-shell: {len(keys)} messages")
 ph = lambda s: sorted(re.findall(r"%[1-9]", s))
 bad = False

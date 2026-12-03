@@ -14,6 +14,8 @@ mkdir -p "$XDG_CONFIG_HOME/filigrane" "$XDG_DATA_HOME/filigrane" "$XDG_RUNTIME_D
 ln -s "$ROOT/themes" "$XDG_DATA_HOME/filigrane/themes"
 G="$XDG_CONFIG_HOME/filigrane/theme.toml"
 S="$ROOT/dotfiles/home/.local/bin/fili-theme"
+# The tools fili-theme calls (fili-event) come from the repository: the CI has none installed
+PATH="$ROOT/dotfiles/home/.local/bin:$PATH"
 ft() { sh "$S" "$@"; }
 fail() { echo "not ok - named themes: $1"; exit 1; }
 

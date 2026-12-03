@@ -458,7 +458,10 @@ _t_lookup() {
     'Sound: speaker equalizer') _t_fmt='Son: égaliseur haut-parleurs' ;;
     'Menu: apps, clipboard, emoji, system... (press again to close)') _t_fmt='Menu: apps, clipboard, emoji, system... (rappuyer pour fermer)' ;;
     'Lock the screen') _t_fmt='Verrouiller l'\''écran' ;;
-    'Windows: go to') _t_fmt='Fenêtres: aller à' ;;
+    'fili-ui kit not fetched: the lock screen falls back to swaylock') _t_fmt='kit fili-ui non récupéré: l'\''écran de verrouillage se rabat sur swaylock' ;;
+    'Open') _t_fmt='Ouvrir' ;;
+    'Windows: switch (hold Mod, Tab, release)') _t_fmt='Fenêtres: changer (maintenir Mod, Tab, relâcher)' ;;
+    'Windows: switch within the application') _t_fmt='Fenêtres: changer dans l'\''application' ;;
     'Notifications: on/off') _t_fmt='Notifications: activer/couper' ;;
     'Notifications: close all') _t_fmt='Notifications: fermer toutes' ;;
     'Notifications: open the newest (copies a code)') _t_fmt='Notifications: ouvrir la plus récente (copie un code)' ;;

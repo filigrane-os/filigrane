@@ -116,10 +116,12 @@ pub fn sockets() -> Vec<Sock> {
                 mem::size_of::<libc::sockaddr_nl>() as u32,
             );
             let mut buf = vec![0u8; 32768];
-            while sent > 0 {
-                let n = libc::recv(fd, buf.as_mut_ptr().cast(), buf.len(), 0);
-                if n <= 0 || parse(&buf[..n as usize], &mut out).is_none() {
-                    break;
+            if sent > 0 {
+                loop {
+                    let n = libc::recv(fd, buf.as_mut_ptr().cast(), buf.len(), 0);
+                    if n <= 0 || parse(&buf[..n as usize], &mut out).is_none() {
+                        break;
+                    }
                 }
             }
             libc::close(fd);

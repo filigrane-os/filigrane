@@ -187,10 +187,7 @@ pub fn power() -> String {
         "Discharging" => (tr("On battery").to_string(), tr("Time left")),
         "Charging" => (tr("Charging").to_string(), tr("Full in")),
         // "Full" below 99 %: charge threshold reached (battery preserved), like "Holding" in Omarchy
-        "Full" => (
-            (if level < 99 { tr("Plugged in, charge limited") } else { tr("Full") }).to_string(),
-            tr("Time"),
-        ),
+        "Full" => ((if level < 99 { tr("Plugged in, charge limited") } else { tr("Full") }).to_string(), tr("Time")),
         _ => (if ac { tr("Plugged in, charging paused").to_string() } else { st.clone() }, tr("Time")),
     };
     let model = format!("{} {}", r("manufacturer"), r("model_name"));

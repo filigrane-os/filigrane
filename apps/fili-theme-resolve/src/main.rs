@@ -166,7 +166,12 @@ fn main() -> ExitCode {
                 for t in list {
                     let mark = if t.id == current { "*" } else { " " };
                     let mine = if t.user { "  (yours)" } else { "" };
-                    println!("{mark} {:<14} {}{}{mine}", t.id, t.name, if t.description.is_empty() { String::new() } else { format!(": {}", t.description) });
+                    println!(
+                        "{mark} {:<14} {}{}{mine}",
+                        t.id,
+                        t.name,
+                        if t.description.is_empty() { String::new() } else { format!(": {}", t.description) }
+                    );
                 }
             }
         }
@@ -188,7 +193,9 @@ fn main() -> ExitCode {
         Some("accents") => Layers::load(None).accents().keys().for_each(|a| println!("{a}")),
         Some("check") if !rest.is_empty() => return check(rest),
         _ => {
-            eprintln!("usage: fili-theme-resolve sh|json [--app ID]|list [--json]|ids|current|path ID|source ID|accents|check FILE|ID...");
+            eprintln!(
+                "usage: fili-theme-resolve sh|json [--app ID]|list [--json]|ids|current|path ID|source ID|accents|check FILE|ID..."
+            );
             return ExitCode::from(2);
         }
     }
