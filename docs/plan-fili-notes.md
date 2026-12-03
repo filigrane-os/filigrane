@@ -1,6 +1,6 @@
 # Plan: Carnet (fili-notes), the notes of Filigrane
 
-Status: scope agreed on 2026-12-03, P0 (editor prototype) started.
+Status: P0 done and accepted by Thomas on 2026-12-03 (`~/Projects/fili-notes`, commits up to 7bb31df). P1 started: see "P1 steps" below.
 
 ## What it is
 
@@ -71,3 +71,35 @@ resource rules and the software-rendered session.
 - Name: Carnet (program `fili-notes`, alias `carnet`).
 - Vault: `~/Notes`, changed with `vault = "..."` in `~/.config/filigrane/fili-notes.toml`.
 - Deleting a note goes to the trash (`gio trash`, through `fili-tx` from the CLI).
+
+## P1 steps (design decided 2026-12-03)
+
+State when P1 started: `src/{ctl,logs,i18n,state,window}.rs` copied from Rolodex with the names changed, not wired yet
+(`logs.rs` needs `env_logger` and `log` in Cargo.toml, like fili-contact). Rolodex (`~/Projects/fili-contact`) is the
+model for everything below (`src/bridge.rs` Fili object, `qml/Main.qml` anatomy, `actions` map, `shell/`, `scripts/`).
+
+1. Wire the infrastructure: Fili object of Rolodex (header/footer/attention, window buttons, ui state, about rows, logs,
+   Lia, settings, publishContext, ctl `command`/`reply`) in place of the prototype's; `startUid` becomes `startFile`.
+2. `src/vault.rs`: vault path (`vault = "..."` in fili-notes.toml, default `~/Notes`); scan `.md` recursively (skip dot
+   folders: `.obsidian`, `.trash`); per note: relative path, title (file stem), folder, modified, tags (front matter
+   `tags:` and inline `#tags`), `[[links]]`, excerpt. Search reads the files on demand (no content kept in memory, no
+   index). Backlinks: notes whose `[[link]]` resolves to the note's stem, case-insensitive, any folder (Obsidian's rule).
+   New note "Untitled.md" / "Untitled 1.md" in the current folder; daily note `YYYY-MM-DD.md` (folder `daily_folder`,
+   default the vault root); trash with `gio trash`; rename = file rename (link update later). Unit tests.
+3. `Vault` QML object: `notes` (JSON of the view), `folders`, `tags`, `setView(query, filter)`, `refresh()`, `create`,
+   `daily`, `trash`, `rename`, `backlinks(path)`, `resolve(target)` (creates the note when missing, like Obsidian),
+   `titles()` for completion. Rescan on window activation and after own operations (no recursive inotify yet).
+4. Window (Main.qml): header (FiliSidebarToggle, title + count, New filled button, the blocks/source FiliViewSwitch,
+   search, Lia, window buttons), sidebar (All notes, Today, Folders section, Tags section), list pane (title, excerpt,
+   date), editor pane. Footer (folder · count, Saved/Edited, notices). Debug panel, About card (alias Carnet, aka
+   fili-notes), Window panel. Before switching note: `editor.saveNow()`; BlockEditor reloads on path change and clears
+   its undo stacks.
+5. Editor additions: inline title at the top of the note (Obsidian-like, edits the file name); `[[` completion popup
+   (like SlashMenu, titles from the vault, inserts `Name]]`); a click on a wikilink of a block opens or creates the
+   note (`openLink(target)` signal; web links open in the browser as now); "Mentioned in" backlinks in the list footer.
+6. Actions map + shortcuts: new-note Ctrl+N, today Ctrl+T, search Ctrl+F, toggle-sidebar Ctrl+B, toggle-source
+   Ctrl+Shift+E, trash-note, rename-note F2, debug Ctrl+Shift+L, about, settings, window actions, close Ctrl+W.
+7. Shell files: `shell/appmenu/fili-notes.json`, `shell/ctl/fili-notes.json` (`python3 -I scripts/fili-api-lint --app .
+   --write`), `shell/lia/fili-notes.md`, `scripts/` copied from Rolodex, `data/fili-notes.desktop`, icon, Makefile
+   install targets, i18n/fr.json filled, `make check` green.
+Then: Thomas tests live; ask before creating the public repo filigrane-os/fili-notes.
