@@ -1,6 +1,8 @@
 # Plan: Carnet (fili-notes), the notes of Filigrane
 
-Status: P0 done and accepted by Thomas on 2026-12-03 (`~/Projects/fili-notes`, commits up to 7bb31df). P1 started: see "P1 steps" below.
+Status: P0 accepted on 2026-12-03. The seven "P1 steps" below are done the same day (`~/Projects/fili-notes`, version 0.1.0,
+installed locally), waiting for the live test. Left from the P1 row of the phases: templates, capture field, pinned notes,
+and updating the `[[links]]` to a note that is renamed.
 
 ## What it is
 
