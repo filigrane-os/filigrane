@@ -1,0 +1,63 @@
+# Luxe: chocolate black by night, ivory and bronze by day. Three metals, each with one role and used sparingly:
+# gold (or bronze by day) for action and focus, silver for information, copper for attention. Tight corners.
+# Format: docs/themes.md. Every key left out keeps the value of the reference theme (filigrane).
+[meta]
+name = "Luxe"
+description = "Chocolate black and gold, ivory and bronze"
+author = "Filigrane"
+modes = ["dark", "light"]
+accent = "or"
+
+[theme]
+weight_accent = 500
+radius_mark = 2
+radius_control = 3
+radius_window = 4
+
+[theme.dark]
+background = "#15110f"
+background_deep = "#0c0a08"
+surface = "#211b17"
+surface_hover = "#2a221c"
+surface_active = "#3a2f27"
+border = "#37322e"
+muted = "#8f8476"
+text_secondary = "#9b9083"
+text = "#ece4d6"
+warning = "#c98a63"
+danger = "#d77a7a"
+success = "#a3b496"
+
+[theme.light]
+background = "#fbf8f2"
+background_deep = "#f3eee5"
+surface = "#ebe4d8"
+surface_hover = "#e3d9c7"
+surface_active = "#d6cab4"
+border = "#dad6d0"
+muted = "#6f6357"
+text_secondary = "#6b6057"
+text = "#2a211b"
+warning = "#9a5634"
+danger = "#9e3b3b"
+success = "#4f6b45"
+
+# [dark, dark bright, light, light bright]
+[theme.accents]
+or = ["#c8ad7a", "#dcc79c", "#7d5f2b", "#654c21"]
+argent = ["#b8bbbe", "#d0d2d4", "#5d6166", "#4a4e52"]
+cuivre = ["#c98a63", "#d9a37f", "#9a5634", "#7d4428"]
+
+[terminal.dark]
+palette = ["#2a221c", "#d77a7a", "#a3b496", "#c8ad7a", "#8fa3b8", "#b996a6", "#94b0a8", "#b8b0a3", "#6f6357", "#e0958f", "#b9c8ac", "#dcc79c", "#a9bacb", "#ccaebb", "#adc5be", "#ece4d6"]
+foreground = "#ece4d6"
+background = "#15110f"
+selection_foreground = "#ece4d6"
+selection_background = "#3a2f27"
+
+[terminal.light]
+palette = ["#2a211b", "#9e3b3b", "#4f6b45", "#7d5f2b", "#4b5f78", "#7a4a66", "#3f6a64", "#8a7d6e", "#6b6057", "#b0524a", "#5f7d54", "#94733a", "#5d6166", "#8d5b78", "#4f7f78", "#4a3f35"]
+foreground = "#2a211b"
+background = "#fbf8f2"
+selection_foreground = "#2a211b"
+selection_background = "#d6cab4"

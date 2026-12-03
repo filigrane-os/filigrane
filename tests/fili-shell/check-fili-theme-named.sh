@@ -46,7 +46,7 @@ grep -q 'active-color "#a3bfa8"' "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "a ch
 
 ft use nope 2>/dev/null; [ $? = 2 ] || fail "an unknown theme is not refused"
 [ "$(ft current)" = graphite ] || fail "an unknown theme changed the theme"
-[ "$(ft next)" = contraste ] || fail "next does not wrap around in id order"
+[ "$(ft next)" = luxe ] || fail "next does not step in id order"
 [ "$(ft prev)" = graphite ] || fail "prev does not step back"
 
 # A theme of the user: a copy to edit, found first, valid
