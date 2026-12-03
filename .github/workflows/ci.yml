@@ -103,7 +103,11 @@ jobs:
   # with TestShell.qml, bar-stats built from apps/; programs called by the fili-bar installed as on the desktop
   fili-shell:
     runs-on: ubuntu-24.04
-    container: ghcr.io/void-linux/void-glibc-full:latest
+    container:
+      image: ghcr.io/void-linux/void-glibc-full:latest
+      # A PID 1 that reaps the orphans, as init does on a real system: fili-audio-guard waits for processes to be gone, and
+      # without one a killed fake stays a zombie for ever
+      options: --init
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
