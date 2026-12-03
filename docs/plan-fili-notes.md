@@ -5,6 +5,11 @@ installed locally), waiting for the live test: window, links and backlinks, dail
 rename, capture (`fili-notes capture`). At publication: pin the application in the distribution, bind a niri key to the
 capture, add "Add to Note" with the selection to the default bar menu (the latter may come with P2).
 
+P2 (2026-12-03, same day), in Carnet alone: properties edited as fields; `@` for days and people of Rolodex; days open
+Agenda; reminder from a dated line (explicit, one way: nothing is synchronised back); files dropped become links.
+Left of P2: mails of Facteur (Facteur needs a way to open one message from a command, and to copy its link), "Add to
+Note" in the default bar menu (with the publication). The public repository is created at the end, when Thomas says so.
+
 ## What it is
 
 A notes application whose notes are plain Markdown files in a folder (a "vault", `~/Notes` by default), edited as blocks
