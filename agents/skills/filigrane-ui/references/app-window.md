@@ -34,7 +34,7 @@ Other values of the header (fili-ui 0.9, "night ink" look of Facteur): back/forw
 
 ## Header
 
-- Background `background`, 1 px `border` line below. Left to right: back/forward arrows (when the application has a history), the main action (filled button, optional), title, tools of the view, search, then the window buttons.
+- Background `background`, 1 px `border` line below. Left to right: the sidebar toggle (when there is a sidebar), back/forward arrows (when the application has a history), the main action (filled button, optional; no other text button before the title, such as "Today"), title, tools of the view, search, then the window buttons.
 - **Ask Lia button** (`FiliLiaButton` of the `fili-ui` kit, no local copy): a drawn speech bubble, 28 × 24 like the window buttons, `space1` to the left of the window button (the search field and the tools stay to its left); it calls `Fili.askLia()` (spawns `fili-ai here`) and shows only where `fili-ai` is installed (`Fili.hasTool("fili-ai")`). It shows the small floating field of Lia (`FiliAsk.qml` of the fili-shell: Enter sends and opens the chat on the new session, Shift+Enter sends without opening it) for Lia's session scoped to the application; the menu entry is the generic « Ask Lia… » of the bar (Mod+Ctrl+Y), so the button is never the only way. Have it: Casier, Cassette, Baladeur, Conversations, Facteur, Aéroport. What Lia must know about the application (its `ctl` commands, what it must never do on its own) goes in `agents/lia/<app_id>.md` of this repository.
 - **Window buttons at the far right of the header**: close (`WindowGlyph` `close`, red `danger` on hover, white glyph) at `(toolbarHeight - 24) / 2` from the right edge, the window button (`WindowGlyph` `window`, opens `WindowPanel`: niri actions, or fullscreen/maximize/minimize outside niri) `space1` to its left. Names for accessibility: "Close window", "Window".
 - They can be hidden: entry "Show Window Buttons" of the bar menu (`ctl action toggle-window-buttons`), choice kept in the state file (`window_buttons=0|1`, `~/.local/state/filigrane/`); Casier also reads a default `window_buttons = false` in `fili-file.toml`. The search field then takes `margin` from the edge. "Window Actions…" (Ctrl+Shift+W) and "Close" (Ctrl+W) stay in the menu either way.
@@ -47,6 +47,16 @@ Other values of the header (fili-ui 0.9, "night ink" look of Facteur): back/forw
 - Rows `sideRowHeight + 4` (`FiliSidebarRow`), a line icon in `textSecondary` at `margin` (`text` on the selected row), text `size`; selected row on the `selection` wash (a lighter tone of the theme, never the accent), rounded and inset, hover `hoverFill`; a count (unread, items) on the right in `mono` `sizeSmall` + `textSecondary`.
 - An action tied to the sidebar (add an account, connect a server) sits at its bottom, just above the footer (`FiliSidebar.actions`), with the identity it acts on under it if useful (Facteur: the address of the current account, `mono` `sizeSmall` `muted`).
 - Empty view (nothing selected, an empty folder): `FiliEmptyState`, the faint Filigrane mark over what to do, centred.
+
+### Folded to a rail
+
+Kit: `FiliSidebar { folded }`, `FiliSidebarState`, `FiliSidebarToggle` (fili-ui 0.18). An application writes its rows once; the kit draws their folded form.
+
+- The first control of the header is `FiliSidebarToggle`. Action `toggle-sidebar`, `Ctrl+B` (disabled while typing or under a dialog), bar menu *View > Fold Sidebar to Icons*.
+- With no choice made the sidebar folds below 900 px of window width; a choice wins over the width and is kept (`side_folded`).
+- The rail is 72 px wide (`side_folded_width`). A row is its icon in the accent colour with its name under it, one word per line, two at most (`railLabel` for a shorter one). No counts (they are in the tooltip), a dot of the accent for unread. The chosen row is a vertical tab: the `selection` wash and a 1 px accent line. A section title becomes a gap and a line.
+- **A rail must still say something.** Marks that are all alike (coloured squares, the same icon twice) are not enough: name them. Keep only what is worth a glance; when there are too many rows, show the essential ones and a "More" entry whose menu lists the others, with their icons (Facteur). What has no row form gets one of its own (Agenda: the day, with a dot per event) or is hidden while folded (`visible: !side.folded`).
+- An action of the bottom of the sidebar stays on the rail as an icon row (`+`, "Add").
 
 ### Section headers (foldable)
 

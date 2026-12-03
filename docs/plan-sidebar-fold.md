@@ -1,5 +1,11 @@
 # Plan: the folded sidebar in the fili-ui kit, for every application
 
+**Done 2026-12-03** (fili-ui 0.18.0; Rolodex, Conversations, Cassette, Baladeur, Facteur, Casier, Agenda). What was built
+differs from the first design below after live use: the rail is 72 px and names its rows, counts are in the tooltips,
+Facteur keeps the essential boxes and a "More" menu, Agenda shows the day with a dot per event. Épreuve keeps its F9,
+Aéroport has no rail (its sidebar is a tree, in integrated mode only). The current rule is in
+`agents/skills/filigrane-ui/references/app-window.md`, "Folded to a rail".
+
 Written 2026-12-02, from the work on Rolodex (`fili-contact`). The goal: every `fili-*` window that has a sidebar can fold it
 to a rail of icons and counts, with the same look, the same button, the same shortcut and the same menu entry. Today only
 Rolodex does it, with code of its own in its `qml/Main.qml`. Following the rule of the kit ("one copy, in `fili-ui`"), the
