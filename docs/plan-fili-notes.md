@@ -1,0 +1,73 @@
+# Plan: Carnet (fili-notes), the notes of Filigrane
+
+Status: scope agreed on 2026-12-03, P0 (editor prototype) started.
+
+## What it is
+
+A notes application whose notes are plain Markdown files in a folder (a "vault", `~/Notes` by default), edited as blocks
+like Notion (a handle and a `+` beside the block under the mouse, a `/` menu, Markdown shortcuts turned into blocks as
+you type), and readable by Obsidian (same conventions), so the vault stays usable on a Mac or a phone.
+
+What it brings over a plain notes app:
+
+- **Files, not a database**: grep, git, Casier, Neovim, any sync (NAS, Syncthing, iCloud through rclone) work on them.
+- **Obsidian vault compatibility**: `[[links]]`, `![[embeds]]`, `#tags`, front matter properties, callouts `> [!note]`.
+  Carnet opens an Obsidian vault and Obsidian opens Carnet's.
+- **Links and backlinks**: `[[` completes note names, a "Mentioned in" panel under each note. Scan of the vault at
+  start (no daemon, no database); a cache in `~/.local/state/filigrane/fili-notes/` only if a vault proves slow.
+- **Daily note and templates**.
+- **Filigrane links** (P2): `@` mentions a person of Rolodex, a date links to Agenda, a dated checkbox becomes a
+  reminder, a file dropped from Casier, a mail of Facteur. All written as ordinary Markdown links (Obsidian shows them
+  as links).
+- **Capture from anywhere**: a shortcut shows a small floating field (like Lia's), and "Add to Note" in the bar menu of
+  every application keeps the selection and its source (`fili-context`).
+- **Lia** reads and writes notes through `ctl` commands; nothing requires the assistant.
+- **IMAP notes** (P3): notes stored as mails in the "Notes" folder (iOS/macOS Notes for IMAP accounts, Gmail label
+  "Notes"), read through Facteur (`fili-mail notes`, a provider contract like Contacts). Not possible: modern iCloud
+  notes (CloudKit, no public API), Google Keep (no API for personal accounts).
+
+## Rule that reconciles Notion and Obsidian
+
+A block exists only if it has a Markdown form that Obsidian reads. No columns, no canvas, no private format.
+
+Blocks: paragraph, heading 1-3, bullet list item, numbered item, checkbox, quote, callout, code (language), divider,
+image/embed, table (later). Inline: bold, italic, strike, code, link, `[[wikilink]]`, `#tag`.
+
+## Technology
+
+Not Lexical: it is JavaScript and needs a web engine (QtWebEngine = Chromium, 150 MB+ per window, GPU), against the
+resource rules and the software-rendered session.
+
+- **Model in Rust**: a document is a list of blocks. Markdown is parsed with **comrak** (GFM, task lists, tables,
+  front matter, wikilinks extension) and written back by our own serializer, which keeps the source text of each block
+  it did not change (a note opened and saved without edits is byte-identical).
+- **View in QML**: a `ListView` of blocks, one `TextEdit` per text block, inline Markdown shown as rich text while
+  editing (the source marks hidden), the block handle following the mouse.
+- **Reusable**: once proven, the editor moves into the kit (`FiliBlockEditor` in fili-ui) so that Facteur composes mails
+  with it (comrak renders the HTML part and the text part), and Agenda, Rolodex, Lia can use it.
+
+## Hard points (what P0 must prove)
+
+1. Selection across blocks (drag and Shift+arrows from one `TextEdit` to the next), copy and delete of it.
+2. Undo/redo over the whole document (block splits, merges, moves, conversions), not per `TextEdit`.
+3. Enter splits a block, Backspace at the start merges, arrows cross blocks keeping the column.
+4. Paste of Markdown and of HTML from elsewhere becomes blocks.
+5. Round trip: parse then write gives back the file unchanged; edits change only the edited blocks.
+6. Memory: one window with a 2000-line note stays near the other fili-* windows (measure).
+7. IME and French keyboard (dead keys) in a block.
+
+## Phases
+
+| Phase | Content |
+|---|---|
+| P0 | Prototype of the editor: the hard points above, a bare window opening one file. Decide go/no-go. |
+| P1 | The application: vault folder, sidebar (folders, tags, pinned), list, search, `[[links]]` and backlinks, daily note, templates, capture field, full window anatomy, bar menu, `ctl`, Lia brief. |
+| P2 | Filigrane links: `@` Rolodex, dates Agenda, reminders, Casier files, Facteur mails. |
+| P3 | IMAP notes through Facteur, read then write. |
+| P4 | The editor moves into fili-ui; Facteur's composer uses it. |
+
+## Defaults
+
+- Name: Carnet (program `fili-notes`, alias `carnet`).
+- Vault: `~/Notes`, changed with `vault = "..."` in `~/.config/filigrane/fili-notes.toml`.
+- Deleting a note goes to the trash (`gio trash`, through `fili-tx` from the CLI).
