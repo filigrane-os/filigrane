@@ -18,6 +18,7 @@ Added the same day, for Facteur: the editor also works on text in memory, and th
 end (`fili_ui::markdown::export`: HTML with inline styles, plain text, images to attach). Markdown stays the source.
 Facteur integration is a later, separate piece of work (quoted mail and signature appended untouched, current composer
 kept as a fallback).
+Kit v0.19.0 is published (fili-ui PR 13) and Carnet's main pins it. Next: the public repository of Carnet.
 
 ## What it is
 
