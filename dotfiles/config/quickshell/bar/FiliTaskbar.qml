@@ -454,11 +454,12 @@ PanelWindow {
                     objectName: "taskbar-label-" + grp.modelData.id
                     property alias hover: chipHover
                     height: !visible ? 0 : win.vertical ? 22 : grp.height
+                    readonly property bool attending: grp.modelData.folded && grp.modelData.urgent && FiliTheme.attentions
                     implicitWidth: !visible ? 0 : win.vertical ? FiliTheme.taskbarWidth : chipText.implicitWidth + 2 * FiliTheme.pad
                     width: implicitWidth
                     Rectangle {
                         anchors.fill: parent
-                        color: grp.modelData.folded && chipHover.containsMouse ? FiliTheme.toned(FiliTheme.taskbarTone, "hover") : "transparent"
+                        color: chip.attending ? FiliTheme.toned(FiliTheme.taskbarTone, "accent") : grp.modelData.folded && chipHover.containsMouse ? FiliTheme.toned(FiliTheme.taskbarTone, "hover") : "transparent"
                     }
                     // On a column: a thin line under the element, so that the icons do not run into each other
                     Rectangle {
@@ -476,7 +477,7 @@ PanelWindow {
                         elide: Text.ElideRight
                         horizontalAlignment: Text.AlignHCenter
                         text: "+" + grp.modelData.count
-                        color: TaskbarHint.active ? FiliTheme.toned(FiliTheme.taskbarTone, "accent") : grp.modelData.urgent ? FiliTheme.toned(FiliTheme.taskbarTone, "warn") : grp.modelData.active ? FiliTheme.toned(FiliTheme.taskbarTone, "text") : FiliTheme.toned(FiliTheme.taskbarTone, "muted")
+                        color: chip.attending ? FiliTheme.onFill(FiliTheme.toned(FiliTheme.taskbarTone, "accent")) : TaskbarHint.active ? FiliTheme.toned(FiliTheme.taskbarTone, "accent") : grp.modelData.urgent ? FiliTheme.toned(FiliTheme.taskbarTone, "warn") : grp.modelData.active ? FiliTheme.toned(FiliTheme.taskbarTone, "text") : FiliTheme.toned(FiliTheme.taskbarTone, "muted")
                         opacity: grp.modelData.wins.some(w => TaskbarHint.matches(TaskbarNumbers.numberOf(w.id))) || TaskbarHint.typed === "" ? 1 : 0.35
                         font { family: FiliTheme.font; pixelSize: FiliTheme.tbSmall; weight: grp.modelData.active || TaskbarHint.active ? FiliTheme.weightAccent : Font.Normal }
                     }
@@ -512,6 +513,11 @@ PanelWindow {
                         objectName: "task-" + modelData.key
                         property alias hover: cellHover
                         readonly property bool merged: modelData.wins.length > 1
+                        // Asks for the user: the whole cell takes the accent, like the header of a fili-* window
+                        // ([window] attention); its contents then take the colour that reads on it
+                        readonly property bool attending: modelData.urgent && FiliTheme.attentions
+                        readonly property color accentFill: FiliTheme.toned(FiliTheme.taskbarTone, "accent")
+                        readonly property color onAccent: FiliTheme.onFill(accentFill)
                         // Width taken by the number badge
                         readonly property real numW: win.vertical ? 0 : numText.implicitWidth + FiliTheme.space1
                         // Read by the squeeze (FiliTaskbar.titleWidths)
@@ -522,8 +528,9 @@ PanelWindow {
                         implicitWidth: win.vertical ? FiliTheme.taskbarWidth : FiliTheme.pad + cell.numW + FiliTheme.tbIcon + (title.visible ? FiliTheme.space1 + title.width : 0) + FiliTheme.pad
                         width: implicitWidth
                         Rectangle {
+                            objectName: "task-fill-" + cell.modelData.key
                             anchors.fill: parent
-                            color: cell.modelData.focused || cellHover.containsMouse ? FiliTheme.toned(FiliTheme.taskbarTone, "hover") : "transparent"
+                            color: cell.attending ? cell.accentFill : cell.modelData.focused || cellHover.containsMouse ? FiliTheme.toned(FiliTheme.taskbarTone, "hover") : "transparent"
                         }
                         // On a column: a thin line under the element, so that the icons do not run into each other
                         Rectangle {
@@ -589,8 +596,8 @@ PanelWindow {
                                 width: 7
                                 height: 7
                                 radius: 4
-                                color: FiliTheme.toned(FiliTheme.taskbarTone, "warn")
-                                border { width: 1; color: FiliTheme.nuit }
+                                color: cell.attending ? cell.onAccent : FiliTheme.toned(FiliTheme.taskbarTone, "warn")
+                                border { width: 1; color: cell.attending ? cell.accentFill : FiliTheme.nuit }
                             }
                         }
                         Text {
@@ -601,7 +608,7 @@ PanelWindow {
                             width: Math.min(implicitWidth, win.level <= 1 ? win.titleCap : win.titleMax)
                             elide: Text.ElideRight
                             text: cell.modelData.title
-                            color: cell.modelData.focused ? FiliTheme.toned(FiliTheme.taskbarTone, "text") : FiliTheme.toned(FiliTheme.taskbarTone, "text2")
+                            color: cell.attending ? cell.onAccent : cell.modelData.focused ? FiliTheme.toned(FiliTheme.taskbarTone, "text") : FiliTheme.toned(FiliTheme.taskbarTone, "text2")
                             font { family: FiliTheme.font; pixelSize: FiliTheme.tbList }
                         }
                         // Number of the window (TaskbarNumbers), before the icon, always shown: the one to type in the hint mode. A merged icon shows the
@@ -613,7 +620,7 @@ PanelWindow {
                             x: win.vertical ? (parent.width - width) / 2 : FiliTheme.pad
                             y: win.vertical ? FiliTheme.tb(6) : (parent.height - height) / 2
                             text: cell.modelData.nums[0] + (cell.merged ? "+" + (cell.modelData.nums.length - 1) : "") + "."
-                            color: TaskbarHint.active ? FiliTheme.toned(FiliTheme.taskbarTone, "accent") : FiliTheme.toned(FiliTheme.taskbarTone, "muted")
+                            color: cell.attending ? cell.onAccent : TaskbarHint.active ? FiliTheme.toned(FiliTheme.taskbarTone, "accent") : FiliTheme.toned(FiliTheme.taskbarTone, "muted")
                             font { family: FiliTheme.font; pixelSize: FiliTheme.tbSmall - 1; weight: Font.Normal }
                         }
                         BarHover {

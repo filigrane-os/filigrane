@@ -149,6 +149,15 @@ Singleton {
     function setWindows(m) {
         windows = m;
     }
+    // A window starts or stops asking for attention: niri says it in its own event, not with the window
+    function setUrgent(id, urgent) {
+        const w = windows[id];
+        if (!w || !!w.is_urgent === urgent)
+            return;
+        const m = Object.assign({}, windows);
+        m[id] = Object.assign({}, w, { is_urgent: urgent });
+        setWindows(m);
+    }
     // Fields of a window read by the bar: niri sends the whole window at every move or resize
     // (layout), without changing anything that is displayed
     function same(a, b) {
@@ -230,6 +239,8 @@ Singleton {
                     }
                     if (m)
                         niri.setWindows(m);
+                } else if (ev.WindowUrgencyChanged) {
+                    niri.setUrgent(ev.WindowUrgencyChanged.id, ev.WindowUrgencyChanged.urgent);
                 } else if (ev.WindowClosed) {
                     const m = Object.assign({}, niri.windows);
                     delete m[ev.WindowClosed.id];

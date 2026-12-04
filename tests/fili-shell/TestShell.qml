@@ -1022,6 +1022,13 @@ ShellRoot {
                     "taskbar task menu: a merged icon closes its windows, and every window of the application on request", JSON.stringify(cl));
                 tb.closeList();
                 tb.level = 0;
+                // A window asking for attention (niri's WindowUrgencyChanged): its cell takes the accent
+                Niri.setUrgent(2, true);
+                const fill = () => t.find(tr, "task-fill-w2").color;
+                ok(Niri.windows[2].is_urgent && Qt.colorEqual(fill(), FiliTheme.toned(FiliTheme.taskbarTone, "accent")),
+                    "taskbar attention: the cell of an urgent window takes the accent", String(fill()));
+                Niri.setUrgent(2, false);
+                ok(!Qt.colorEqual(fill(), FiliTheme.toned(FiliTheme.taskbarTone, "accent")), "taskbar attention: the accent goes when the window stops asking", String(fill()));
                 Niri.setWindows({});
                 Niri.workspaces = [];
                 Niri.focusedId = null;

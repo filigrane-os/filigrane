@@ -258,7 +258,7 @@ Singleton {
     // Headers of the fili-* windows ([window] header of theme.toml, `fili-theme header on|off`); false = headless apps
     readonly property bool headers: (parsed.window?.header ?? "true") !== "false"
     // Footer (status bar) of the fili-* windows ([window] footer, `fili-theme footer on|off`); false = shown only when it has something to say
-    // Header and footer take the accent colour while an application needs the user ([window] attention, `fili-theme attention on|off`)
+    // Header and footer (and the window's icon in the taskbar) take the accent colour while an application needs the user ([window] attention, `fili-theme attention on|off`)
     readonly property bool attentions: (parsed.window?.attention ?? "true") !== "false"
     readonly property bool footers: (parsed.window?.footer ?? "true") !== "false"
     readonly property string mono: ov("mono", "JetBrains Mono")
@@ -312,6 +312,8 @@ Singleton {
         const c = toneColors[role];
         return which === "dark" ? c[1] : which === "light" ? c[2] : c[0];
     }
+    // Text on a fill of this colour (an element in accent because it asks for the user): dark or white by luminance
+    function onFill(c) { return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b > 0.55 ? "#1c222b" : "#ffffff"; }
     readonly property color barText: toned(barTone, "text")
     readonly property color barText2: toned(barTone, "text2")
     readonly property color barMuted: toned(barTone, "muted")
