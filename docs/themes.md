@@ -139,4 +139,7 @@ Rules:
 | Other clients | the event `theme.changed` (`fili-event watch theme.changed`): `{"theme","mode","accent"}` |
 
 Open foot windows switch mode by signal but keep their colours until reopened after a change of theme. A font change
-still needs a restart for GTK and Chrome. Chrome follows the colour scheme (light or dark) only.
+still needs a restart for GTK and Chrome. GTK3 programs take the colours of the theme from a generated GTK theme
+(`~/.local/share/themes/Filigrane-<theme>-<mode>`); GTK4 takes the accent only. Chrome takes the colours when its
+appearance is set to "Use GTK" (restart it after switching between light and dark); otherwise it follows the colour
+scheme only.
