@@ -7,7 +7,7 @@ license = "GPL-3.0-or-later"
 
 [dependencies]
 # The theme reader alone (no QML module, no Qt): default-features = false
-fili-ui = { git = "https://github.com/filigrane-os/fili-ui", branch = "theme-reader", default-features = false }
+fili-ui = { git = "https://github.com/filigrane-os/fili-ui", tag = "v0.20.0", default-features = false }
 
 [profile.release]
 opt-level = "s"

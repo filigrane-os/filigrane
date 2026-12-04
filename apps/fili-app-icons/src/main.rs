@@ -9,8 +9,8 @@
 //! application.
 //!
 //! Two ways to colour an icon: one drawn with the colours of the reference theme only gets, for each of them, the colour
-//! of the theme that has the same role; any other one is rendered, then each pixel takes the colour of the theme ramp
-//! that has its lightness.
+//! of the theme that has the same role; any other one is rendered, then each pixel takes the theme's shade of its
+//! family (red stays red, green stays green), as light or dark as it was.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -184,26 +184,75 @@ fn by_role(svg: &str, p: &Palette, light: bool) -> Option<String> {
     Some(out)
 }
 
-/// Colours of the theme from the darkest drawing to the lightest, each with its lightness
-fn ramp(p: &Palette, light: bool) -> Option<Vec<(f32, Rgb)>> {
-    let stops: [(f32, &str); 4] = if light {
-        [(0.0, "text"), (0.35, "muted"), (0.6, "accent"), (1.0, "surface_active")]
-    } else {
-        [(0.0, "surface_active"), (0.35, "muted"), (0.65, "accent"), (1.0, "text")]
-    };
-    stops.iter().map(|(at, role)| Some((*at, parse_hex(p.get(*role)?)?))).collect()
+/// The theme's hues (red, orange, yellow, green, cyan, blue, magenta) and its darkest and lightest colours
+#[derive(Clone)]
+struct Hues {
+    hues: [Rgb; 7],
+    dark: Rgb,
+    light: Rgb,
 }
 
-fn shade(ramp: &[(f32, Rgb)], [r, g, b]: Rgb) -> Rgb {
-    let l = (0.2126 * r as f32 + 0.7152 * g as f32 + 0.0722 * b as f32) / 255.0;
-    let i = ramp.iter().position(|(at, _)| *at >= l).unwrap_or(ramp.len() - 1).max(1);
-    let ((a, from), (z, to)) = (ramp[i - 1], ramp[i]);
-    let t = ((l - a) / (z - a)).clamp(0.0, 1.0);
-    std::array::from_fn(|c| (from[c] as f32 + (to[c] as f32 - from[c] as f32) * t).round() as u8)
+fn hues(p: &Palette, light: bool) -> Option<Hues> {
+    let colour = |name: &str| parse_hex(p.get(name)?);
+    let (dark, bright) = if light { ("text", "background") } else { ("background", "text") };
+    Some(Hues {
+        hues: [
+            colour("red")?,
+            colour("orange")?,
+            colour("yellow")?,
+            colour("green")?,
+            colour("cyan")?,
+            colour("blue")?,
+            colour("magenta")?,
+        ],
+        dark: colour(dark)?,
+        light: colour(bright)?,
+    })
+}
+
+fn lum([r, g, b]: Rgb) -> f32 {
+    (0.2126 * r as f32 + 0.7152 * g as f32 + 0.0722 * b as f32) / 255.0
+}
+
+fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
+    let t = t.clamp(0.0, 1.0);
+    std::array::from_fn(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * t).round() as u8)
+}
+
+/// The theme colour of the same family as `px`, as light or dark as `px`
+fn shade(h: &Hues, px: Rgb) -> Rgb {
+    let [r, g, b] = px.map(|v| v as f32 / 255.0);
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    let (chroma, l) = (max - min, lum(px));
+    let neutral = mix(h.dark, h.light, l);
+    if chroma < 0.08 {
+        return neutral;
+    }
+    let hue = 60.0
+        * if max == r {
+            ((g - b) / chroma).rem_euclid(6.0)
+        } else if max == g {
+            (b - r) / chroma + 2.0
+        } else {
+            (r - g) / chroma + 4.0
+        };
+    let family = match hue {
+        x if !(15.0..345.0).contains(&x) => 0,
+        x if x < 40.0 => 1,
+        x if x < 68.0 => 2,
+        x if x < 165.0 => 3,
+        x if x < 195.0 => 4,
+        x if x < 262.0 => 5,
+        _ => 6,
+    };
+    let c = h.hues[family];
+    let (lc, lo, hi) = (lum(c), lum(h.dark), lum(h.light));
+    let toned = if l < lc { mix(h.dark, c, (l - lo) / (lc - lo)) } else { mix(c, h.light, (l - lc) / (hi - lc)) };
+    mix(neutral, toned, (chroma - 0.08) / 0.2)
 }
 
 /// The PNG `src` with every pixel on the ramp, its transparency kept
-fn tint(src: &Path, dst: &Path, ramp: &[(f32, Rgb)]) -> Result<(), String> {
+fn tint(src: &Path, dst: &Path, ramp: &Hues) -> Result<(), String> {
     let err = |e: &dyn std::fmt::Display| e.to_string();
     let mut decoder = png::Decoder::new(fs::File::open(src).map_err(|e| err(&e))?);
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -234,7 +283,7 @@ fn tint(src: &Path, dst: &Path, ramp: &[(f32, Rgb)]) -> Result<(), String> {
 }
 
 /// The themed version of `source` in `dir`, as `<n>.svg` or `<n>.png`
-fn draw(source: &Path, dir: &Path, n: usize, p: &Palette, light: bool, ramp: &[(f32, Rgb)]) -> Result<PathBuf, String> {
+fn draw(source: &Path, dir: &Path, n: usize, p: &Palette, light: bool, ramp: &Hues) -> Result<PathBuf, String> {
     let png = dir.join(format!("{n}.png"));
     if source.extension().is_some_and(|e| e == "png") {
         tint(source, &png, ramp)?;
@@ -280,7 +329,7 @@ fn sweep(keep: Option<&Path>) {
 fn generate(mode: &str, accent: &str) -> Result<(), String> {
     let light = mode == "light";
     let p: Palette = fili_ui::theme::resolve(None, mode, accent);
-    let ramp = ramp(&p, light).ok_or("the theme lacks a colour")?;
+    let ramp = hues(&p, light).ok_or("the theme lacks a colour")?;
     // A new folder each time: the shell sees new addresses and does not show a cached picture
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos();
     let dir = state_dir().join(format!("app-icons.d/{stamp}"));
@@ -352,11 +401,19 @@ mod tests {
     }
 
     #[test]
-    fn the_ramp_keeps_the_order_of_lightness() {
-        let r = vec![(0.0, [10, 10, 10]), (0.5, [100, 100, 100]), (1.0, [200, 200, 200])];
-        assert_eq!(shade(&r, [0, 0, 0]), [10, 10, 10]);
-        assert_eq!(shade(&r, [255, 255, 255]), [200, 200, 200]);
-        assert!(shade(&r, [60, 60, 60])[0] < shade(&r, [190, 190, 190])[0]);
+    fn a_pixel_takes_the_hue_of_its_family_and_keeps_its_lightness() {
+        let h = Hues {
+            hues: [[200, 80, 80], [200, 140, 80], [200, 180, 80], [80, 180, 80], [80, 180, 180], [80, 80, 200], [180, 80, 180]],
+            dark: [10, 10, 10],
+            light: [240, 240, 240],
+        };
+        let red = shade(&h, [255, 0, 0]);
+        let green = shade(&h, [0, 200, 0]);
+        assert!(red[0] > red[1] && green[1] > green[0]);
+        // Greys stay neutral, from the dark end to the light one
+        assert_eq!(shade(&h, [0, 0, 0]), [10, 10, 10]);
+        assert_eq!(shade(&h, [255, 255, 255]), [240, 240, 240]);
+        assert!(lum(shade(&h, [120, 0, 0])) < lum(shade(&h, [255, 120, 120])));
     }
 
     #[test]

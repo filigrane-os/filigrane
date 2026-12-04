@@ -56,6 +56,17 @@ printf 'argent\n' > "$XDG_STATE_HOME/filigrane/accent"
 ft apply >/dev/null
 [ "$(ft accent)" = default ] || fail "an accent of another theme is kept"
 
+# The terminal of each theme uses its hues
+for f in "$ROOT"/themes/*.toml; do
+    python3 -I - "$f" <<'PY' || fail "$f: the terminal palette does not use the hues of the theme"
+import sys, tomllib
+t = tomllib.load(open(sys.argv[1], "rb"))
+for mode in ("dark", "light"):
+    h, p = t["theme"][mode], t["terminal"][mode]["palette"]
+    assert p[1:7] == [h[n] for n in ("red", "green", "yellow", "blue", "magenta", "cyan")], (mode, p[1:7])
+PY
+done
+
 ft use nope 2>/dev/null; [ $? = 2 ] || fail "an unknown theme is not refused"
 [ "$(ft current)" = graphite ] || fail "an unknown theme changed the theme"
 [ "$(ft next)" = luxe ] || fail "next does not step in id order"

@@ -38,6 +38,14 @@ binds {
 }
 ```
 
+## Hues and roles
+
+A theme gives its own shade of seven **hues** (`red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `magenta`) and the
+**roles** that say what a colour is for (`accent`, `secondary`, `info`, `success`, `warning`, `danger`). The interface
+uses roles; the terminal and the application icons use hues. A role may name a hue (`warning = "orange"`); the
+distribution's themes write values, because applications built with an older fili-ui do not read names. A theme that
+gives only a terminal palette has its hues taken from it.
+
 ## Application icons
 
 ```sh
@@ -49,7 +57,8 @@ Also in Settings > Appearance. `fili-app-icons` draws them (`$XDG_STATE_HOME/fil
 fili-shell shows them in the bar, the launcher, the window switcher and notifications; the applications' own files are
 not touched, and other programs (a file manager, GTK) keep the original ones. They are drawn again at each change of
 theme, mode or accent. An icon drawn with the colours of the reference theme only is recoloured role by role; any
-other one takes the colour of the theme that has the lightness of each pixel. A drawing of yours in
+other one keeps its families of colours: each pixel takes the theme's shade of its hue (`red`, `green`, `blue`...),
+as light or dark as it was. A drawing of yours in
 `~/.config/filigrane/icons/<Icon= of the launcher>.svg` replaces the application's.
 
 ## Resolution order

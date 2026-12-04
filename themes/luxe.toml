@@ -1,6 +1,6 @@
 # Luxe: chocolate black by night, ivory and bronze by day. Three metals, each with one role and used sparingly:
 # gold (or bronze by day) for action and focus, silver for information, copper for attention. Tight corners.
-# Format: docs/themes.md. Every key left out keeps the value of the reference theme (filigrane).
+# Hues (red ... magenta) are this theme's shade of each colour, the terminal palette uses them. Format: docs/themes.md. Every key left out keeps the value of the reference theme (filigrane).
 [meta]
 name = "Luxe"
 description = "Chocolate black and gold, ivory and bronze"
@@ -27,6 +27,15 @@ text = "#ece4d6"
 warning = "#c98a63"
 danger = "#d77a7a"
 success = "#a3b496"
+secondary = "#b8bbbe"
+info = "#b8bbbe"
+red = "#d77a7a"
+orange = "#c98a63"
+yellow = "#c8ad7a"
+green = "#a3b496"
+cyan = "#94b0a8"
+blue = "#8fa3b8"
+magenta = "#b996a6"
 
 [theme.light]
 background = "#fbf8f2"
@@ -41,6 +50,15 @@ text = "#2a211b"
 warning = "#9a5634"
 danger = "#9e3b3b"
 success = "#4f6b45"
+secondary = "#5d6166"
+info = "#5d6166"
+red = "#9e3b3b"
+orange = "#9a5634"
+yellow = "#7d5f2b"
+green = "#4f6b45"
+cyan = "#3f6a64"
+blue = "#4b5f78"
+magenta = "#7a4a66"
 
 # [dark, dark bright, light, light bright]
 [theme.accents]

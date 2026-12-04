@@ -182,8 +182,13 @@ Singleton {
         return out;
     }
     // Value of the user for the key, else def; the type of def decides what is valid (integer, colour, text)
+    // Roles of a theme, whose value may name one of its hues (`danger = "red"`, same rule as fili_ui::theme)
+    readonly property var hueNames: ["red", "orange", "yellow", "green", "cyan", "blue", "magenta"]
+    readonly property var roleKeys: ["accent", "accent_bright", "secondary", "info", "success", "warning", "danger"]
     function ov(key, def) {
-        const v = user[key];
+        let v = user[key];
+        if (roleKeys.indexOf(key) >= 0 && hueNames.indexOf(v) >= 0)
+            v = user[v];
         if (typeof v !== "string")
             return def;
         if (typeof def === "number")

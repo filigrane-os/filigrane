@@ -1733,6 +1733,10 @@ ShellRoot {
                    "accents: only those of the theme in use", JSON.stringify(FiliTheme.accentNames) + " " + FiliTheme.accentName);
                 FiliTheme.baseParsed = former;
                 FiliTheme.accent = chosen;
+                const mine = FiliTheme.parsed;
+                FiliTheme.parsed = ({ theme: { danger: "orange", orange: "#aa5500" } });
+                ok(Qt.colorEqual(FiliTheme.ov("danger", "#000000"), "#aa5500"), "theme: a role may name a hue", String(FiliTheme.ov("danger", "#000000")));
+                FiliTheme.parsed = mine;
                 FiliSettings.close();
             },
             // fili-settings appearance, system font and headless apps: the choices run fili-theme (written to theme.toml)
