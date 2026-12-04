@@ -124,3 +124,8 @@ model for everything below (`src/bridge.rs` Fili object, `qml/Main.qml` anatomy,
    --write`), `shell/lia/fili-notes.md`, `scripts/` copied from Rolodex, `data/fili-notes.desktop`, icon, Makefile
    install targets, i18n/fr.json filled, `make check` green.
 Then: Thomas tests live; ask before creating the public repo filigrane-os/fili-notes.
+Links to mails of Facteur (2026-12-04), done locally, waiting for the live test: `message://%3CMessage-ID%3E` links,
+"Copy Message Link" and "Add to Note" in Facteur 1.14.0 (branch `message-links`), the click opened by the editor of the
+kit 0.19.1 (branch `message-links`), Carnet 0.2.0 (branch `mail-links`, on top of `add-to-note`, kit by local path).
+Release order after the test: kit, then Carnet pins the tag, then Carnet and Facteur, then the pins and the "Add to
+Note" entry of the default bar menu.
