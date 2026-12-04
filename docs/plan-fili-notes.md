@@ -19,6 +19,9 @@ end (`fili_ui::markdown::export`: HTML with inline styles, plain text, images to
 Facteur integration is a later, separate piece of work (quoted mail and signature appended untouched, current composer
 kept as a fallback).
 Kit v0.19.0 is published (fili-ui PR 13) and Carnet's main pins it. Next: the public repository of Carnet.
+Published on 2026-12-04: filigrane-os/fili-notes v0.1.0, pinned here, Mod+Shift+N for the capture. Next, in this order:
+"Add to Note" in the default bar menu (needs a command taking the selection of fili-context), links to mails of Facteur,
+composing in Facteur with FiliBlockEditor, IMAP notes (P3), tables edited as blocks.
 
 ## What it is
 
