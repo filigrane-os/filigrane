@@ -1,6 +1,6 @@
 // fili-taskbar: the taskbar, one per screen (bottom edge by default, TaskbarLayout): every window of the screen, grouped by
 // workspace in the order niri lays them out (columns left to right), so that one glance tells what runs where and one click
-// goes there, whatever the workspace. Click: focus the window; middle click: close it. A merged icon (several windows of one
+// goes there, whatever the workspace. Click: focus the window; middle click: close it; right click: menu (close, screen). A merged icon (several windows of one
 // application) and a folded workspace open the list of their windows. Hover: fili-tooltip.
 // Like the fili-bar it squeezes itself, per screen, one level at a time while its row does not fit (TaskbarLayout.groups for
 // the levels), and goes back as soon as there is room again.
@@ -217,7 +217,7 @@ PanelWindow {
         menuAnchor = item;
         menuItems = items.map(i => Object.assign(i, { output: ws.output }));
     }
-    // Menu of a task (right click on its icon): move its windows to another screen, or make the application always open on a
+    // Menu of a task (right click on its icon): close its windows, move them to another screen, or make the application always open on a
     // given screen (fili-app-output set / forget, niri window rule open-on-output). The saved screen is read first
     // (connector name, "" = none) so that the menu shows a check mark on it.
     property var taskPending: null
@@ -253,8 +253,13 @@ PanelWindow {
             if (saved !== "")
                 items.push({ text: FiliI18n.tr("Open wherever niri decides"), sh: FiliTheme.bin + "/fili-app-output forget " + q(app) });
         }
-        if (items.length === 0)
-            return;
+        // Close, last: the windows of this icon, then every window of the application when it has others elsewhere
+        const close = wins => wins.map(w => "niri msg action close-window --id " + Number(w.id)).join("; ");
+        const wins = t.entry.wins;
+        items.push({ text: wins.length > 1 ? FiliI18n.tr("Close the %1 windows", wins.length) : FiliI18n.tr("Close"), sh: close(wins) });
+        const all = app === "" ? [] : Object.values(Niri.windows).filter(w => w.app_id === app);
+        if (all.length > wins.length)
+            items.push({ text: FiliI18n.tr("Close all windows (%1)", all.length), sh: close(all) });
         menuAnchor = t.item;
         menuItems = items;
     }
@@ -620,7 +625,7 @@ PanelWindow {
                                 return {
                                     title: (cell.merged ? TaskbarLayout.appName(e.app_id) : ((e.wins[0].title ?? "") || TaskbarLayout.appName(e.app_id))) + (e.tab ? " · " + FiliI18n.tr("Tab %1 of %2", e.tab.index, e.tab.count) : ""),
                                     rows: e.wins.map(w => [(w.is_urgent ? FiliI18n.tr("URGENT") + " · " : "") + "#" + TaskbarNumbers.numberOf(w.id), w.title ?? ""]),
-                                    hint: cell.merged ? FiliI18n.tr("click: list of the windows") : FiliI18n.tr("click: go there · middle click: close") + " · " + FiliI18n.tr("right click: screen")
+                                    hint: (cell.merged ? FiliI18n.tr("click: list of the windows") : FiliI18n.tr("click: go there · middle click: close")) + " · " + FiliI18n.tr("right click: menu")
                                 };
                             }
                             onLeftClicked: {

@@ -1014,6 +1014,12 @@ ShellRoot {
                     "taskbar task menu: always open on a screen, no forget entry without a saved screen", tk.join("|"));
                 ok(tb.menuItems.find(i => i.text.indexOf("Always open on") === 0).sh.indexOf("fili-app-output set 'org.example.app'") > 0,
                     "taskbar task menu: the choice is saved by fili-app-output set");
+                ok(tb.menuItems[tb.menuItems.length - 1].sh === "niri msg action close-window --id 1",
+                    "taskbar task menu: close is the last entry and closes the window of the icon", JSON.stringify(tb.menuItems.map(i => i.text)));
+                tb.openTaskMenu(t.find(tr, "task-w1"), { app_id: "foot", wins: [Niri.windows[1], Niri.windows[3]] });
+                const cl = tb.menuItems.slice(-2);
+                ok(cl[0].sh === "niri msg action close-window --id 1; niri msg action close-window --id 3" && cl[1].sh.split("; ").length === 4,
+                    "taskbar task menu: a merged icon closes its windows, and every window of the application on request", JSON.stringify(cl));
                 tb.closeList();
                 tb.level = 0;
                 Niri.setWindows({});
