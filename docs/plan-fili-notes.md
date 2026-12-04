@@ -10,6 +10,11 @@ Agenda; reminder from a dated line (explicit, one way: nothing is synchronised b
 Left of P2: mails of Facteur (Facteur needs a way to open one message from a command, and to copy its link), "Add to
 Note" in the default bar menu (with the publication). The public repository is created at the end, when Thomas says so.
 
+P4 (2026-12-04): the editor is `FiliBlockEditor` in fili-ui (feature `editor`, model `fili_ui::markdown`), local branch
+`block-editor` (worktree `~/Projects/fili-ui-editor`); Carnet uses it on its local branch `kit-editor` through a path
+dependency. Left: live test, kit v0.19.0 (PR), then pin the tag in Carnet and merge `kit-editor`. Facteur does not use
+it yet.
+
 ## What it is
 
 A notes application whose notes are plain Markdown files in a folder (a "vault", `~/Notes` by default), edited as blocks
