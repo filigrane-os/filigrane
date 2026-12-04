@@ -24,8 +24,11 @@ The theme in use is one key of `~/.config/filigrane/theme.toml`:
 base = "graphite"
 ```
 
-Mode (dark or light) and accent stay independent: `fili-theme toggle` and `fili-theme accent NAME` work with every theme.
-While no accent is picked (`fili-theme accent default`), the theme's own accent is used.
+Mode (dark or light) is independent of the theme: `fili-theme toggle` works with every theme. Accents belong to a
+theme: `fili-theme accent NAME` takes the names of its `[theme.accents]` (a theme without any offers those of
+Filigrane) and those the user adds in `theme.toml`.
+While no accent is picked (`fili-theme accent default`), the theme's own accent is used; choosing a theme
+(`fili-theme use|next|prev`) goes back to it.
 
 There is no shortcut by default. To get one, add to `~/.config/niri/local.kdl` (or `users/<login>/dotfiles/config/niri/local.kdl`):
 
@@ -34,6 +37,20 @@ binds {
     Mod+Shift+T { spawn "fili-theme" "next"; }
 }
 ```
+
+## Application icons
+
+```sh
+fili-theme icons theme       # the icons of the applications in the colours of the theme
+fili-theme icons original    # back to their own icons (the default)
+```
+
+Also in Settings > Appearance. `fili-app-icons` draws them (`$XDG_STATE_HOME/filigrane/app-icons.d/`) and the
+fili-shell shows them in the bar, the launcher, the window switcher and notifications; the applications' own files are
+not touched, and other programs (a file manager, GTK) keep the original ones. They are drawn again at each change of
+theme, mode or accent. An icon drawn with the colours of the reference theme only is recoloured role by role; any
+other one takes the colour of the theme that has the lightness of each pixel. A drawing of yours in
+`~/.config/filigrane/icons/<Icon= of the launcher>.svg` replaces the application's.
 
 ## Resolution order
 

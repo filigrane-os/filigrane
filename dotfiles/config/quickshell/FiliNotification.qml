@@ -125,8 +125,8 @@ Singleton {
             return "";
         // Icon name already turned into image://icon/NAME: absent from the theme, it would give the Qt magenta checkerboard (nothing to show)
         if (i.startsWith("image://icon/") && !i.startsWith("image://icon//"))
-            return Quickshell.iconPath(i.slice(13), true);
-        return i.startsWith("/") ? "file://" + i : i.indexOf("://") > 0 || i.startsWith("image:") ? i : Quickshell.iconPath(i, true);
+            return FiliTheme.icon(i.slice(13));
+        return i.indexOf("://") > 0 || i.startsWith("image:") ? i : FiliTheme.icon(i);
     }
     // Close a bubble; it goes into the history (except niri screenshots: full-screen image, as with the old mako)
     function close(n, how) {

@@ -1713,6 +1713,24 @@ ShellRoot {
                 grid.parent.pickTheme("mine");
                 ok(FiliTheme.ran.length === 1 && /\/fili-theme use 'mine'$/.test(FiliTheme.ran[0]), "fili-settings appearance: picking a theme runs fili-theme use", JSON.stringify(FiliTheme.ran));
                 ok(!t.find(FiliSettings.loaded, "theme-missing").visible, "fili-settings appearance: no missing-theme notice for Filigrane");
+                // Application icons: original by default; the themed ones come from the index fili-app-icons writes
+                const appIcons = t.find(FiliSettings.loaded, "app-icons");
+                ok(appIcons && appIcons.current === "original", "fili-settings appearance: original application icons by default", appIcons ? appIcons.current : "not found");
+                FiliTheme.ran = [];
+                appIcons.picked("theme");
+                ok(FiliTheme.ran.length === 1 && /\/fili-theme icons theme$/.test(FiliTheme.ran[0]), "fili-settings appearance: themed icons run fili-theme icons theme", JSON.stringify(FiliTheme.ran));
+                FiliTheme.themedIcons = FiliTheme.parseIcons("firefox\t/tmp/i/1.png\n/opt/app.png\t/tmp/i/2.png\n\n");
+                ok(FiliTheme.icon("firefox") === "file:///tmp/i/1.png" && FiliTheme.icon("/opt/app.png") === "file:///tmp/i/2.png" && FiliTheme.icon("/opt/other.png") === "file:///opt/other.png" && FiliTheme.icon("") === "",
+                   "application icons: the themed picture, else the original", FiliTheme.icon("firefox"));
+                FiliTheme.themedIcons = ({});
+                // Accents belong to the theme: its own ones only, a foreign one falls back to the theme's
+                const former = FiliTheme.baseParsed, chosen = FiliTheme.accent;
+                FiliTheme.baseParsed = FiliTheme.parseToml('[meta]\naccent = "or"\n[theme.accents]\nor = ["#c8ad7a","#dcc79c","#7d5f2b","#654c21"]\nargent = ["#b8bbbe","#d0d2d4","#5d6166","#4a4e52"]');
+                FiliTheme.accent = "sable";
+                ok(JSON.stringify(FiliTheme.accentNames) === '["or","argent"]' && FiliTheme.accentName === "or" && Qt.colorEqual(FiliTheme.tone[0], "#c8ad7a"),
+                   "accents: only those of the theme in use", JSON.stringify(FiliTheme.accentNames) + " " + FiliTheme.accentName);
+                FiliTheme.baseParsed = former;
+                FiliTheme.accent = chosen;
                 FiliSettings.close();
             },
             // fili-settings appearance, system font and headless apps: the choices run fili-theme (written to theme.toml)

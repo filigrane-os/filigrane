@@ -1,0 +1,18 @@
+[package]
+name = "fili-app-icons"
+version = "0.1.0"
+edition = "2024"
+description = "Draws the icons of the installed applications in the colours of the theme in use"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+# The theme reader alone (no QML module, no Qt)
+fili-ui = { git = "https://github.com/filigrane-os/fili-ui", tag = "v0.18.0", default-features = false }
+png = "0.17"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

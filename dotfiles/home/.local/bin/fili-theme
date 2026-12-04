@@ -50,6 +50,11 @@ toml_set() {
     ' "$toml_file" > "$tmp" && cat "$tmp" > "$toml_file"
     rm -f "$tmp"
 }
+icons_tool=${FILI_APP_ICONS:-$HOME/.local/bin/fili-app-icons}
+[ -x "$icons_tool" ] || icons_tool=$(command -v fili-app-icons)
+icons_setting() {
+    awk '/^[ \t]*\[/ { sec = ($0 ~ /^[ \t]*\[icons\]/) } sec && $0 ~ /^[ \t]*apps[ \t]*=[ \t]*"theme"/ { f = 1 } END { print (f ? "theme" : "original") }' "$toml_file" 2>/dev/null || echo original
+}
 # Step through the themes: theme_step 1 (next) or -1 (prev)
 theme_step() {
     need_resolver
@@ -79,7 +84,8 @@ case "${1:-get}" in
         # The reference theme is the absence of a base: the global file stays as the user wrote it
         if [ "$id" = filigrane ]; then toml_set theme base ""; else toml_set theme base "\"$id\""; fi
         echo "$id"
-        mode=$cur changed=theme ;;
+        # A theme brings its accent: one picked under the former theme would hide it (it can be picked again afterwards)
+        acc=default mode=$cur changed=theme ;;
     current) need_resolver; exec "$resolver" current ;;
     list) need_resolver; exec "$resolver" list ${2:+"$2"} ;;
     check) shift; need_resolver; [ $# -gt 0 ] || { echo "usage: fili-theme check FILE|ID..." >&2; exit 2; }; exec "$resolver" check "$@" ;;
@@ -147,7 +153,22 @@ case "${1:-get}" in
             *) echo "usage: fili-theme $part [on|off|default]" >&2; exit 2 ;;
         esac
         exit 0 ;;
-    *) echo "usage: fili-theme [get|dark|light|toggle|apply|accent [name]|use ID|next|prev|current|list [--json]|new ID [--from ID]|check FILE|ID...|resolve [--json|--sh]|reset|font [name|default]|fonts|header|footer|attention [on|off|default]]" >&2; exit 2 ;;
+    icons)
+        # fili-theme icons [theme|original]: the icons of the applications in the colours of the theme in the shell
+        # ([icons] apps of theme.toml, drawn by fili-app-icons); without argument, print
+        case "${2:-}" in
+            "") icons_setting; exit 0 ;;
+            theme)
+                [ -n "$icons_tool" ] || { echo "fili-theme: fili-app-icons is missing (./bootstrap.sh --apps)" >&2; exit 1; }
+                toml_set icons apps '"theme"'
+                exec "$icons_tool" generate --mode "$cur" --accent "$acc" ;;
+            original)
+                toml_set icons apps ""
+                [ -z "$icons_tool" ] || "$icons_tool" clear
+                exit 0 ;;
+            *) echo "usage: fili-theme icons [theme|original]" >&2; exit 2 ;;
+        esac ;;
+    *) echo "usage: fili-theme [get|dark|light|toggle|apply|accent [name]|use ID|next|prev|current|list [--json]|new ID [--from ID]|check FILE|ID...|resolve [--json|--sh]|reset|font [name|default]|fonts|header|footer|attention [on|off|default]|icons [theme|original]]" >&2; exit 2 ;;
 esac
 
 mkdir -p "$dir" "$cfg/gtk-3.0" "$cfg/gtk-4.0" "$cfg/foot" "$cfg/niri"
@@ -158,6 +179,11 @@ printf '%s\n' "$acc" > "$dir/accent"
 # The merged values of both modes (dark_text, light_accent, dark_term_palette, niri_gaps...): the applications' reader
 if have_resolver && values=$("$resolver" sh --mode "$mode" --accent "$acc"); then
     eval "$values"
+    # An accent the theme in use does not offer (theme changed by hand in theme.toml) is forgotten
+    if [ "$accent" != "$acc" ]; then
+        acc=$accent
+        printf '%s\n' "$acc" > "$dir/accent"
+    fi
 else
     # Without the resolver (first installation, before apps/ is built): the reference values the generators need
     echo "fili-theme: fili-theme-resolve missing, reference colours used" >&2
@@ -257,6 +283,11 @@ gsettings set org.gnome.desktop.interface font-name "$font 10" 2>/dev/null
 gsettings set org.gnome.desktop.interface color-scheme "$scheme" 2>/dev/null
 gsettings set org.gnome.desktop.interface gtk-theme "$gtk" 2>/dev/null
 gsettings set org.gnome.desktop.interface icon-theme "$icons" 2>/dev/null
+
+# The themed icons of the applications follow (also draws those of an application installed since, at login)
+if [ -n "$icons_tool" ] && [ "$(icons_setting)" = theme ]; then
+    "$icons_tool" generate --mode "$mode" --accent "$acc" >/dev/null 2>&1 &
+fi
 
 # Clients that follow the look (Lia, plugins) learn it without polling
 if [ "${1:-}" != apply ] && command -v fili-event >/dev/null 2>&1; then

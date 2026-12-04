@@ -31,6 +31,35 @@ Singleton {
         onLoaded: theme.accent = text().trim()
         onLoadFailed: theme.accent = "default"
     }
+    // Application icons in the colours of the theme (`fili-theme icons theme`, docs/themes.md): fili-app-icons draws them
+    // and lists them here, "icon name<TAB>file" per line; an empty file means the original icons
+    property var themedIcons: ({})
+    FileView {
+        path: theme.testing ? "" : theme.stateFile.replace(/theme$/, "app-icons")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: theme.themedIcons = theme.parseIcons(text())
+        onLoadFailed: theme.themedIcons = ({})
+    }
+    function parseIcons(text) {
+        const out = {};
+        for (const line of text.split("\n")) {
+            const [name, file] = line.split("\t");
+            if (file)
+                out[name] = file;
+        }
+        return out;
+    }
+    // Picture of an application: `name` is the Icon= of its launcher (a theme icon name or a path); "" when it has none
+    function icon(name) {
+        if (!name)
+            return "";
+        if (themedIcons.hasOwnProperty(name))
+            return "file://" + themedIcons[name];
+        return name.startsWith("/") ? "file://" + name : Quickshell.iconPath(name, true);
+    }
+
     // Optional global settings: ~/.config/filigrane/theme.toml (sections [theme], [theme.dark], [theme.light],
     // [theme.accents]; keys in English, see fili-ui's themes/filigrane.toml). Re-read as soon as they change; the values
     // below are the defaults (a test keeps them identical to themes/filigrane.toml); an invalid value is ignored.
@@ -194,9 +223,18 @@ Singleton {
     readonly property color brume2: ov("text_secondary", light ? "#4f5e70" : "#a9b8c8")
     // Accent colour (fili-theme accent): [dark, vivid dark, light, vivid light]; default = the theme's, else sable in dark, ardoise in light
     readonly property var accentTones: tones({ default: ["#d2bf92", "#e0d1ab", "#4f6884", "#3d5470"], voile: ["#9dbbd6", "#b9d0e4", "#3f5a78", "#2f4a66"], ardoise: ["#7f9ab6", "#9ab2ca", "#4f6884", "#3d5470"], sauge: ["#a3bfa8", "#bcd3c0", "#4a7354", "#385a42"], sable: ["#d2bf92", "#e0d1ab", "#80662b", "#654f1f"], cendre: ["#c98f93", "#d9a8ab", "#9a4f55", "#7d3c42"], brume: ["#dbe7f4", "#f3f1ec", "#4f5e70", "#1c222b"] })
-    readonly property var tone: accentTones[accent] || accentTones.default
+    // Accents offered by the theme in use (`default` apart): its own, or the reference ones when it has none, then the
+    // user's (same rule as fili-theme-resolve)
+    readonly property var accentNames: {
+        const keys = extra => Object.keys(extra || {}).filter(n => n !== "default" && accentTones[n]);
+        const own = keys(baseParsed["theme.accents"]);
+        const names = own.length ? own : ["voile", "ardoise", "sauge", "sable", "cendre", "brume"];
+        return names.concat(keys(parsed["theme.accents"]).filter(n => names.indexOf(n) < 0));
+    }
+    readonly property bool accentChosen: accentNames.indexOf(accent) >= 0
+    readonly property var tone: accentChosen ? accentTones[accent] : accentTones.default
     // Name of the colour actually shown: without a choice (or an unknown name), sable in dark, ardoise in light
-    readonly property string accentName: accent !== "default" && accentTones[accent] ? accent : baseAccent && baseAccent !== "default" && accentTones[baseAccent] ? baseAccent : (light ? "ardoise" : "sable")
+    readonly property string accentName: accentChosen ? accent : baseAccent && baseAccent !== "default" && accentTones[baseAccent] ? baseAccent : (light ? "ardoise" : "sable")
     readonly property color voile: ov("accent", light ? tone[2] : tone[0])
     readonly property color voileVif: ov("accent_bright", light ? tone[3] : tone[1])
     readonly property color brume: ov("text", light ? "#1c222b" : "#dbe7f4")
