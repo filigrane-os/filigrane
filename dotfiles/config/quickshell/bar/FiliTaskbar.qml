@@ -183,15 +183,20 @@ PanelWindow {
     onHeightChanged: settle.restart()
     onGroupsChanged: settle.restart()
 
-    // List of the windows of a merged icon or a folded workspace: opens above the item, closes on a choice, on a click
+    // List of the windows of a merged icon or a folded workspace: opens beside the item, closes on a choice, on a click
     // elsewhere in the shell and as soon as the focus changes
     property var listWins: []
-    property Item listAnchor: null
     function openList(item, wins) {
         FiliTooltip.hide();
         FiliShell.popupOpened("taskbar");
-        listAnchor = item;
+        place(item);
         listWins = wins;
+    }
+    // Middle of the item the menu or the list hangs from, in the bar window
+    property point popupAt: Qt.point(0, 0)
+    function place(item) {
+        if (item)
+            popupAt = item.mapToItem(null, item.width / 2, item.height / 2);
     }
     function closeList() {
         listWins = [];
@@ -200,7 +205,6 @@ PanelWindow {
     // Menu of a workspace (right click on its label or its button of the strip): [{ text, cmd }], cmd = niri action(s)
     // run on the display of the workspace once it has the focus (move-workspace-up/down act on the focused workspace)
     property var menuItems: []
-    property Item menuAnchor: null
     function openMenu(item, ws) {
         FiliTooltip.hide();
         FiliShell.popupOpened("taskbar");
@@ -214,7 +218,7 @@ PanelWindow {
             if (s.name !== ws.output)
                 items.push({ text: FiliI18n.tr("Send to %1").replace("%1", s.name), cmd: at + " && niri msg action move-workspace-to-monitor " + s.name });
         listWins = [];
-        menuAnchor = item;
+        place(item);
         menuItems = items.map(i => Object.assign(i, { output: ws.output }));
     }
     // Menu of a task (right click on its icon): close its windows, move them to another screen, or make the application always open on a
@@ -227,6 +231,7 @@ PanelWindow {
         listWins = [];
         menuItems = [];
         const app = entry.app_id ?? "";
+        place(item);
         taskPending = { item, entry };
         if (FiliTheme.testing || app === "") {
             showTaskMenu("");
@@ -260,7 +265,6 @@ PanelWindow {
         const all = app === "" ? [] : Object.values(Niri.windows).filter(w => w.app_id === app);
         if (all.length > wins.length)
             items.push({ text: FiliI18n.tr("Close all windows (%1)", all.length), sh: close(all) });
-        menuAnchor = t.item;
         menuItems = items;
     }
     Process {
@@ -301,7 +305,7 @@ PanelWindow {
     }
     Connections {
         target: Niri
-        function onFocusedIdChanged() { win.closeList(); }
+        function onFocusedIdChanged() { if (Niri.focusedId !== null) win.closeList(); }
     }
 
     // Click on the background of the bar: closes the list and the panels
@@ -662,20 +666,13 @@ PanelWindow {
         return (Niri.workspaces.find(w => w.id === id) ?? { idx: 1 }).idx;
     }
 
-    PopupWindow {
+    TaskPopup {
         id: menu
         objectName: "taskbar-menu"
-        visible: win.menuItems.length > 0 && win.menuAnchor !== null
-        anchor.item: win.menuAnchor
-        anchor.edges: FiliTheme.popupEdgesFor(win.edge)
-        anchor.gravity: FiliTheme.popupEdgesFor(win.edge)
-        anchor.margins.top: FiliTheme.popupGap("top", win.edge, FiliTheme.popupSpace)
-        anchor.margins.bottom: FiliTheme.popupGap("bottom", win.edge, FiliTheme.popupSpace)
-        anchor.margins.left: FiliTheme.popupGap("left", win.edge, FiliTheme.popupSpace)
-        anchor.margins.right: FiliTheme.popupGap("right", win.edge, FiliTheme.popupSpace)
+        bar: win
+        wanted: win.menuItems.length > 0
         implicitWidth: Math.min(380, Math.max(180, mcol.implicitWidth + 2 * FiliTheme.space2))
         implicitHeight: mcol.implicitHeight + 2 * FiliTheme.space1
-        color: "transparent"
         Rectangle {
             anchors.fill: parent
             color: FiliTheme.nuit
@@ -723,20 +720,13 @@ PanelWindow {
         }
     }
 
-    PopupWindow {
+    TaskPopup {
         id: list
         objectName: "taskbar-list"
-        visible: win.listWins.length > 0 && win.listAnchor !== null
-        anchor.item: win.listAnchor
-        anchor.edges: FiliTheme.popupEdgesFor(win.edge)
-        anchor.gravity: FiliTheme.popupEdgesFor(win.edge)
-        anchor.margins.top: FiliTheme.popupGap("top", win.edge, FiliTheme.popupSpace)
-        anchor.margins.bottom: FiliTheme.popupGap("bottom", win.edge, FiliTheme.popupSpace)
-        anchor.margins.left: FiliTheme.popupGap("left", win.edge, FiliTheme.popupSpace)
-        anchor.margins.right: FiliTheme.popupGap("right", win.edge, FiliTheme.popupSpace)
+        bar: win
+        wanted: win.listWins.length > 0
         implicitWidth: Math.min(380, Math.max(180, col.implicitWidth + 2 * FiliTheme.space2))
         implicitHeight: col.implicitHeight + 2 * FiliTheme.space1
-        color: "transparent"
         Rectangle {
             anchors.fill: parent
             color: FiliTheme.nuit
@@ -792,6 +782,54 @@ PanelWindow {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // A menu or list of the taskbar: a layer surface the size of its card, beside the item it comes from. Closes like
+    // fili-panel: Escape, or the focus lost (a click anywhere else)
+    component TaskPopup: PanelWindow {
+        id: popup
+        required property var bar
+        required property bool wanted
+        default property alias card: scope.data
+        screen: bar.screen
+        visible: wanted && !FiliTheme.testing
+        readonly property real gap: FiliTheme.taskbarThickness + FiliTheme.popupSpace
+        function along(at, size, room) {
+            return Math.max(8, Math.min(room - size - 8, at - size / 2));
+        }
+        anchors {
+            top: bar.edge !== "bottom"
+            bottom: bar.edge === "bottom"
+            left: bar.edge !== "right"
+            right: bar.edge === "right"
+        }
+        margins.top: bar.vertical ? along(bar.margins.top + bar.popupAt.y, implicitHeight, screen?.height ?? 0) : bar.edge === "top" ? gap : 0
+        margins.bottom: bar.edge === "bottom" ? gap : 0
+        margins.left: bar.edge === "left" ? gap : bar.vertical ? 0 : along(bar.margins.left + bar.popupAt.x, implicitWidth, screen?.width ?? 0)
+        margins.right: bar.edge === "right" ? gap : 0
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "fili-taskbar-popup"
+        WlrLayershell.keyboardFocus: wanted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        color: "transparent"
+        FocusScope {
+            id: scope
+            anchors.fill: parent
+            focus: true
+            Keys.onEscapePressed: popup.bar.closeList()
+            // Focus received on opening then lost: close
+            property bool held: false
+            Window.onActiveChanged: {
+                if (Window.active)
+                    held = true;
+                else if (held)
+                    popup.bar.closeList();
+            }
+            Connections {
+                target: popup
+                function onWantedChanged() { scope.held = false; }
             }
         }
     }

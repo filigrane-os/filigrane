@@ -990,6 +990,11 @@ ShellRoot {
                 tb.openList(t.find(tr, "taskbar-label-72"), TaskbarLayout.groups(so, Niri.workspaces, Niri.windows, 1, 3)[1].wins);
                 Niri.focusedId = 4;
                 ok(tb.listWins.length === 0, "taskbar: the list closes when the focus changes");
+                // The menu takes the keyboard: niri then reports no focused window, which must not close it
+                tb.openList(t.find(tr, "taskbar-label-72"), TaskbarLayout.groups(so, Niri.workspaces, Niri.windows, 1, 3)[1].wins);
+                Niri.focusedId = null;
+                ok(tb.listWins.length > 0, "taskbar: the list stays open when it takes the focus itself");
+                tb.closeList();
                 // Strip of the workspaces: every workspace of the screen (empty ones too), click goes there, right click opens the menu
                 Niri.focusedId = 1;
                 ok(t.find(tr, "taskbar-ws-71") !== null && t.find(tr, "taskbar-ws-73") !== null && t.find(tr, "taskbar-ws-74") === null,
