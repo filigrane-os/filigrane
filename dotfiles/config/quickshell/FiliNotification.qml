@@ -23,6 +23,8 @@ Singleton {
     property var history: []
     property bool centerOpen: false
     onCenterOpenChanged: FiliShell.centerOpen = centerOpen
+    // Content of the center (for the tests)
+    readonly property alias centerContent: centerCard
     property int serial: 0
     // Sender stacks: app name -> true when its stack is spread out
     property var expanded: ({})
@@ -528,6 +530,32 @@ Singleton {
         }
     }
 
+    // Column of the center's bottom row: label above its switch, equal widths
+    component Toggle: ColumnLayout {
+        id: toggle
+        property string name
+        property string label
+        property bool checked: false
+        signal toggled
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        spacing: FiliTheme.space1
+        Text {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+            text: toggle.label
+            color: FiliTheme.brume
+            font { family: FiliTheme.font; pixelSize: FiliTheme.sizeList }
+        }
+        PanelSwitch {
+            objectName: toggle.name
+            Layout.alignment: Qt.AlignHCenter
+            checked: toggle.checked
+            onToggled: toggle.toggled()
+        }
+    }
+
     // fili-notification-center: click = copy the text, cross or right click = remove, Escape or click on a window = close.
     // Keyboard (like the fili-panel): ↑/↓ or Tab from item to item, Enter = copy, Delete = remove, ←/→ = neighbouring panel.
     // Window the size of the panel (no full-screen layer); click elsewhere: the focus leaves, the center closes.
@@ -588,17 +616,6 @@ Singleton {
                         text: FiliI18n.tr("Notifications") + (notifs.dnd ? "  ·  " + FiliI18n.tr("do not disturb") : "")
                         color: FiliTheme.voile
                         font { family: FiliTheme.font; pixelSize: FiliTheme.size; weight: FiliTheme.weightAccent }
-                    }
-                    Text {
-                        text: notifs.dnd ? "" : ""
-                        color: notifs.dnd ? FiliTheme.sable : FiliTheme.ardoise
-                        font { family: FiliTheme.font; pixelSize: FiliTheme.size }
-                        MouseArea { anchors.fill: parent; onClicked: notifs.dnd = !notifs.dnd }
-                        objectName: "center-dnd"
-                        activeFocusOnTab: true
-                        Keys.onReturnPressed: notifs.dnd = !notifs.dnd
-                        Keys.onSpacePressed: notifs.dnd = !notifs.dnd
-                        FocusRing { gap: 4 }
                     }
                     Text {
                         text: FiliI18n.tr("Clear")
@@ -726,23 +743,27 @@ Singleton {
                     implicitHeight: 1
                     color: FiliTheme.nuit4
                 }
-                // Sounds (FiliSound): new notification and charger plugged in
-                Repeater {
-                    model: [["notify", FiliI18n.tr("Notification sound")], ["plug", FiliI18n.tr("Charger plugged in sound")]]
-                    RowLayout {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        Text {
-                            Layout.fillWidth: true
-                            text: parent.modelData[1]
-                            color: FiliTheme.brume
-                            font { family: FiliTheme.font; pixelSize: FiliTheme.size }
-                        }
-                        PanelSwitch {
-                            objectName: "sound-" + parent.modelData[0]
-                            checked: parent.modelData[0] === "notify" ? FiliSound.notify : FiliSound.plug
-                            onToggled: FiliSound.set(parent.modelData[0], !checked)
-                        }
+                // Three switches on one row: do not disturb, then the sounds (FiliSound)
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: FiliTheme.space2
+                    Toggle {
+                        name: "center-dnd"
+                        label: FiliI18n.tr("Silent")
+                        checked: notifs.dnd
+                        onToggled: notifs.dnd = !notifs.dnd
+                    }
+                    Toggle {
+                        name: "sound-notify"
+                        label: FiliI18n.tr("Alert sound")
+                        checked: FiliSound.notify
+                        onToggled: FiliSound.set("notify", !checked)
+                    }
+                    Toggle {
+                        name: "sound-plug"
+                        label: FiliI18n.tr("Charger sound")
+                        checked: FiliSound.plug
+                        onToggled: FiliSound.set("plug", !checked)
                     }
                 }
             }

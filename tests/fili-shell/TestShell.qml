@@ -287,6 +287,8 @@ ShellRoot {
                 const was = FiliNotification.dnd;
                 act("notifications", L);
                 ok(FiliNotification.centerOpen, "fili-bar notifications, click -> fili-notification-center open");
+                const sw = ["center-dnd", "sound-notify", "sound-plug"].map(n => find(FiliNotification.centerContent, n));
+                ok(sw.every(s => s) && new Set(sw.map(s => s.parent.parent)).size === 1, "fili-notification-center: the three switches share one row");
                 act("notifications", L);
                 act("notifications", R);
                 ok(FiliNotification.dnd !== was, "fili-bar notifications, right click -> do not disturb");
