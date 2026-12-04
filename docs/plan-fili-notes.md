@@ -14,6 +14,10 @@ P4 (2026-12-04): the editor is `FiliBlockEditor` in fili-ui (feature `editor`, m
 `block-editor` (worktree `~/Projects/fili-ui-editor`); Carnet uses it on its local branch `kit-editor` through a path
 dependency. Left: live test, kit v0.19.0 (PR), then pin the tag in Carnet and merge `kit-editor`. Facteur does not use
 it yet.
+Added the same day, for Facteur: the editor also works on text in memory, and the output format is a conversion at the
+end (`fili_ui::markdown::export`: HTML with inline styles, plain text, images to attach). Markdown stays the source.
+Facteur integration is a later, separate piece of work (quoted mail and signature appended untouched, current composer
+kept as a fallback).
 
 ## What it is
 
