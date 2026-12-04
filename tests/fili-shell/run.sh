@@ -153,6 +153,9 @@ if want 'bin/fili-theme|check-fili-theme-named|theme-resolver|^themes/|^apps/fil
 # Named themes: the distribution's pass fili-theme check; use/next/prev/new/reset; the user's tweaks stay on top; cost
 "$ROOT/tests/fili-shell/check-fili-theme-named.sh" || exit 1
 fi
+if want 'bin/fili-open|bin/open|check-fili-open'; then
+"$ROOT/tests/fili-shell/check-fili-open.sh" || exit 1
+fi
 if want 'bin/fili-theme|check-fili-theme-icons'; then
 # fili-theme icons theme|original: the setting, and the themed icons follow each change of mode
 "$ROOT/tests/fili-shell/check-fili-theme-icons.sh" || exit 1
