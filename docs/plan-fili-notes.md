@@ -129,3 +129,8 @@ Links to mails of Facteur (2026-12-04), done locally, waiting for the live test:
 kit 0.19.1 (branch `message-links`), Carnet 0.2.0 (branch `mail-links`, on top of `add-to-note`, kit by local path).
 Release order after the test: kit, then Carnet pins the tag, then Carnet and Facteur, then the pins and the "Add to
 Note" entry of the default bar menu.
+
+Feedback from use (2026-12-05), done locally on the same branches (kit 0.21.0, Carnet 0.2.0), waiting for the live test:
+folders (New Folder, Move to Folder), Turn Into on selected blocks, property types shown, multi-block delete and paste
+into a callout fixed, export (HTML, Markdown, text) and share. Still open, not decided: a table view of a folder (title
+and front matter properties as columns, no body column) as a later phase of its own.
