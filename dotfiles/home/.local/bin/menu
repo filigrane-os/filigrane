@@ -61,7 +61,7 @@ I_GEAR="$(printf '\357\200\223')"  # U+F013 cog
 # Escape = empty output, code 1: quit the whole menu.
 STATE="${XDG_RUNTIME_DIR:-/tmp}/menu-back.$$"
 BINDS="${XDG_RUNTIME_DIR:-/tmp}/menu-binds.$$"
-trap 'rm -f "$STATE" "$BINDS" "$KWFILE"' EXIT
+trap 'rm -f "$STATE" "$BINDS" "$APPDATA"' EXIT
 DMENU="$HOME/.local/bin/fili-shell launcher"
 
 pick() { # pick PROMPT [LINES] [WIDTH] [FONT]  (entries on stdin, selection on stdout; empty if cancelled)
@@ -834,15 +834,22 @@ glyph_apps() {
     }'
 }
 
-with_keywords() { # "displayed<TAB>name" -> "displayed<TAB>name<TAB>keywords" when the name is that of an app
-    awk -F'\t' -v OFS='\t' -v kws="$KWFILE" 'BEGIN { while ((getline l < kws) > 0) { split(l, f, "\t"); kw[f[1]] = f[2] } }
-        { print $1, $2, ($2 in kw) ? kw[$2] : "" }'
+# "displayed<TAB>name" -> "displayed<TAB>name<TAB>keywords" when the name is that of an app; an app with an icon
+# shows it instead of its glyph (the icon ends the line, extended dmenu protocol)
+with_app_data() {
+    awk -F'\t' -v OFS='\t' -v data="$APPDATA" '
+        BEGIN { while ((getline l < data) > 0) { split(l, f, "\t"); icon[f[1]] = f[2]; kw[f[1]] = f[3] } }
+        {
+            shown = $1; extra = ""
+            if (icon[$2] != "") { sub(/^[^ ]+ +/, "", shown); extra = sprintf("%cicon\037%s", 0, icon[$2]) }
+            print shown, $2, kw[$2] extra
+        }'
 }
 
 menu_main() {
     bind_table
-    KWFILE="$(mktemp)"
-    list_apps | cut -f1,5 > "$KWFILE"
+    APPDATA="$(mktemp)" # Name<TAB>Icon<TAB>Keywords
+    list_apps | cut -f1,4,5 > "$APPDATA"
     cats="$(categories_list | with_hints | localize)"
     nb="$(printf '%s\n' "$cats" | wc -l | tr -d ' ')"
     customs="$(custom_labels | while IFS= read -r l; do printf '%s %s\n' "$I_CUSTOM" "$l"; done | label_col)"
@@ -852,7 +859,7 @@ menu_main() {
     while :; do # Escape in a section comes back here; Escape here quits
         # 2nd column returned: English label (or name of the app, of the custom entry), without glyph or key
         # 3rd column (searched, not displayed): keywords of the app, to find "Casier" by typing "file"
-        sel="$(printf '%s\n' "$items" | align_hints | with_keywords | NOSORT=1 COLS=1 SEARCH=1 pick "› " "$nb" "" "$MENU_FONT")"
+        sel="$(printf '%s\n' "$items" | align_hints | with_app_data | NOSORT=1 COLS=1 SEARCH=1 pick "› " "$nb" "" "$MENU_FONT")"
         [ -n "$sel" ] || exit 0
 
         rc=0

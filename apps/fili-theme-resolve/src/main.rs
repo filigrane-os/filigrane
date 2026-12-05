@@ -47,17 +47,39 @@ fn q(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
+/// Names of the accents offered by the theme in use: `default`, then those of its own [theme.accents] (a theme without any
+/// takes the reference ones; the reference accents are not offered under a theme that has its own) and the user's
+fn accent_names(l: &Layers) -> Vec<String> {
+    let text = |id: &str| theme::find(id).and_then(|p| std::fs::read_to_string(p).ok());
+    let accents = |text: &str| -> Vec<String> {
+        theme::parse_sections(text).get("theme.accents").into_iter().flatten().map(|(n, _)| n.clone()).collect()
+    };
+    let mut own = text(&l.base_id).map(|t| accents(&t)).unwrap_or_default();
+    if own.is_empty() {
+        own = accents(theme::DEFAULT_THEME);
+    }
+    let user = std::fs::read_to_string(theme::global_path()).map(|t| accents(&t)).unwrap_or_default();
+    let valid = l.accents();
+    let mut names = vec!["default".to_string()];
+    for n in own.into_iter().chain(user) {
+        if valid.contains_key(&n) && !names.contains(&n) {
+            names.push(n);
+        }
+    }
+    names
+}
+
 fn sh(args: &[String]) -> String {
     let l = Layers::load(None);
     let mode = flag(args, "--mode").unwrap_or_else(|| if state("theme") == "light" { "light".into() } else { "dark".into() });
-    let accents = l.accents();
+    let accents = accent_names(&l);
     let chosen = flag(args, "--accent").unwrap_or_else(|| state("accent"));
-    let accent = if accents.contains_key(&chosen) { chosen } else { "default".into() };
+    let accent = if accents.contains(&chosen) { chosen } else { "default".into() };
     let mut out = String::new();
     let mut put = |k: &str, v: &str| out.push_str(&format!("{k}={}\n", q(v)));
     put("mode", &mode);
     put("accent", &accent);
-    put("accents", &accents.keys().cloned().collect::<Vec<_>>().join(" "));
+    put("accents", &accents.join(" "));
     put("theme_id", &l.base_id);
     put("theme_name", &l.base_name());
     put("theme_found", if l.base_found { "1" } else { "0" });
@@ -190,7 +212,7 @@ fn main() -> ExitCode {
             },
             None => return ExitCode::from(2),
         },
-        Some("accents") => Layers::load(None).accents().keys().for_each(|a| println!("{a}")),
+        Some("accents") => accent_names(&Layers::load(None)).iter().for_each(|a| println!("{a}")),
         Some("check") if !rest.is_empty() => return check(rest),
         _ => {
             eprintln!(

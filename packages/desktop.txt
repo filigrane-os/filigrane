@@ -76,4 +76,5 @@ zip
 7zip
 # Icons: Adwaita (adwaita-icon-theme, a GTK dependency) for file types; folders and glyphs from the Filigrane-Icons theme
 # (scripts/icon-theme.sh, run by bootstrap.sh). No more Papirus.
-
+# rsvg-convert: fili-app-icons (icons in the colours of the theme)
+librsvg-utils

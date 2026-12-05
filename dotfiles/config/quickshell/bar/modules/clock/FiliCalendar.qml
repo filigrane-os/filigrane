@@ -443,7 +443,7 @@ PopupWindow {
                 onClicked: {
                     cal.pinned = false;
                     cal.visible = false;
-                    FiliTheme.run(FiliTheme.bin + "/fili-cal");
+                    FiliTheme.run(FiliTheme.tool("fili-cal"));
                 }
             }
             // Timer / stopwatch: click = choose, stop or acknowledge, right click = +5 min on the timer

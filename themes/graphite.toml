@@ -1,5 +1,5 @@
 # Graphite: neutral greys instead of the blue night and the paper, a blue accent, tighter corners.
-# Format: docs/themes.md. Every key left out keeps the value of the reference theme (filigrane).
+# Hues (red ... magenta) are this theme's shade of each colour, the terminal palette uses them. Format: docs/themes.md. Every key left out keeps the value of the reference theme (filigrane).
 [meta]
 name = "Graphite"
 description = "Neutral greys, blue accent"
@@ -24,6 +24,15 @@ text = "#e6e7ea"
 warning = "#d9b86c"
 danger = "#e08a8a"
 success = "#8fc59b"
+secondary = "#b4b7bd"
+info = "blue"
+red = "#e08a8a"
+orange = "#e0a370"
+yellow = "#d9b86c"
+green = "#8fc59b"
+cyan = "#7fc4c9"
+blue = "#8ab4f8"
+magenta = "#c5a3e0"
 
 [theme.light]
 background = "#f4f4f5"
@@ -38,18 +47,29 @@ text = "#1d1e21"
 warning = "#85631a"
 danger = "#a63d3d"
 success = "#3c7a4a"
+secondary = "#4a4d55"
+info = "blue"
+red = "#a63d3d"
+orange = "#9a5420"
+yellow = "#85631a"
+green = "#3c7a4a"
+cyan = "#1f6d74"
+blue = "#2f5fb3"
+magenta = "#7a4a9a"
 
 # [dark, dark bright, light, light bright]
 [theme.accents]
 bleu = ["#8ab4f8", "#a8c7fa", "#2f5fb3", "#244c91"]
 
 [terminal.dark]
+palette = ["#303136", "#e08a8a", "#8fc59b", "#d9b86c", "#8ab4f8", "#c5a3e0", "#7fc4c9", "#b4b7bd", "#7a7d85", "#e7a4a4", "#a8d2b1", "#e1c88c", "#a4c4fa", "#d2b7e7", "#9bd1d5", "#e6e7ea"]
 foreground = "#e6e7ea"
 background = "#1e1f22"
 selection_foreground = "#e6e7ea"
 selection_background = "#3d3f45"
 
 [terminal.light]
+palette = ["#1d1e21", "#a63d3d", "#3c7a4a", "#85631a", "#2f5fb3", "#7a4a9a", "#1f6d74", "#6b6e76", "#4a4d55", "#b25858", "#578d63", "#96793a", "#4c75be", "#8d63a8", "#3e8187", "#4a4b4d"]
 foreground = "#1d1e21"
 background = "#f4f4f5"
 selection_foreground = "#1d1e21"

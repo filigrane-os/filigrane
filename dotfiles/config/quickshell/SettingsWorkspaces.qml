@@ -555,8 +555,7 @@ ColumnLayout {
                                     IconImage {
                                         anchors.fill: parent
                                         visible: source != ""
-                                        source: pick.modelData.icon && !pick.modelData.icon.startsWith("/") ? Quickshell.iconPath(pick.modelData.icon, true)
-                                            : pick.modelData.icon ? "file://" + pick.modelData.icon : ""
+                                        source: FiliTheme.icon(pick.modelData.icon)
                                     }
                                     Text {
                                         anchors.centerIn: parent

@@ -173,6 +173,6 @@ Singleton {
     // Theme icon of an application (path), "" when it has none
     function appIcon(appId) {
         const e = appId ? DesktopEntries.heuristicLookup(appId) : null;
-        return e?.icon ? Quickshell.iconPath(e.icon, true) : "";
+        return FiliTheme.icon(e?.icon ?? "");
     }
 }

@@ -26,6 +26,9 @@ ColumnLayout {
     function pickFont(name) {
         FiliTheme.run(FiliTheme.bin + "/fili-theme font " + (name === defaultFont ? "default" : "'" + name + "'"));
     }
+    function pickIcons(which) {
+        FiliTheme.run(FiliTheme.bin + "/fili-theme icons " + which);
+    }
     function setHeaders(on) {
         FiliTheme.run(FiliTheme.bin + "/fili-theme header " + (on ? "on" : "off"));
     }
@@ -202,6 +205,22 @@ ColumnLayout {
         onClicked: FiliTheme.run(FiliTheme.bin + "/fili-theme reset")
     }
 
+    PanelSection { text: FiliI18n.tr("APPLICATION ICONS") }
+    PanelSelect {
+        objectName: "app-icons"
+        Layout.fillWidth: true
+        model: [{ label: FiliI18n.tr("Original icons"), value: "original" }, { label: FiliI18n.tr("In the colours of the theme"), value: "theme" }]
+        current: FiliTheme.parsed.icons?.apps === "theme" ? "theme" : "original"
+        onPicked: v => view.pickIcons(v)
+    }
+    Text {
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: FiliI18n.tr("In the bar, the launcher, the window switcher and notifications. The applications' own icons are not changed.")
+        color: FiliTheme.brume2
+        font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+    }
+
     PanelSection { text: FiliI18n.tr("SYSTEM FONT") }
     PanelSelect {
         objectName: "font"
@@ -224,12 +243,9 @@ ColumnLayout {
         id: accents
         objectName: "accent"
         spacing: FiliTheme.space2
-        // Filigrane's accents, then those a theme adds ([theme.accents] of the theme in use or of theme.toml)
-        readonly property var names: {
-            const base = ["voile", "ardoise", "sauge", "sable", "cendre", "brume"];
-            return base.concat(Object.keys(FiliTheme.accentTones).filter(n => n !== "default" && base.indexOf(n) < 0).sort());
-        }
-        readonly property var labels: ({ voile: FiliI18n.tr("Veil"), ardoise: FiliI18n.tr("Slate"), sauge: FiliI18n.tr("Sage"), sable: FiliI18n.tr("Sand"), cendre: FiliI18n.tr("Ash"), brume: FiliI18n.tr("Mist") })
+        // Those of the theme in use (FiliTheme.accentNames)
+        readonly property var names: FiliTheme.accentNames
+        readonly property var labels: ({ or: FiliI18n.tr("Gold"), argent: FiliI18n.tr("Silver"), cuivre: FiliI18n.tr("Copper"), bleu: FiliI18n.tr("Blue"), jaune: FiliI18n.tr("Yellow"), voile: FiliI18n.tr("Veil"), ardoise: FiliI18n.tr("Slate"), sauge: FiliI18n.tr("Sage"), sable: FiliI18n.tr("Sand"), cendre: FiliI18n.tr("Ash"), brume: FiliI18n.tr("Mist") })
         property int cursor: Math.max(0, names.indexOf(FiliTheme.accentName))
         function pick(n) {
             FiliTheme.accent = n;

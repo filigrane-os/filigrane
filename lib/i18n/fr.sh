@@ -468,6 +468,7 @@ _t_lookup() {
     'Shortcuts help') _t_fmt='Aide des raccourcis' ;;
     'Open a Terminal: Aéroport') _t_fmt='Ouvrir un terminal: Aéroport' ;;
     'Join the video meeting (fili-cal join)') _t_fmt='Rejoindre la visio (fili-cal join)' ;;
+    'Capture a thought (fili-notes capture)') _t_fmt='Noter une idée (fili-notes capture)' ;;
     'Run an Application') _t_fmt='Lancer une application' ;;
     'Audio (wiremix)') _t_fmt='Audio (wiremix)' ;;
     'Bluetooth (bluetui)') _t_fmt='Bluetooth (bluetui)' ;;

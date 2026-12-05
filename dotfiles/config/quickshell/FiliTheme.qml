@@ -31,6 +31,35 @@ Singleton {
         onLoaded: theme.accent = text().trim()
         onLoadFailed: theme.accent = "default"
     }
+    // Application icons in the colours of the theme (`fili-theme icons theme`, docs/themes.md): fili-app-icons draws them
+    // and lists them here, "icon name<TAB>file" per line; an empty file means the original icons
+    property var themedIcons: ({})
+    FileView {
+        path: theme.testing ? "" : theme.stateFile.replace(/theme$/, "app-icons")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: theme.themedIcons = theme.parseIcons(text())
+        onLoadFailed: theme.themedIcons = ({})
+    }
+    function parseIcons(text) {
+        const out = {};
+        for (const line of text.split("\n")) {
+            const [name, file] = line.split("\t");
+            if (file)
+                out[name] = file;
+        }
+        return out;
+    }
+    // Picture of an application: `name` is the Icon= of its launcher (a theme icon name or a path); "" when it has none
+    function icon(name) {
+        if (!name)
+            return "";
+        if (themedIcons.hasOwnProperty(name))
+            return "file://" + themedIcons[name];
+        return name.startsWith("/") ? "file://" + name : Quickshell.iconPath(name, true);
+    }
+
     // Optional global settings: ~/.config/filigrane/theme.toml (sections [theme], [theme.dark], [theme.light],
     // [theme.accents]; keys in English, see fili-ui's themes/filigrane.toml). Re-read as soon as they change; the values
     // below are the defaults (a test keeps them identical to themes/filigrane.toml); an invalid value is ignored.
@@ -76,14 +105,18 @@ Singleton {
             theme.baseParsed = theme.parseToml(text());
             theme.baseFound = true;
         }
-        onLoadFailed: {
-            if (theme.baseIndex + 1 < theme.baseCandidates.length) {
-                theme.baseIndex++;
-                return;
-            }
-            theme.baseParsed = ({});
-            theme.baseFound = theme.baseId === "filigrane";
+        // A path set from inside this handler is never loaded (FileView stays silent): step to the next one later
+        onLoadFailed: Qt.callLater(theme.nextBase, path)
+    }
+    function nextBase(failed) {
+        if (failed !== baseCandidates[baseIndex])
+            return; // the theme changed meanwhile
+        if (baseIndex + 1 < baseCandidates.length) {
+            baseIndex++;
+            return;
         }
+        baseParsed = ({});
+        baseFound = baseId === "filigrane";
     }
     readonly property string baseName: baseParsed.meta?.name || (baseId === "filigrane" ? "Filigrane" : baseId)
     readonly property var baseModes: {
@@ -149,8 +182,13 @@ Singleton {
         return out;
     }
     // Value of the user for the key, else def; the type of def decides what is valid (integer, colour, text)
+    // Roles of a theme, whose value may name one of its hues (`danger = "red"`, same rule as fili_ui::theme)
+    readonly property var hueNames: ["red", "orange", "yellow", "green", "cyan", "blue", "magenta"]
+    readonly property var roleKeys: ["accent", "accent_bright", "secondary", "info", "success", "warning", "danger"]
     function ov(key, def) {
-        const v = user[key];
+        let v = user[key];
+        if (roleKeys.indexOf(key) >= 0 && hueNames.indexOf(v) >= 0)
+            v = user[v];
         if (typeof v !== "string")
             return def;
         if (typeof def === "number")
@@ -190,9 +228,18 @@ Singleton {
     readonly property color brume2: ov("text_secondary", light ? "#4f5e70" : "#a9b8c8")
     // Accent colour (fili-theme accent): [dark, vivid dark, light, vivid light]; default = the theme's, else sable in dark, ardoise in light
     readonly property var accentTones: tones({ default: ["#d2bf92", "#e0d1ab", "#4f6884", "#3d5470"], voile: ["#9dbbd6", "#b9d0e4", "#3f5a78", "#2f4a66"], ardoise: ["#7f9ab6", "#9ab2ca", "#4f6884", "#3d5470"], sauge: ["#a3bfa8", "#bcd3c0", "#4a7354", "#385a42"], sable: ["#d2bf92", "#e0d1ab", "#80662b", "#654f1f"], cendre: ["#c98f93", "#d9a8ab", "#9a4f55", "#7d3c42"], brume: ["#dbe7f4", "#f3f1ec", "#4f5e70", "#1c222b"] })
-    readonly property var tone: accentTones[accent] || accentTones.default
+    // Accents offered by the theme in use (`default` apart): its own, or the reference ones when it has none, then the
+    // user's (same rule as fili-theme-resolve)
+    readonly property var accentNames: {
+        const keys = extra => Object.keys(extra || {}).filter(n => n !== "default" && accentTones[n]);
+        const own = keys(baseParsed["theme.accents"]);
+        const names = own.length ? own : ["voile", "ardoise", "sauge", "sable", "cendre", "brume"];
+        return names.concat(keys(parsed["theme.accents"]).filter(n => names.indexOf(n) < 0));
+    }
+    readonly property bool accentChosen: accentNames.indexOf(accent) >= 0
+    readonly property var tone: accentChosen ? accentTones[accent] : accentTones.default
     // Name of the colour actually shown: without a choice (or an unknown name), sable in dark, ardoise in light
-    readonly property string accentName: accent !== "default" && accentTones[accent] ? accent : baseAccent && baseAccent !== "default" && accentTones[baseAccent] ? baseAccent : (light ? "ardoise" : "sable")
+    readonly property string accentName: accentChosen ? accent : baseAccent && baseAccent !== "default" && accentTones[baseAccent] ? baseAccent : (light ? "ardoise" : "sable")
     readonly property color voile: ov("accent", light ? tone[2] : tone[0])
     readonly property color voileVif: ov("accent_bright", light ? tone[3] : tone[1])
     readonly property color brume: ov("text", light ? "#1c222b" : "#dbe7f4")
@@ -211,7 +258,7 @@ Singleton {
     // Headers of the fili-* windows ([window] header of theme.toml, `fili-theme header on|off`); false = headless apps
     readonly property bool headers: (parsed.window?.header ?? "true") !== "false"
     // Footer (status bar) of the fili-* windows ([window] footer, `fili-theme footer on|off`); false = shown only when it has something to say
-    // Header and footer take the accent colour while an application needs the user ([window] attention, `fili-theme attention on|off`)
+    // Header and footer (and the window's icon in the taskbar) take the accent colour while an application needs the user ([window] attention, `fili-theme attention on|off`)
     readonly property bool attentions: (parsed.window?.attention ?? "true") !== "false"
     readonly property bool footers: (parsed.window?.footer ?? "true") !== "false"
     readonly property string mono: ov("mono", "JetBrains Mono")
@@ -265,6 +312,8 @@ Singleton {
         const c = toneColors[role];
         return which === "dark" ? c[1] : which === "light" ? c[2] : c[0];
     }
+    // Text on a fill of this colour (an element in accent because it asks for the user): dark or white by luminance
+    function onFill(c) { return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b > 0.55 ? "#1c222b" : "#ffffff"; }
     readonly property color barText: toned(barTone, "text")
     readonly property color barText2: toned(barTone, "text2")
     readonly property color barMuted: toned(barTone, "muted")
