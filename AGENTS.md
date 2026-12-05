@@ -43,6 +43,13 @@ Tout changement durable va dans ce dépôt, pas seulement sur le système live, 
 
 L'OS doit se faire oublier: le navigateur, les agents et les conteneurs passent avant. Choisir la solution la plus légère (paquet Void natif, pas de daemon inutile, pas d'Electron/JVM/Node résident, pas d'effets niri hors du flou derrière le menu). Si un paquet ou service est lourd, **avertir avant d'installer** (format dans la skill). Mesurer après toute installation durable (`budget save avant` puis `budget diff avant`). Pour un outil maison, préférer un binaire natif léger et rapide (Rust, dans `apps/`, compilé par `bootstrap.sh`) à un script qui charge un runtime lourd (Python/GTK, Node), quitte à compiler.
 
+## Context
+
+Every tool result is resent with each later request, so keep them small:
+- Search first (`rg -n`), then read only the matching range (about 100 lines); never `cat` a large file whole.
+- Do not re-read what is already in context and unchanged.
+- Bound noisy output (`git diff --stat` before a diff, `--oneline -n`, build and test logs through `tail` or `rg`), keeping the exit status (`set -o pipefail`) and reading more when an error is cut off.
+
 ## Git
 
 - Dépôt **public**: avant chaque commit, scanner le diff stagé (tokens, mots de passe, clés, e-mails, IP) et montrer le résultat.
