@@ -136,4 +136,8 @@ into a callout fixed, export (HTML, Markdown, text) and share.
 Second round, same day: right click menu on text and blocks, Turn Into merges the selected blocks first, a property's type
 changes with a click, and a "Views" section of the sidebar (Thomas's choice): tables of the notes of all, a folder or a
 tag, saved as `.base` files (the subset of Obsidian Bases that is read: `file.inFolder`, `file.hasTag`, column order).
-Not yet: editing cells, filters and columns chosen in Carnet, other layouts.
+Views, steps 1-5 done the same day (Thomas's go): dialog choosing folders (any), tags (any) and property filters (all),
+view edited; cells edited in place; a new note of a view is filed and filled as its filters ask; columns chosen and
+moved; sort kept in the file. A file holding anything Carnet does not write is read only. `.base` kept (not `.table`).
+Next: charts as another presentation of a view (not a `.graph` file; check what Obsidian does with an unknown view
+type), later a board by status. Not verified: that Obsidian reads the files written.
