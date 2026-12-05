@@ -132,5 +132,8 @@ Note" entry of the default bar menu.
 
 Feedback from use (2026-12-05), done locally on the same branches (kit 0.21.0, Carnet 0.2.0), waiting for the live test:
 folders (New Folder, Move to Folder), Turn Into on selected blocks, property types shown, multi-block delete and paste
-into a callout fixed, export (HTML, Markdown, text) and share. Still open, not decided: a table view of a folder (title
-and front matter properties as columns, no body column) as a later phase of its own.
+into a callout fixed, export (HTML, Markdown, text) and share. 
+Second round, same day: right click menu on text and blocks, Turn Into merges the selected blocks first, a property's type
+changes with a click, and a "Views" section of the sidebar (Thomas's choice): tables of the notes of all, a folder or a
+tag, saved as `.base` files (the subset of Obsidian Bases that is read: `file.inFolder`, `file.hasTag`, column order).
+Not yet: editing cells, filters and columns chosen in Carnet, other layouts.
