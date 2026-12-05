@@ -1,0 +1,131 @@
+# Plan: Carnet (fili-notes), the notes of Filigrane
+
+Status: P0 accepted on 2026-12-03; P1 complete the same day (`~/Projects/fili-notes` up to 019aee2, version 0.1.0,
+installed locally), waiting for the live test: window, links and backlinks, daily note, templates, pins, links updated on
+rename, capture (`fili-notes capture`). At publication: pin the application in the distribution, bind a niri key to the
+capture, add "Add to Note" with the selection to the default bar menu (the latter may come with P2).
+
+P2 (2026-12-03, same day), in Carnet alone: properties edited as fields; `@` for days and people of Rolodex; days open
+Agenda; reminder from a dated line (explicit, one way: nothing is synchronised back); files dropped become links.
+Left of P2: mails of Facteur (Facteur needs a way to open one message from a command, and to copy its link), "Add to
+Note" in the default bar menu (with the publication). The public repository is created at the end, when Thomas says so.
+
+P4 (2026-12-04): the editor is `FiliBlockEditor` in fili-ui (feature `editor`, model `fili_ui::markdown`), local branch
+`block-editor` (worktree `~/Projects/fili-ui-editor`); Carnet uses it on its local branch `kit-editor` through a path
+dependency. Left: live test, kit v0.19.0 (PR), then pin the tag in Carnet and merge `kit-editor`. Facteur does not use
+it yet.
+Added the same day, for Facteur: the editor also works on text in memory, and the output format is a conversion at the
+end (`fili_ui::markdown::export`: HTML with inline styles, plain text, images to attach). Markdown stays the source.
+Facteur integration is a later, separate piece of work (quoted mail and signature appended untouched, current composer
+kept as a fallback).
+Kit v0.19.0 is published (fili-ui PR 13) and Carnet's main pins it. Next: the public repository of Carnet.
+Published on 2026-12-04: filigrane-os/fili-notes v0.1.0, pinned here, Mod+Shift+N for the capture. Next, in this order:
+"Add to Note" in the default bar menu (needs a command taking the selection of fili-context), links to mails of Facteur,
+composing in Facteur with FiliBlockEditor, IMAP notes (P3), tables edited as blocks.
+
+## What it is
+
+A notes application whose notes are plain Markdown files in a folder (a "vault", `~/Notes` by default), edited as blocks
+like Notion (a handle and a `+` beside the block under the mouse, a `/` menu, Markdown shortcuts turned into blocks as
+you type), and readable by Obsidian (same conventions), so the vault stays usable on a Mac or a phone.
+
+What it brings over a plain notes app:
+
+- **Files, not a database**: grep, git, Casier, Neovim, any sync (NAS, Syncthing, iCloud through rclone) work on them.
+- **Obsidian vault compatibility**: `[[links]]`, `![[embeds]]`, `#tags`, front matter properties, callouts `> [!note]`.
+  Carnet opens an Obsidian vault and Obsidian opens Carnet's.
+- **Links and backlinks**: `[[` completes note names, a "Mentioned in" panel under each note. Scan of the vault at
+  start (no daemon, no database); a cache in `~/.local/state/filigrane/fili-notes/` only if a vault proves slow.
+- **Daily note and templates**.
+- **Filigrane links** (P2): `@` mentions a person of Rolodex, a date links to Agenda, a dated checkbox becomes a
+  reminder, a file dropped from Casier, a mail of Facteur. All written as ordinary Markdown links (Obsidian shows them
+  as links).
+- **Capture from anywhere**: a shortcut shows a small floating field (like Lia's), and "Add to Note" in the bar menu of
+  every application keeps the selection and its source (`fili-context`).
+- **Lia** reads and writes notes through `ctl` commands; nothing requires the assistant.
+- **IMAP notes** (P3): notes stored as mails in the "Notes" folder (iOS/macOS Notes for IMAP accounts, Gmail label
+  "Notes"), read through Facteur (`fili-mail notes`, a provider contract like Contacts). Not possible: modern iCloud
+  notes (CloudKit, no public API), Google Keep (no API for personal accounts).
+
+## Rule that reconciles Notion and Obsidian
+
+A block exists only if it has a Markdown form that Obsidian reads. No columns, no canvas, no private format.
+
+Blocks: paragraph, heading 1-3, bullet list item, numbered item, checkbox, quote, callout, code (language), divider,
+image/embed, table (later). Inline: bold, italic, strike, code, link, `[[wikilink]]`, `#tag`.
+
+## Technology
+
+Not Lexical: it is JavaScript and needs a web engine (QtWebEngine = Chromium, 150 MB+ per window, GPU), against the
+resource rules and the software-rendered session.
+
+- **Model in Rust**: a document is a list of blocks. Markdown is parsed with **comrak** (GFM, task lists, tables,
+  front matter, wikilinks extension) and written back by our own serializer, which keeps the source text of each block
+  it did not change (a note opened and saved without edits is byte-identical).
+- **View in QML**: a `ListView` of blocks, one `TextEdit` per text block, inline Markdown shown as rich text while
+  editing (the source marks hidden), the block handle following the mouse.
+- **Reusable**: once proven, the editor moves into the kit (`FiliBlockEditor` in fili-ui) so that Facteur composes mails
+  with it (comrak renders the HTML part and the text part), and Agenda, Rolodex, Lia can use it.
+
+## Hard points (what P0 must prove)
+
+1. Selection across blocks (drag and Shift+arrows from one `TextEdit` to the next), copy and delete of it.
+2. Undo/redo over the whole document (block splits, merges, moves, conversions), not per `TextEdit`.
+3. Enter splits a block, Backspace at the start merges, arrows cross blocks keeping the column.
+4. Paste of Markdown and of HTML from elsewhere becomes blocks.
+5. Round trip: parse then write gives back the file unchanged; edits change only the edited blocks.
+6. Memory: one window with a 2000-line note stays near the other fili-* windows (measure).
+7. IME and French keyboard (dead keys) in a block.
+
+## Phases
+
+| Phase | Content |
+|---|---|
+| P0 | Prototype of the editor: the hard points above, a bare window opening one file. Decide go/no-go. |
+| P1 | The application: vault folder, sidebar (folders, tags, pinned), list, search, `[[links]]` and backlinks, daily note, templates, capture field, full window anatomy, bar menu, `ctl`, Lia brief. |
+| P2 | Filigrane links: `@` Rolodex, dates Agenda, reminders, Casier files, Facteur mails. |
+| P3 | IMAP notes through Facteur, read then write. |
+| P4 | The editor moves into fili-ui; Facteur's composer uses it. |
+
+## Defaults
+
+- Name: Carnet (program `fili-notes`, alias `carnet`).
+- Vault: `~/Notes`, changed with `vault = "..."` in `~/.config/filigrane/fili-notes.toml`.
+- Deleting a note goes to the trash (`gio trash`, through `fili-tx` from the CLI).
+
+## P1 steps (design decided 2026-12-03)
+
+State when P1 started: `src/{ctl,logs,i18n,state,window}.rs` copied from Rolodex with the names changed, not wired yet
+(`logs.rs` needs `env_logger` and `log` in Cargo.toml, like fili-contact). Rolodex (`~/Projects/fili-contact`) is the
+model for everything below (`src/bridge.rs` Fili object, `qml/Main.qml` anatomy, `actions` map, `shell/`, `scripts/`).
+
+1. Wire the infrastructure: Fili object of Rolodex (header/footer/attention, window buttons, ui state, about rows, logs,
+   Lia, settings, publishContext, ctl `command`/`reply`) in place of the prototype's; `startUid` becomes `startFile`.
+2. `src/vault.rs`: vault path (`vault = "..."` in fili-notes.toml, default `~/Notes`); scan `.md` recursively (skip dot
+   folders: `.obsidian`, `.trash`); per note: relative path, title (file stem), folder, modified, tags (front matter
+   `tags:` and inline `#tags`), `[[links]]`, excerpt. Search reads the files on demand (no content kept in memory, no
+   index). Backlinks: notes whose `[[link]]` resolves to the note's stem, case-insensitive, any folder (Obsidian's rule).
+   New note "Untitled.md" / "Untitled 1.md" in the current folder; daily note `YYYY-MM-DD.md` (folder `daily_folder`,
+   default the vault root); trash with `gio trash`; rename = file rename (link update later). Unit tests.
+3. `Vault` QML object: `notes` (JSON of the view), `folders`, `tags`, `setView(query, filter)`, `refresh()`, `create`,
+   `daily`, `trash`, `rename`, `backlinks(path)`, `resolve(target)` (creates the note when missing, like Obsidian),
+   `titles()` for completion. Rescan on window activation and after own operations (no recursive inotify yet).
+4. Window (Main.qml): header (FiliSidebarToggle, title + count, New filled button, the blocks/source FiliViewSwitch,
+   search, Lia, window buttons), sidebar (All notes, Today, Folders section, Tags section), list pane (title, excerpt,
+   date), editor pane. Footer (folder · count, Saved/Edited, notices). Debug panel, About card (alias Carnet, aka
+   fili-notes), Window panel. Before switching note: `editor.saveNow()`; BlockEditor reloads on path change and clears
+   its undo stacks.
+5. Editor additions: inline title at the top of the note (Obsidian-like, edits the file name); `[[` completion popup
+   (like SlashMenu, titles from the vault, inserts `Name]]`); a click on a wikilink of a block opens or creates the
+   note (`openLink(target)` signal; web links open in the browser as now); "Mentioned in" backlinks in the list footer.
+6. Actions map + shortcuts: new-note Ctrl+N, today Ctrl+T, search Ctrl+F, toggle-sidebar Ctrl+B, toggle-source
+   Ctrl+Shift+E, trash-note, rename-note F2, debug Ctrl+Shift+L, about, settings, window actions, close Ctrl+W.
+7. Shell files: `shell/appmenu/fili-notes.json`, `shell/ctl/fili-notes.json` (`python3 -I scripts/fili-api-lint --app .
+   --write`), `shell/lia/fili-notes.md`, `scripts/` copied from Rolodex, `data/fili-notes.desktop`, icon, Makefile
+   install targets, i18n/fr.json filled, `make check` green.
+Then: Thomas tests live; ask before creating the public repo filigrane-os/fili-notes.
+Links to mails of Facteur (2026-12-04), done locally, waiting for the live test: `message:%3CMessage-ID%3E` links (no `//`: Qt reads those as empty),
+"Copy Message Link" and "Add to Note" in Facteur 1.14.0 (branch `message-links`), the click opened by the editor of the
+kit 0.19.1 (branch `message-links`), Carnet 0.2.0 (branch `mail-links`, on top of `add-to-note`, kit by local path).
+Release order after the test: kit, then Carnet pins the tag, then Carnet and Facteur, then the pins and the "Add to
+Note" entry of the default bar menu.

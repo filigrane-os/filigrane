@@ -26,6 +26,15 @@ text = "#ffffff"
 warning = "#ffd866"
 danger = "#ff8080"
 success = "#7ee08a"
+secondary = "#e0e0e0"
+info = "blue"
+red = "#ff8080"
+orange = "#ffab5c"
+yellow = "#ffd866"
+green = "#7ee08a"
+cyan = "#7fe5f0"
+blue = "#9cc4ff"
+magenta = "#f0a6ff"
 
 [theme.light]
 background = "#ffffff"
@@ -40,17 +49,28 @@ text = "#000000"
 warning = "#6b4f00"
 danger = "#a10000"
 success = "#1e6b2c"
+secondary = "#262626"
+info = "blue"
+red = "#a10000"
+orange = "#8a3b00"
+yellow = "#5c4400"
+green = "#1e6b2c"
+cyan = "#005c66"
+blue = "#003f9e"
+magenta = "#6e1b80"
 
 [theme.accents]
 jaune = ["#ffd866", "#ffe599", "#5c4400", "#3d2d00"]
 
 [terminal.dark]
+palette = ["#262626", "#ff8080", "#7ee08a", "#ffd866", "#9cc4ff", "#f0a6ff", "#7fe5f0", "#e0e0e0", "#a0a0a0", "#ff9c9c", "#9ae7a4", "#ffe188", "#b2d1ff", "#f3baff", "#9bebf3", "#ffffff"]
 foreground = "#ffffff"
 background = "#000000"
 selection_foreground = "#ffffff"
 selection_background = "#3a3a3a"
 
 [terminal.light]
+palette = ["#000000", "#a10000", "#1e6b2c", "#5c4400", "#003f9e", "#6e1b80", "#005c66", "#595959", "#262626", "#ae2424", "#3e804a", "#735e24", "#245aac", "#823b92", "#24737b", "#333333"]
 foreground = "#000000"
 background = "#ffffff"
 selection_foreground = "#000000"

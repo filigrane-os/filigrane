@@ -99,6 +99,7 @@ Reference: Cassette (`fili-recorder/qml/Main.qml`, `attend()`). When an applicat
 - Only while the window is **not** the active one: an event in the window the user is looking at does not colour anything.
 - The footer shows the reason (`sizeSmall` + `weightAccent`, centred, elided) and reappears even when the status bar is off. The header keeps its place; only its colours change.
 - Text and glyphs on the accent use `onAccent` (dark or white by luminance of the accent). Controls of the header (capsule, search field, window buttons) drop their usual surfaces for a tint of `onAccent` (fills 0.12, hover 0.2, border 0.3, placeholder 0.6).
+- Compositor: `attend()` also calls `win.alert(0)` (only when the setting is on and the window is not active). niri then marks the window urgent, and its icon in the fili-taskbar takes the accent. Only the focus clears that mark.
 - Lowered by: the window becoming active, a click on either band, or the application itself (`attention-clear`).
 - Setting: `[window] attention` (default on) in `theme.toml` or `<app>.toml`, `fili-theme attention on|off|default`, switch "Highlight apps that need me" in Settings > Appearance, `--attention` / `--no-attention` for one window; followed live like the header and footer.
 - Ctl hooks for tests: `ctl action attention` and `attention-clear` (outside the menu, `without_menu` in the menu check).

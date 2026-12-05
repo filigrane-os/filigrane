@@ -24,8 +24,11 @@ The theme in use is one key of `~/.config/filigrane/theme.toml`:
 base = "graphite"
 ```
 
-Mode (dark or light) and accent stay independent: `fili-theme toggle` and `fili-theme accent NAME` work with every theme.
-While no accent is picked (`fili-theme accent default`), the theme's own accent is used.
+Mode (dark or light) is independent of the theme: `fili-theme toggle` works with every theme. Accents belong to a
+theme: `fili-theme accent NAME` takes the names of its `[theme.accents]` (a theme without any offers those of
+Filigrane) and those the user adds in `theme.toml`.
+While no accent is picked (`fili-theme accent default`), the theme's own accent is used; choosing a theme
+(`fili-theme use|next|prev`) goes back to it.
 
 There is no shortcut by default. To get one, add to `~/.config/niri/local.kdl` (or `users/<login>/dotfiles/config/niri/local.kdl`):
 
@@ -34,6 +37,29 @@ binds {
     Mod+Shift+T { spawn "fili-theme" "next"; }
 }
 ```
+
+## Hues and roles
+
+A theme gives its own shade of seven **hues** (`red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `magenta`) and the
+**roles** that say what a colour is for (`accent`, `secondary`, `info`, `success`, `warning`, `danger`). The interface
+uses roles; the terminal and the application icons use hues. A role may name a hue (`warning = "orange"`); the
+distribution's themes write values, because applications built with an older fili-ui do not read names. A theme that
+gives only a terminal palette has its hues taken from it.
+
+## Application icons
+
+```sh
+fili-theme icons theme       # the icons of the applications in the colours of the theme
+fili-theme icons original    # back to their own icons (the default)
+```
+
+Also in Settings > Appearance. `fili-app-icons` draws them (`$XDG_STATE_HOME/filigrane/app-icons.d/`) and the
+fili-shell shows them in the bar, the launcher, the window switcher and notifications; the applications' own files are
+not touched, and other programs (a file manager, GTK) keep the original ones. They are drawn again at each change of
+theme, mode or accent. An icon drawn with the colours of the reference theme only is recoloured role by role; any
+other one keeps its families of colours: each pixel takes the theme's shade of its hue (`red`, `green`, `blue`...),
+as light or dark as it was. A drawing of yours in
+`~/.config/filigrane/icons/<Icon= of the launcher>.svg` replaces the application's.
 
 ## Resolution order
 
@@ -122,4 +148,7 @@ Rules:
 | Other clients | the event `theme.changed` (`fili-event watch theme.changed`): `{"theme","mode","accent"}` |
 
 Open foot windows switch mode by signal but keep their colours until reopened after a change of theme. A font change
-still needs a restart for GTK and Chrome. Chrome follows the colour scheme (light or dark) only.
+still needs a restart for GTK and Chrome. GTK3 programs take the colours of the theme from a generated GTK theme
+(`~/.local/share/themes/Filigrane-<theme>-<mode>`); GTK4 takes the accent only. Chrome takes the colours when its
+appearance is set to "Use GTK" (restart it after switching between light and dark); otherwise it follows the colour
+scheme only.

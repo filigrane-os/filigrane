@@ -1,0 +1,23 @@
+#!/bin/sh
+# fili-open (also `open`): opens files, folders and addresses with their default application (mimeapps.list).
+#   open                 the current folder
+#   open FILE|URL...     each one with its application
+case "${1:-}" in
+    -h | --help) echo "usage: open [FILE|FOLDER|URL]..."; exit 0 ;;
+    --) shift ;;
+esac
+[ $# -gt 0 ] || set -- .
+status=0
+for target in "$@"; do
+    case "$target" in
+        *://* | mailto:* | tel:*) ;;
+        *) [ -e "$target" ] || { echo "open: $target: no such file" >&2; status=1; continue; } ;;
+    esac
+    # gio returns once the application is started; a session of its own keeps it alive when the terminal closes,
+    # and what the application prints stays out of the terminal
+    if ! setsid -w gio open -- "$target" >/dev/null 2>&1; then
+        echo "open: $target: no application opens it" >&2
+        status=1
+    fi
+done
+exit $status

@@ -110,6 +110,7 @@ if want "$SHELL_RE|^apps/fili-term/upstream|^apps/fili-file/upstream"; then app_
 if want "$SHELL_RE|^apps/fili-preview/upstream|^apps/fili-file/upstream"; then app_anatomy fili-preview; fi
 if want "$SHELL_RE|^apps/fili-video/upstream|^apps/fili-file/upstream"; then app_parity fili-video Cinema; app_anatomy fili-video; fi
 if want "$SHELL_RE|^apps/fili-branch/upstream|^apps/fili-file/upstream"; then app_parity fili-branch Aiguillage; app_anatomy fili-branch; fi
+if want "$SHELL_RE|^apps/fili-notes/upstream|^apps/fili-file/upstream"; then app_parity fili-notes Carnet; app_anatomy fili-notes; fi
 if want "$SHELL_RE|^apps/fili-ai/upstream|^apps/fili-file/upstream"; then app_parity fili-ai Lia; fi
 app_suite fili-file Casier check
 app_suite fili-ai Lia check
@@ -122,6 +123,7 @@ app_suite fili-cal Agenda test
 app_suite fili-preview Epreuve test
 app_suite fili-video Cinema test
 app_suite fili-branch Aiguillage test
+app_suite fili-notes Carnet test
 # Agenda (fili-cal), pinned in apps/fili-cal/upstream: the command line the fili-bar and Lia use (tick, list, add...)
 if want '^apps/fili-cal/|check-fili-cal'; then "$ROOT/tests/fili-shell/check-fili-cal.sh" || exit 1; fi
 if want '^apps/fili-incident/'; then
@@ -144,9 +146,26 @@ if want 'bin/fili-theme|check-fili-theme-font|fontconfig/|config/gtk-'; then
 # The interface font reaches GTK and fontconfig (fili-theme font)
 "$ROOT/tests/fili-shell/check-fili-theme-font.sh" || exit 1
 fi
+if want '^scripts/release-app.sh|check-release-app'; then
+"$ROOT/tests/fili-shell/check-release-app.sh" || exit 1
+fi
 if want 'bin/fili-theme|check-fili-theme-named|theme-resolver|^themes/|^apps/fili-theme-resolve/|config/foot/'; then
 # Named themes: the distribution's pass fili-theme check; use/next/prev/new/reset; the user's tweaks stay on top; cost
 "$ROOT/tests/fili-shell/check-fili-theme-named.sh" || exit 1
+fi
+if want 'bin/fili-open|bin/open|check-fili-open'; then
+"$ROOT/tests/fili-shell/check-fili-open.sh" || exit 1
+fi
+if want 'bin/fili-theme|check-fili-theme-icons'; then
+# fili-theme icons theme|original: the setting, and the themed icons follow each change of mode
+"$ROOT/tests/fili-shell/check-fili-theme-icons.sh" || exit 1
+fi
+if want 'FiliTheme\.qml|check-fili-theme-lookup|^themes/'; then
+# The shell loads the file of the named theme in use and follows each switch
+"$ROOT/tests/fili-shell/check-fili-theme-lookup.sh" || exit 1
+fi
+if want 'config/quickshell/|check-packaged-paths|^apps/'; then
+"$ROOT/tests/fili-shell/check-packaged-paths.sh" || exit 1
 fi
 if want 'bin/fili-theme|check-fili-theme-window'; then
 # Headless windows and status bars (fili-theme header|footer)
@@ -217,6 +236,10 @@ fi
 if want 'bin/cron-watch|bin/watch-void|check-cron-watch'; then
 # cron-watch and watch-void: a new round as soon as the network comes back
 "$ROOT/tests/fili-shell/check-cron-watch.sh" || exit 1
+fi
+if want 'bin/menu$|check-menu-icons'; then
+# menu: the single list (Mod+Space) shows the application icons
+"$ROOT/tests/fili-shell/check-menu-icons.sh" || exit 1
 fi
 if want 'bin/webapp-edit|check-webapp-edit\.sh'; then
 # webapp-edit (name, URL and icon of a web app)

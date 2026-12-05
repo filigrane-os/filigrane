@@ -107,8 +107,8 @@ Singleton {
                 accept: opts.acceptNth > 0 ? (cols[opts.acceptNth - 1] ?? text) : text,
                 glyph: p.glyph, text: p.text, key: p.key, sub: p.sub,
                 // Image file (wallpaper thumbnail, app icon as a path) or name of a theme icon
-                thumb: icon.startsWith("/") ? "file://" + icon : "",
-                icon: icon && !icon.startsWith("/") ? Quickshell.iconPath(icon, true) : ""
+                thumb: icon.startsWith("/") && !FiliTheme.themedIcons.hasOwnProperty(icon) ? "file://" + icon : "",
+                icon: !icon.startsWith("/") || FiliTheme.themedIcons.hasOwnProperty(icon) ? FiliTheme.icon(icon) : ""
             });
         }
         pending = null;

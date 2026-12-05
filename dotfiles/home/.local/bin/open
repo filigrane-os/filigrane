@@ -1,0 +1,3 @@
+#!/bin/sh
+# Short name of fili-open
+exec "$(dirname "$0")/fili-open" "$@"

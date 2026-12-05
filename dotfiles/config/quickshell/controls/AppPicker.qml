@@ -142,8 +142,7 @@ Item {
                                 IconImage {
                                     anchors.fill: parent
                                     visible: source != ""
-                                    source: row.modelData.icon && !row.modelData.icon.startsWith("/") ? Quickshell.iconPath(row.modelData.icon, true)
-                                        : row.modelData.icon ? "file://" + row.modelData.icon : ""
+                                    source: FiliTheme.icon(row.modelData.icon)
                                 }
                                 Text {
                                     anchors.centerIn: parent

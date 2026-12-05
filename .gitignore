@@ -19,3 +19,6 @@ dotfiles/config/htop/htop_history
 /brand/shell/
 # The distribution's themes (themes/) are linked to ~/.local/share/filigrane/themes, which is brand/themes
 /brand/themes
+
+# The contacts (~/.local/share/filigrane/contacts, which is brand/contacts): personal data, never part of the repository
+/brand/contacts/
