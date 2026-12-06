@@ -52,7 +52,8 @@ Singleton {
                     name: TaskbarLayout.appName(w.app_id ?? "") || w.app_id || "?",
                     title: w.title ?? "",
                     icon: TaskbarLayout.appIcon(w.app_id ?? ""),
-                    urgent: !!w.is_urgent
+                    urgent: !!w.is_urgent,
+                    minimized: Niri.workspaces.find(x => x.id === w.workspace_id)?.name === TaskbarLayout.minimizedName
                 }));
     }
 
@@ -93,7 +94,10 @@ Singleton {
     function commit() {
         const w = items[current];
         close();
-        if (w && w.id !== Niri.focusedId)
+        if (w?.minimized)
+            // Back to its workspace and column, not a focus on the hidden workspace
+            FiliTheme.run(FiliTheme.bin + "/fili-window restore " + Number(w.id));
+        else if (w && w.id !== Niri.focusedId)
             Niri.action("focus-window", "--id", String(w.id));
     }
     function go(i) {
@@ -237,6 +241,7 @@ Singleton {
                                 sourceSize: Qt.size(sw.iconSize, sw.iconSize)
                                 fillMode: Image.PreserveAspectFit
                                 source: cell.modelData.icon
+                                opacity: cell.modelData.minimized ? 0.55 : 1
                                 visible: status === Image.Ready
                             }
                             // No icon in the theme: the first letter of the application

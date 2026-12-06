@@ -2096,6 +2096,18 @@ ShellRoot {
                 FiliTheme.ran = [];
                 FiliSwitcher.commit();
                 ok(!FiliSwitcher.open && FiliTheme.ran[0] === "niri msg action focus-window --id 1", "fili-switcher: commit focuses the chosen window", JSON.stringify(FiliTheme.ran));
+                // A minimized window is listed (flagged) and chosen = restored to its workspace and column, not focused on the hidden workspace
+                const savedWs = Niri.workspaces;
+                Niri.workspaces = [{ id: 9, idx: 1, name: "minimized", output: "X", is_active: false }];
+                Niri.setWindows({ 1: { id: 1, app_id: "a.app", title: "one", workspace_id: 9 }, 2: { id: 2, app_id: "b.app", title: "two", workspace_id: 8 } });
+                Niri.setFocused(2);
+                FiliSwitcher.step("next", false);
+                ok(FiliSwitcher.items.find(i => i.id === 1)?.minimized === true && !FiliSwitcher.items.find(i => i.id === 2).minimized, "fili-switcher: minimized windows stay listed, flagged");
+                FiliTheme.ran = [];
+                FiliSwitcher.commit();
+                ok(FiliTheme.ran.length === 1 && FiliTheme.ran[0].endsWith("/fili-window restore 1"), "fili-switcher: choosing a minimized window restores it", JSON.stringify(FiliTheme.ran));
+                Niri.workspaces = savedWs;
+                Niri.setWindows({ 1: { id: 1, app_id: "a.app", title: "one" }, 2: { id: 2, app_id: "b.app", title: "two" }, 3: { id: 3, app_id: "a.app", title: "three" } });
                 Niri.setFocused(3);
                 FiliSwitcher.step("next", true);
                 ok(FiliSwitcher.items.map(i => i.id).join() === "3,1", "fili-switcher: app keeps the windows of the current application", JSON.stringify(FiliSwitcher.items.map(i => i.id)));
