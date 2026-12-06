@@ -11,8 +11,12 @@
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000;
+  video { position: fixed; left: 0; right: 0; top: var(--top, 0px); bottom: var(--bottom, 0px); width: 100%;
+          height: calc(100% - var(--top, 0px) - var(--bottom, 0px)); object-fit: contain; background: #000;
           pointer-events: none; }
+  /* Full screen on iPadOS keeps the status icons (clock, battery) over the top of the page: keep the picture below
+     them, and above the home indicator */
+  html.fs { --top: max(env(safe-area-inset-top, 0px), 24px); --bottom: env(safe-area-inset-bottom, 0px); }
   #pad { position: fixed; inset: 0; cursor: none; }
   #status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80%;
             font: 15px/1.4 Jost, -apple-system, system-ui, sans-serif; color: #c8c8cc; text-align: center; }
@@ -33,14 +37,14 @@ const T = fr ? {
   lost: "Connexion perdue, nouvel essai…",
   busy: "Un autre appareil est déjà connecté.",
   token: "Appareil déconnecté ou code périmé : scannez à nouveau le code affiché par Filigrane.",
-  hint: "Astuce : « Ajouter à l’écran d’accueil » pour le plein écran.",
+  hint: "Touchez l’écran pour le plein écran, ou « Ajouter à l’écran d’accueil ».",
 } : {
   connecting: "Connecting to Filigrane…",
   waiting: "Waiting for the picture…",
   lost: "Connection lost, retrying…",
   busy: "Another device is already connected.",
   token: "Disconnected or expired code: scan the code shown by Filigrane again.",
-  hint: "Tip: “Add to Home Screen” for full screen.",
+  hint: "Tap the screen for full screen, or “Add to Home Screen”.",
 };
 const video = document.getElementById("v");
 const pad = document.getElementById("pad");
@@ -137,10 +141,10 @@ video.addEventListener("playing", () => {
 // Where the picture is drawn inside the window (object-fit: contain).
 function frame() {
   const vw = video.videoWidth || 16, vh = video.videoHeight || 9;
-  const W = innerWidth, H = innerHeight;
-  const s = Math.min(W / vw, H / vh);
+  const r = video.getBoundingClientRect();
+  const s = Math.min(r.width / vw, r.height / vh);
   const w = vw * s, h = vh * s;
-  return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+  return { x: r.left + (r.width - w) / 2, y: r.top + (r.height - h) / 2, w, h };
 }
 function norm(cx, cy) {
   const f = frame();
@@ -222,6 +226,22 @@ function onTouch(e) {
 }
 for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"])
   pad.addEventListener(type, onTouch, { passive: false });
+
+// Full screen on the first touch or click (browsers only allow it from a user gesture; iPadOS supports it for the
+// whole page, iPhone does not: there "Add to Home Screen" is the way).
+function fullscreen() {
+  const d = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  const go = d.requestFullscreen || d.webkitRequestFullscreen;
+  if (go) try { const r = go.call(d); if (r && r.catch) r.catch((e) => report("fullscreen: " + e.message)); } catch (e) {}
+}
+for (const type of ["touchend", "pointerup"]) pad.addEventListener(type, fullscreen);
+function onFullscreen() {
+  const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  document.documentElement.classList.toggle("fs", on && navigator.maxTouchPoints > 1);
+}
+document.addEventListener("fullscreenchange", onFullscreen);
+document.addEventListener("webkitfullscreenchange", onFullscreen);
 
 if (!token) status(T.token); else connect();
 </script>
