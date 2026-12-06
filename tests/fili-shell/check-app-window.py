@@ -63,7 +63,10 @@ def bare_views(text):
             if depth <= 0:
                 break
         body = "\n".join(block)
-        if re.search(r"interactive:\s*false|ListView\.Horizontal", body) or "KineticScroll" in body:
+        # A Flickable given only a width of content (or told to flick sideways) is a horizontal strip too
+        strip = m.group(1) == "Flickable" and (
+            "Flickable.HorizontalFlick" in body or ("contentWidth" in body and "contentHeight" not in body))
+        if strip or re.search(r"interactive:\s*false|ListView\.Horizontal", body) or "KineticScroll" in body:
             continue
         out.append((i + 1, m.group(1)))
     return out
