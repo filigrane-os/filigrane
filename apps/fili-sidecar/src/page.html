@@ -55,6 +55,20 @@ function status(text, hint) {
   if (hint) { const s = document.createElement("small"); s.textContent = hint; statusEl.append(s); }
 }
 
+// Steps and errors of the page, written to the daemon's log (debugging a device without a console).
+function report(what) {
+  try {
+    fetch("/log?t=" + encodeURIComponent(token), { method: "POST", body: String(what).slice(0, 500) }).catch(() => {});
+  } catch (e) {}
+}
+window.addEventListener("error", (e) => { report("error: " + e.message + " at " + e.lineno); status(String(e.message)); });
+window.addEventListener("unhandledrejection", (e) => {
+  const m = e.reason && e.reason.message ? e.reason.message : String(e.reason);
+  report("error: " + m);
+  status(m);
+});
+report("page: " + navigator.userAgent);
+
 function send(msg) { if (dc && dc.readyState === "open") dc.send(JSON.stringify(msg)); }
 
 function deviceName() {
@@ -79,9 +93,13 @@ async function connect() {
     if ("jitterBufferTarget" in r) r.jitterBufferTarget = 0;
     if ("playoutDelayHint" in r) r.playoutDelayHint = 0;
     video.srcObject = e.streams[0] || new MediaStream([e.track]);
+    report("track");
+    video.play().catch((err) => report("play: " + err.message));
     status(T.waiting);
   };
+  pc.oniceconnectionstatechange = () => report("ice: " + pc.iceConnectionState);
   pc.onconnectionstatechange = () => {
+    report("connection: " + pc.connectionState);
     if (["failed", "disconnected", "closed"].includes(pc.connectionState)) {
       status(T.lost);
       retry = setTimeout(connect, 2000);
@@ -99,12 +117,14 @@ async function connect() {
   } catch (e) {
     status(T.lost); retry = setTimeout(connect, 2000); return;
   }
+  report("offer: " + res.status);
   if (res.status === 403) { status(T.token); return; }
   if (res.status === 409) { status(T.busy); retry = setTimeout(connect, 5000); return; }
   if (!res.ok) { status(T.lost); retry = setTimeout(connect, 2000); return; }
   await pc.setRemoteDescription(await res.json());
 }
 
+video.addEventListener("loadedmetadata", () => report("video: " + video.videoWidth + "x" + video.videoHeight));
 video.addEventListener("playing", () => {
   const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   status("", null);

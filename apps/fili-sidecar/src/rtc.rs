@@ -164,7 +164,10 @@ fn handle_http(mut s: TcpStream, token: &Token, ctl: &Sender<Ctl>, waker: &Waker
     }
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     match (method, path) {
-        ("GET", "/") | ("GET", "/index.html") => respond(&s, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes()),
+        ("GET", "/") | ("GET", "/index.html") => {
+            eprintln!("fili-sidecar: page loaded by {}", peer.ip());
+            respond(&s, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes())
+        }
         ("POST", "/offer") => {
             let given = query.split('&').find_map(|kv| kv.strip_prefix("t=")).unwrap_or("");
             let token = token.lock().unwrap().clone();
@@ -185,6 +188,16 @@ fn handle_http(mut s: TcpStream, token: &Token, ctl: &Sender<Ctl>, waker: &Waker
                 Ok(Err(e)) => respond(&s, "409 Conflict", "text/plain", e.as_bytes()),
                 Err(_) => respond(&s, "504 Gateway Timeout", "text/plain", b""),
             }
+        }
+        ("POST", "/log") => {
+            let given = query.split('&').find_map(|kv| kv.strip_prefix("t=")).unwrap_or("");
+            let token = token.lock().unwrap().clone();
+            if !same(given.as_bytes(), token.as_bytes()) {
+                return respond(&s, "403 Forbidden", "text/plain", b"");
+            }
+            let text: String = String::from_utf8_lossy(&body[..body.len().min(500)]).chars().filter(|c| !c.is_control()).collect();
+            eprintln!("fili-sidecar: page {}: {text}", peer.ip());
+            respond(&s, "204 No Content", "text/plain", b"")
         }
         _ => respond(&s, "404 Not Found", "text/plain", b""),
     }

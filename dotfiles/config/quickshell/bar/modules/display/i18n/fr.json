@@ -9,5 +9,7 @@
  "Tablet or laptop over Wi-Fi": "Tablette ou portable par le Wi-Fi",
  "Scan the code with the device, or open this address in its browser:": "Scannez le code avec l’appareil, ou ouvrez cette adresse dans son navigateur :",
  "Connecting…": "Connexion…",
- "Disconnect": "Déconnecter"
+ "Disconnect": "Déconnecter",
+ "The firewall blocks the device (port %1).": "Le pare-feu bloque l’appareil (port %1).",
+ "Allow on the local network": "Autoriser sur le réseau local"
 }

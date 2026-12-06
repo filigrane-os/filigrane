@@ -48,7 +48,29 @@ ColumnLayout {
                 if (code === 0)
                     view.sidecar = JSON.parse(sidecarOut.text);
             } catch (e) {}
+            const port = view.sidecarPort;
+            if (port && port !== view.firewallPort && !readFirewall.running) {
+                view.firewallPort = port;
+                readFirewall.running = true;
+            }
         }
+    }
+    // Firewall of Filigrane (fili-firewall): incoming refused by default, the device needs the port (TCP page,
+    // UDP media) open to the local network
+    readonly property string sidecarPort: ((view.sidecar.url ?? "").match(/:(\d+)\//) ?? [])[1] ?? ""
+    property string firewallPort: ""
+    property bool firewallBlocks: false
+    Process {
+        id: readFirewall
+        command: ["sh", "-c", 'PATH="' + FiliTheme.bin + ':$PATH"; command -v fili-firewall >/dev/null || exit 0; exec fili-firewall list']
+        stdout: StdioCollector { id: firewallOut }
+        onExited: view.firewallBlocks = view.blocks(firewallOut.text, view.firewallPort)
+    }
+    // From `fili-firewall list`: filtering on, and the port not open in TCP and UDP (no output: no firewall)
+    function blocks(list, port) {
+        const l = list.split("\n");
+        const open = p => l.some(x => x.startsWith("port " + p + ":" + port + ":"));
+        return l.indexOf("enabled on") >= 0 && !(open("tcp") && open("udp"));
     }
     Timer {
         interval: 1500
@@ -67,13 +89,23 @@ ColumnLayout {
         }
     }
     function sidecarRun(verb) {
+        sidecarShell("fili-sidecar " + verb, sidecarCmd + verb);
+    }
+    // Opens the port to the local network (authentication window of the shell, polkit), then reads the firewall again
+    function allowSidecar() {
+        const p = sidecarPort;
+        const cmd = "fili-firewall open tcp " + p + " lan Sidecar && fili-firewall open udp " + p + " lan Sidecar";
+        firewallPort = "";
+        sidecarShell(cmd, 'PATH="' + FiliTheme.bin + ':$PATH"; ' + cmd);
+    }
+    function sidecarShell(recorded, cmd) {
         sidecarError = "";
         if (FiliTheme.testing) {
-            FiliTheme.run("fili-sidecar " + verb);
+            FiliTheme.run(recorded);
             return;
         }
         sidecarBusy = true;
-        sidecarAct.command = ["sh", "-c", sidecarCmd + verb];
+        sidecarAct.command = ["sh", "-c", cmd];
         sidecarAct.running = true;
     }
 
@@ -160,6 +192,22 @@ ColumnLayout {
         color: FiliTheme.cendre
         Layout.fillWidth: true
         font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+    }
+    // The firewall refuses the device: say it, and offer to open the port to the local network
+    Text {
+        visible: view.sidecarAvailable && view.sidecar.on === true && view.firewallBlocks
+        text: FiliI18n.tr("The firewall blocks the device (port %1).", view.sidecarPort)
+        wrapMode: Text.Wrap
+        color: FiliTheme.cendre
+        Layout.fillWidth: true
+        font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+    }
+    PanelButton {
+        objectName: "sidecar-firewall"
+        visible: view.sidecarAvailable && view.sidecar.on === true && view.firewallBlocks
+        glyph: "\uf132"
+        label: FiliI18n.tr("Allow on the local network")
+        onClicked: view.allowSidecar()
     }
     // Waiting for a device: the QR code of the address (scanned by the tablet's camera), and the address itself
     ColumnLayout {

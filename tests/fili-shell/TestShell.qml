@@ -1717,6 +1717,16 @@ ShellRoot {
                 ok(url && url.visible && url.text === "http://192.0.2.1:7300/", "fili-panel displays: address shown without the pairing code", url ? url.text : "not found");
                 ok(qr && qr.visible && /qr\.svg$/.test(qr.source), "fili-panel displays: QR code shown while waiting", qr ? String(qr.source) : "not found");
                 ok(!t.find(FiliPanel.loaded, "sidecar-device").visible, "fili-panel displays: no device yet");
+                const pv = FiliPanel.loaded;
+                ok(pv.blocks("enabled on\nping on\n", "7300") && pv.blocks("enabled on\nport tcp:7300:lan:Sidecar\n", "7300")
+                   && !pv.blocks("enabled on\nport tcp:7300:lan:Sidecar\nport udp:7300:lan:Sidecar\n", "7300")
+                   && !pv.blocks("enabled off\n", "7300") && !pv.blocks("", "7300"), "fili-panel displays: firewall blocks unless TCP and UDP are open");
+                pv.firewallBlocks = true;
+                const fw = t.find(pv, "sidecar-firewall");
+                FiliTheme.ran = [];
+                fw.press(Qt.LeftButton);
+                ok(fw.visible && FiliTheme.ran[0] === "fili-firewall open tcp 7300 lan Sidecar && fili-firewall open udp 7300 lan Sidecar", "fili-panel displays: Allow opens the port to the local network", JSON.stringify(FiliTheme.ran));
+                pv.firewallBlocks = false;
             },
             wait(() => t.shell('echo \'{"on":true,"url":"http://192.0.2.1:7300/#s","client":{"name":"iPad","address":"192.0.2.9","connected":true}}\' > "$XDG_RUNTIME_DIR/sidecar.json"'),
                  () => FiliPanel.loaded.sidecarClient !== null),
