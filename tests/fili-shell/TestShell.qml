@@ -1728,6 +1728,19 @@ ShellRoot {
                 ok(FiliTheme.ran.indexOf("fili-sidecar disconnect") >= 0, "fili-panel displays: Disconnect runs fili-sidecar disconnect", JSON.stringify(FiliTheme.ran));
                 FiliPanel.close();
             },
+            // fili-panel from the keyboard: on the screen niri has the focus on, not the first screen (a virtual output of
+            // fili-sidecar can come first in the list)
+            () => {
+                const saved = Niri.workspaces;
+                const last = Quickshell.screens[Quickshell.screens.length - 1];
+                Niri.workspaces = [{ id: 1, idx: 1, output: last.name, is_active: true, is_focused: true }];
+                FiliPanel.close();
+                FiliPanel.screen = null;
+                FiliPanel.openKeyed("display");
+                ok(FiliPanel.screen === last, "fili-panel: opened from the keyboard on the focused screen", FiliPanel.screen ? FiliPanel.screen.name : "none");
+                FiliPanel.close();
+                Niri.workspaces = saved;
+            },
             // fili-settings appearance, accent colour: sable by default, the choice changes the accent of the shell and runs fili-theme accent
             () => {
                 FiliSettings.show("appearance");

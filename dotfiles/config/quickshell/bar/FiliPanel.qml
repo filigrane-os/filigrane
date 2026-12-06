@@ -155,12 +155,15 @@ Singleton {
         const i = r.indexOf(FiliNotification.centerOpen ? "center" : view);
         openKeyed(r[(i + d + r.length) % r.length]);
     }
-    // Opening from the keyboard: under the bar module of the current screen (first screen by default), first item chosen
+    // Opening from the keyboard: under the bar module of the focused screen (niri), else of the last panel's screen,
+    // else of the first one; first item chosen. Not screens[0] blindly: a virtual output (fili-sidecar) can come first.
     function openKeyed(name) {
         FiliTooltip.hide();
         hang = "";
-        const s = screen?.name ?? Quickshell.screens[0]?.name ?? "";
-        const m = (modules[s] ?? Object.values(modules)[0] ?? {})[name];
+        const s = Niri.workspaces.find(w => w.is_focused)?.output ?? screen?.name ?? Quickshell.screens[0]?.name ?? "";
+        // A screen without the module (its bar hides it): at the right of that screen, not under another screen's module
+        const own = Quickshell.screens.some(x => x.name === s);
+        const m = (modules[s] ?? (own ? {} : Object.values(modules)[0]) ?? {})[name];
         if (name === "center") {
             close();
             FiliShell.keyNav = true;
@@ -172,7 +175,7 @@ Singleton {
         FiliShell.keyNav = true;
         anchorX = m ? m.item.mapToItem(null, m.item.width / 2, 0).x : 100000;
         anchorY = m ? m.item.mapToItem(null, 0, m.item.height / 2).y : 0;
-        screen = m?.win?.screen ?? screen ?? Quickshell.screens[0] ?? null;
+        screen = m?.win?.screen ?? Quickshell.screens.find(x => x.name === s) ?? screen ?? Quickshell.screens[0] ?? null;
         view = name;
         last = name;
     }
