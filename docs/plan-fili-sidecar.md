@@ -102,7 +102,7 @@ fili-sidecar off  -> the same, then exit
      safe area (24 px at least) and above the home indicator; touches use the picture's real frame.
    - The panel opened from the keyboard went to the virtual output: `FiliPanel` now follows niri's focused output.
    Still to check: glass-to-glass latency, Android and Linux browsers, touch gestures in daily use.
-4. **Cable** (code done 2026-12-06, not tested on a device yet):
+4. **Cable** (done 2026-12-06, tested with an Android phone; picture over Wi-Fi, see below):
    - ICE-TCP (RFC 6544): the answer offers a passive TCP host candidate next to each UDP one, on the same address
      and port as the page. The HTTP thread peeks at the first byte of each connection: an upper-case letter is a
      request, anything else is RFC 4571 framing (16-bit length, then STUN/DTLS/SRTP) and the stream goes to the
