@@ -1,0 +1,65 @@
+#!/bin/sh
+# Printing for the fili-* applications (docs/api.md, "Printing"): an application writes what it prints as a file (HTML
+# with a print stylesheet, PDF, a picture or text) and hands it here. The Print panel lives in Épreuve (fili-preview):
+# printer, copies, pages, paper, two-sided, colour, preview, Save as PDF.
+# Usage: fili-print [--title TITLE] [--app APP_ID] [--keep] FILE
+#   FILE written in $XDG_RUNTIME_DIR/filigrane/print/ is removed once printed or cancelled, unless --keep.
+#   Without Épreuve: a PDF, picture or text goes to the default printer with lp; HTML cannot be printed.
+# Exit: 0 once the panel (or lp) has the job, 1 when nothing can print it, 2 on a usage error. The outcome is told by
+# the panel and by notifications.
+FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
+# shellcheck source=/dev/null disable=SC2059
+if [ -r "$FILI_LIB/i18n.sh" ]; then . "$FILI_LIB/i18n.sh"; else t() { _t=$1; shift; printf -- "$_t" "$@"; }; fi
+
+usage() { echo "usage: fili-print [--title TITLE] [--app APP_ID] [--keep] FILE" >&2; exit 2; }
+notify() { notify-send -a fili-print "$(t 'Printing')" "$1" 2>/dev/null; }
+
+title="" app="" keep=""
+while [ $# -gt 0 ]; do
+    case $1 in
+    --title) [ $# -ge 2 ] || usage; title=$2; shift 2 ;;
+    --app) [ $# -ge 2 ] || usage; app=$2; shift 2 ;;
+    --keep) keep=1; shift ;;
+    -h|--help) usage ;;
+    --) shift; break ;;
+    -*) usage ;;
+    *) break ;;
+    esac
+done
+[ $# -eq 1 ] || usage
+file=$1
+[ -f "$file" ] || { echo "fili-print: $(t 'no such file: %s' "$file")" >&2; exit 1; }
+[ -n "$title" ] || title=$(basename "$file")
+
+# Only a file handed over in the print folder is removed: never a document of the user
+spool="${XDG_RUNTIME_DIR:-/tmp}/filigrane/print"
+case $(readlink -f "$file") in
+"$(readlink -f "$spool" 2>/dev/null)"/*) ;;
+*) keep=1 ;;
+esac
+
+if command -v fili-preview >/dev/null 2>&1; then
+    set -- print --title "$title"
+    [ -n "$app" ] && set -- "$@" --app "$app"
+    [ -n "$keep" ] || set -- "$@" --remove
+    # The open window takes the job at once; else this starts a window for it, which must outlive this command
+    setsid -f fili-preview "$@" "$file" >/dev/null 2>&1 </dev/null
+    exit 0
+fi
+
+if ! command -v lp >/dev/null 2>&1; then
+    notify "$(t 'Printing needs CUPS (the cups package).')"
+    exit 1
+fi
+case $(printf %s "$file" | tr '[:upper:]' '[:lower:]') in
+*.html|*.htm|*.xhtml)
+    notify "$(t 'Printing this document needs Épreuve (fili-preview).')"
+    exit 1 ;;
+esac
+if out=$(LC_ALL=C lp -t "$title" -- "$file" 2>&1); then
+    notify "$(t 'Sent to the default printer: %s' "$title")"
+    [ -n "$keep" ] || rm -f -- "$file"
+    exit 0
+fi
+notify "$(t 'Not printed: %s' "$out")"
+exit 1

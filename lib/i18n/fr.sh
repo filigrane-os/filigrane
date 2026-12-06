@@ -169,6 +169,12 @@ _t_lookup() {
     'On') _t_fmt='Activée' ;;
     'Over') _t_fmt='Terminée' ;;
     'Sharing') _t_fmt='Partage' ;;
+    'Printing') _t_fmt='Impression' ;;
+    'no such file: %s') _t_fmt='fichier introuvable: %s' ;;
+    'Printing needs CUPS (the cups package).') _t_fmt='L'\''impression demande CUPS (le paquet cups).' ;;
+    'Printing this document needs Épreuve (fili-preview).') _t_fmt='Imprimer ce document demande Épreuve (fili-preview).' ;;
+    'Sent to the default printer: %s') _t_fmt='Envoyé à l'\''imprimante par défaut: %s' ;;
+    'Not printed: %s') _t_fmt='Non imprimé: %s' ;;
     'omdrop not installed') _t_fmt='omdrop non installé' ;;
     'no AWDL radio (awdl0)') _t_fmt='pas de radio AWDL (awdl0)' ;;
     'bluez-obex not installed') _t_fmt='bluez-obex non installé' ;;

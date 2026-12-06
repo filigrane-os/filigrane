@@ -14,6 +14,7 @@ it does not know and refuses a larger `v` than it understands.
 | [Incidents](#incidents-what-went-wrong) | `~/.local/state/filigrane/incidents/<id>.json` | each application | `fili-incident`, handlers |
 | [Handlers](#incident-handlers) | `shell/incident/<name>.toml` | an optional package (`fili-ai`) | `fili-incident` |
 | [Contacts](#contacts-the-people-an-application-knows) | `shell/contacts/<name>.toml` (provider) and its command | each application that knows people | the address book (Rolodex), `fili-api contacts` |
+| [Printing](#printing-a-document-on-paper) | `$XDG_RUNTIME_DIR/filigrane/print/` and `fili-print FILE` | each application that prints | Épreuve's Print panel, `lp` |
 | [Events](#events-something-happened) | `$XDG_RUNTIME_DIR/fili/events/` | anyone (`fili-event emit`) | anyone (`fili-event watch`) |
 | [Assistant state](#the-assistant) | `$XDG_RUNTIME_DIR/fili/ai/ui.json` | the assistant's interface | the shell (`AiState.qml`) |
 | [Logs](#logs) | `~/.local/state/filigrane/logs/<app>.log` | each application | the Debug panel, `fili-incident` |
@@ -151,6 +152,23 @@ uses its own book.
 The book also keeps the birthdays of its people as a calendar, `~/.local/share/filigrane/contacts/birthdays.ics` (a standard iCalendar file, one yearly all-day event each); Agenda follows it with a subscription to its `file:///` link (`fili-contact birthdays --subscribe`).
 
 After an edit or a refresh it emits the event `contacts.changed`, so that open windows reload the names they show.
+
+## Printing: a document on paper
+
+An application does not draw a print dialog nor talk to CUPS: it writes what it prints as a file and runs
+`fili-print [--title TITLE] [--app APP_ID] [--keep] FILE` without waiting for it.
+
+- FILE: an HTML page with a print stylesheet (laid out on the chosen paper by MuPDF: CSS 2, no flexbox nor grid; `@page`
+  and `@media print` honoured; local pictures only), a PDF, a picture or a text file. Written in
+  `$XDG_RUNTIME_DIR/filigrane/print/`, it is removed once printed or cancelled unless `--keep`; a file elsewhere (a
+  document of the user) is never removed.
+- With Épreuve: `fili-preview print --title TITLE --app APP_ID [--remove] FILE` opens its Print panel (printer, copies,
+  pages, paper, orientation, two-sided, colour, preview, Save as PDF), in the open window (`ctl print JSON`) or a window
+  started for the job. The user prints from it; the last choices are kept per `APP_ID`.
+- Without Épreuve: a PDF, picture or text goes to the default printer with `lp`; HTML is refused. Without CUPS: a
+  notification says so. Filigrane works without both.
+- Exit status: 0 once the panel (or `lp`) has the job, 1 when nothing can print it, 2 on a usage error. The outcome is told
+  by the panel and its notifications. No daemon.
 
 ## Events: something happened
 
