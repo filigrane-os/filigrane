@@ -124,8 +124,15 @@ fili-sidecar off  -> the same, then exit
    - USB-C laptop: a link-local address (169.254/16) only gets a UDP socket if it exists at `on` (sockets are bound
      per address at start) and is not shown by the panel (default-route address). Left for step 5, where the
      native receiver can find the host itself.
-5. Later: native Linux receiver (`fili-sidecar receive`, VAAPI decoding, lower latency than a browser), pen pressure,
-   iPad over USB.
+5. **Native receiver** (started 2026-12-06): `fili-sidecar receive http://HOST:PORT/#CODE` on a Linux laptop. Same
+   protocol as the page (str0m as a full ICE agent posts the offer to `/offer`, receive-only H.264, data channel
+   `input` with the page's messages and a hello naming the machine). GStreamer `appsrc ! h264parse ! vah264dec
+   ! waylandsink fullscreen=true sync=false`: frames go to the decoder as soon as they are complete, no jitter
+   buffer. Pointer: waylandsink's navigation events (video pixels) become the page's `m`/`d`/`u`/`s` messages.
+   `FILI_SIDECAR_SINK` replaces the window (`fakesink` for tests). Checked locally with fakesink: connected over
+   UDP, first frame, decoding 1-2 ms from the last packet (the iPad's browser: 23-51 ms). To do: window and pointer
+   tested by Thomas, a real laptop, keyboard, discovery of the host (no address to type), a launcher entry.
+   Later: pen pressure, iPad over USB.
 
 Output on demand (2026-12-06): the output used to exist from `on` to `off`. While no device showed it, the pointer
 went past the right edge onto it and vanished, and a panel opened from the keyboard could land there. The output,

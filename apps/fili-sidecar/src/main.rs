@@ -8,6 +8,7 @@ mod config;
 mod display;
 mod input;
 mod niri;
+mod receive;
 mod rtc;
 mod screencast;
 mod video;
@@ -28,11 +29,15 @@ usage: fili-sidecar on [--size WxH] [--scale S] [--side right|left|above|below] 
        fili-sidecar disconnect
        fili-sidecar adb
        fili-sidecar status [--json]
+       fili-sidecar receive http://HOST:PORT/#CODE
 
 Makes a tablet or a laptop an extended display: open the printed address in its browser.
 disconnect sends the connected device away and changes the pairing code (the old address stops working).
 adb uses an Android device on a USB cable (USB debugging on): forwards the port with `adb reverse` and opens
 the page on the device; starts the display first when it is off. ANDROID_SERIAL picks one of several devices.
+receive is the native receiver, on a Linux laptop: full-screen window, VA-API decoding, lower latency than a
+browser (no jitter buffer). Give it the host's address with its code; closing the window ends it.
+FILI_SIDECAR_SINK replaces the full-screen window (waylandsink for a window, fakesink for tests).
 Settings: ~/.config/filigrane/fili-sidecar.toml (port, size, scale, side, refresh, qp, bitrate).";
 
 fn main() -> ExitCode {
@@ -42,6 +47,7 @@ fn main() -> ExitCode {
         Some("off") => cmd_off(),
         Some("disconnect") => cmd_disconnect(),
         Some("adb") => cmd_adb(),
+        Some("receive") => receive::run(&args[1..]),
         Some("status") => cmd_status(args.get(1).is_some_and(|a| a == "--json")),
         Some("serve") => serve(&args[1..]),
         Some("-h") | Some("--help") | Some("help") => {
