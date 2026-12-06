@@ -237,6 +237,45 @@ fn same(a: &[u8], b: &[u8]) -> bool {
 // ---------------------------------------------------------------------------------------------------------------
 // WebRTC
 
+#[derive(Default)]
+struct HostLatency {
+    since: Option<Instant>,
+    frames: u32,
+    encode: (u32, Duration, Duration),
+    queue: (Duration, Duration),
+}
+
+impl HostLatency {
+    /// `encode`: encode; `queue`: encoded to handed to WebRTC.
+    fn add(&mut self, encode: Option<Duration>, queue: Duration) {
+        let since = *self.since.get_or_insert_with(Instant::now);
+        self.frames += 1;
+        if let Some(e) = encode {
+            self.encode.0 += 1;
+            self.encode.1 += e;
+            self.encode.2 = self.encode.2.max(e);
+        }
+        self.queue.0 += queue;
+        self.queue.1 = self.queue.1.max(queue);
+        if since.elapsed() >= Duration::from_secs(10) {
+            eprintln!("fili-sidecar: {}", self.line());
+            *self = HostLatency::default();
+        }
+    }
+
+    fn line(&self) -> String {
+        let ms = |d: Duration| d.as_secs_f64() * 1000.0;
+        let mut l = format!("host: {} frames", self.frames);
+        if self.encode.0 > 0 {
+            l += &format!(", encode {:.1} ms (max {:.1})", ms(self.encode.1) / self.encode.0 as f64, ms(self.encode.2));
+        }
+        if self.frames > 0 {
+            l += &format!(", queue {:.1} ms (max {:.1})", ms(self.queue.0) / self.frames as f64, ms(self.queue.1));
+        }
+        l
+    }
+}
+
 struct Session {
     rtc: Rtc,
     mid: Option<Mid>,
@@ -247,6 +286,8 @@ struct Session {
     last_keyframe_request: Option<Instant>,
     /// Transport and address of the last packet taken, logged when ICE connects (Wi-Fi or cable).
     last_path: (Protocol, SocketAddr),
+    /// Host side of the latency, logged every 10 s (page.html logs the device side).
+    lat: HostLatency,
 }
 
 /// Most ICE-TCP connections kept at once (a browser opens one per candidate pair it checks).
@@ -475,6 +516,7 @@ impl Loop {
                             continue;
                         };
                         let time = MediaTime::from_90khz(frame.rtp_time);
+                        s.lat.add(frame.encode, frame.at.elapsed());
                         if let Err(e) = writer.write(pt, frame.at, time, frame.data) {
                             eprintln!("fili-sidecar: write: {e:?}");
                             s.rtc.disconnect();
@@ -564,6 +606,7 @@ impl Loop {
                 need_keyframe: true,
                 last_keyframe_request: None,
                 last_path: (Protocol::Udp, SocketAddr::from(([0, 0, 0, 0], 0))),
+                lat: HostLatency::default(),
             },
             answer,
         ))

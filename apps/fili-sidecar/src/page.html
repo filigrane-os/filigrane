@@ -128,6 +128,49 @@ async function connect() {
   await pc.setRemoteDescription(await res.json());
 }
 
+// Latency figures, every 10 s while connected, to the daemon's log: network round trip and path, time from the
+// last packet of a frame to its display (jitter buffer + decoding + rendering, requestVideoFrameCallback), decoding
+// alone, frame rate, losses. The daemon logs its own part (capture to sent).
+const lat = { n: 0, sum: 0, max: 0 };
+function onFrame(now, m) {
+  if (m.receiveTime && m.expectedDisplayTime) {
+    const d = m.expectedDisplayTime - m.receiveTime;
+    if (d >= 0 && d < 5000) { lat.n++; lat.sum += d; lat.max = Math.max(lat.max, d); }
+  }
+  video.requestVideoFrameCallback(onFrame);
+}
+if ("requestVideoFrameCallback" in HTMLVideoElement.prototype) video.requestVideoFrameCallback(onFrame);
+let prevIn = null;
+setInterval(async () => {
+  if (!pc || pc.connectionState !== "connected") return;
+  const st = await pc.getStats();
+  let inb = null, pair = null;
+  const byId = {};
+  st.forEach((r) => {
+    byId[r.id] = r;
+    if (r.type === "inbound-rtp" && r.kind === "video") inb = r;
+    if (r.type === "candidate-pair" && r.nominated && r.state === "succeeded") pair = r;
+  });
+  const parts = [];
+  if (pair) {
+    const local = byId[pair.localCandidateId];
+    parts.push("path " + (local ? local.protocol : "?"));
+    if (pair.currentRoundTripTime !== undefined) parts.push("rtt " + Math.round(pair.currentRoundTripTime * 1000) + " ms");
+  }
+  if (lat.n) parts.push("receive to display " + Math.round(lat.sum / lat.n) + " ms (max " + Math.round(lat.max) + ")");
+  lat.n = lat.sum = lat.max = 0;
+  if (inb && prevIn) {
+    const d = (k) => (inb[k] || 0) - (prevIn[k] || 0);
+    const frames = d("framesDecoded"), emitted = d("jitterBufferEmittedCount");
+    if (emitted) parts.push("jitter buffer " + Math.round(d("jitterBufferDelay") / emitted * 1000) + " ms");
+    if (frames) parts.push("decode " + (d("totalDecodeTime") / frames * 1000).toFixed(1) + " ms");
+    parts.push("fps " + Math.round(frames / 10));
+    parts.push("lost " + d("packetsLost") + " dropped " + d("framesDropped"));
+  }
+  prevIn = inb;
+  if (parts.length) report("stats: " + parts.join(", "));
+}, 10000);
+
 video.addEventListener("loadedmetadata", () => report("video: " + video.videoWidth + "x" + video.videoHeight));
 video.addEventListener("playing", () => {
   const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;

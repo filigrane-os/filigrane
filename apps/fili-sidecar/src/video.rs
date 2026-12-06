@@ -8,6 +8,7 @@ use gstreamer as gst;
 use gstreamer::prelude::*;
 use gstreamer_app as gst_app;
 use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use crate::config::Config;
@@ -17,6 +18,8 @@ pub struct Frame {
     /// Capture time in 90 kHz ticks.
     pub rtp_time: u64,
     pub at: Instant,
+    /// From the frame taken for conversion and encoding to the encoded frame at the sink.
+    pub encode: Option<std::time::Duration>,
 }
 
 pub enum VideoEvent {
@@ -72,7 +75,7 @@ impl Video {
         let tail = "h264parse config-interval=-1 \
                     ! video/x-h264,stream-format=byte-stream,alignment=au \
                     ! appsink name=sink sync=false max-buffers=8 drop=false";
-        let leaky = "queue max-size-buffers=1 max-size-bytes=0 max-size-time=0 leaky=downstream";
+        let leaky = "queue name=q max-size-buffers=1 max-size-bytes=0 max-size-time=0 leaky=downstream";
         let va = has("vapostproc");
         let (_encoder, desc) = if va && has("vah264lpenc") {
             (
@@ -126,6 +129,19 @@ impl Video {
         let sink = pipeline.by_name("sink").and_then(|e| e.downcast::<gst_app::AppSink>().ok()).ok_or("pipeline: no appsink")?;
 
         let t0 = Instant::now();
+        // When the last frame left the leaky queue (taken for conversion and encoding), for the latency log. The
+        // encoder holds no frame (FILI_SIDECAR_TRACE: one out per one in, 1-5 ms) but drops the very first, so the
+        // output goes with the latest input rather than with a queue of them.
+        let entered = Arc::new(Mutex::new(None::<Instant>));
+        if let Some(pad) = pipeline.by_name("q").and_then(|q| q.static_pad("src")) {
+            let entered = entered.clone();
+            pad.add_probe(gst::PadProbeType::BUFFER, move |_, _| {
+                if let Ok(mut t) = entered.lock() {
+                    *t = Some(Instant::now());
+                }
+                gst::PadProbeReturn::Ok
+            });
+        }
         let frame_tx = tx.clone();
         let frame_notify = notify.clone();
         sink.set_callbacks(
@@ -137,7 +153,9 @@ impl Video {
                     // RTP time from the wall clock: niri's frames come on damage, and pipewiresrc's keepalive
                     // repeats a buffer with its old timestamp (two frames must never share an RTP time).
                     let at = Instant::now();
+                    let encode = entered.lock().ok().and_then(|mut t| t.take()).map(|t| at - t);
                     let frame = Frame {
+                        encode,
                         data: map.as_slice().to_vec(),
                         rtp_time: (at.duration_since(t0).as_micros() * 9 / 100) as u64,
                         at,

@@ -133,7 +133,22 @@ cast, encoder and virtual pointer now live in `Display` (`display.rs`): made whe
 and DTLS connect), dropped when the device disconnects or is sent away. `on` still checks the size and the encoder
 at once. Checked with headless Chrome: no SIDECAR-1 after `on`, present while connected, gone after it left. Tested by Thomas
 with the Android phone over adb: fine; its media went over Wi-Fi (`udp from` the phone's LAN address), not the
-cable, since ICE picks the UDP pair first. Forcing TCP for adb sessions stays to decide (latency to measure).
+cable, since ICE picks the UDP pair first.
+
+Latency (2026-12-06): the page logs every 10 s `stats:` (path, RTT, last packet to display through
+requestVideoFrameCallback, jitter buffer, decoding, fps, losses) and the daemon `host:` (conversion and encoding,
+time before handing the frame to WebRTC). Measured while moving windows:
+
+| Device, path | Encode | RTT | Receive to display | Jitter buffer | Decode |
+|---|---|---|---|---|---|
+| iPad (Chrome, WebKit), Wi-Fi UDP | 0.7 ms | 6 ms (peaks 21-49) | 23-51 ms | 14-39 ms | ~10 ms |
+| Android 10 phone, Wi-Fi UDP | 1 ms | 16-59 ms | 69-97 ms | 27 ms | 17-18 ms |
+| Same phone, adb cable, ICE-TCP only | 1 ms | 4-7 ms | 91-170 ms | 57 ms | 21 ms |
+
+About 40-70 ms glass to glass on the iPad, plus its panel. The host part is negligible; the device's jitter buffer
+is the largest part (`jitterBufferTarget = 0` is not honoured by WebKit). The cable is worse than Wi-Fi: adb delivers
+the TCP stream in bursts and the jitter buffer grows (Thomas felt the pointer lag), so adb sessions keep UDP; the
+cable only opens the page. Lower latency is for the native receiver of step 5.
 
 ## Open risks
 
