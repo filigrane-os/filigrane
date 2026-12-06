@@ -1,0 +1,316 @@
+//! fili-sidecar: a tablet or a laptop as an extended display of the niri session.
+//!
+//! `fili-sidecar on` creates a virtual niri output, casts it through niri's D-Bus screen cast, encodes it in
+//! H.264 (VA-API when there is one) and streams it over WebRTC to the device's browser; touches come back through
+//! a data channel to a virtual pointer bound to that output. `off` undoes everything. Nothing stays resident.
+
+mod config;
+mod input;
+mod niri;
+mod rtc;
+mod screencast;
+mod video;
+
+use std::io::Read;
+use std::net::{TcpListener, UdpSocket};
+use std::path::PathBuf;
+use std::process::{Command, ExitCode, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::{Duration, Instant};
+
+use config::Config;
+
+const USAGE: &str = "\
+usage: fili-sidecar on [--size WxH] [--scale S] [--side right|left|above|below] [--port N]
+       fili-sidecar off
+       fili-sidecar status [--json]
+
+Makes a tablet or a laptop an extended display: open the printed address in its browser.
+Settings: ~/.config/filigrane/fili-sidecar.toml (port, size, scale, side, refresh, qp, bitrate).";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let result = match args.first().map(String::as_str) {
+        Some("on") => cmd_on(&args[1..]),
+        Some("off") => cmd_off(),
+        Some("status") => cmd_status(args.get(1).is_some_and(|a| a == "--json")),
+        Some("serve") => serve(&args[1..]),
+        Some("-h") | Some("--help") | Some("help") => {
+            println!("{USAGE}");
+            Ok(())
+        }
+        _ => {
+            eprintln!("{USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("fili-sidecar: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// State of the running daemon: $XDG_RUNTIME_DIR/fili-sidecar/state.json
+
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+struct State {
+    pid: u32,
+    output: String,
+    url: String,
+    urls: Vec<String>,
+    encoder: String,
+    client: Option<serde_json::Value>,
+}
+
+fn state_path() -> PathBuf {
+    config::runtime_dir().join("state.json")
+}
+
+fn read_state() -> Option<State> {
+    let text = std::fs::read_to_string(state_path()).ok()?;
+    let state: State = serde_json::from_str(&text).ok()?;
+    alive(state.pid).then_some(state)
+}
+
+fn write_state(state: &State) {
+    let dir = config::runtime_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let tmp = dir.join("state.json.tmp");
+    if let Ok(text) = serde_json::to_vec_pretty(state)
+        && std::fs::write(&tmp, text).is_ok()
+    {
+        let _ = std::fs::rename(&tmp, state_path());
+    }
+}
+
+fn alive(pid: u32) -> bool {
+    pid > 0 && unsafe { libc::kill(pid as i32, 0) } == 0
+}
+
+fn log_path() -> PathBuf {
+    config::state_dir().join("sidecar.log")
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Commands
+
+fn cmd_on(args: &[String]) -> Result<(), String> {
+    let mut cfg = Config::load()?;
+    cfg.apply_args(args)?;
+    if let Some(state) = read_state() {
+        println!("already on: {}", state.url);
+        return Ok(());
+    }
+    let _ = std::fs::create_dir_all(config::state_dir());
+    let log = std::fs::File::create(log_path()).map_err(|e| format!("{}: {e}", log_path().display()))?;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let mut child = {
+        use std::os::unix::process::CommandExt;
+        Command::new(exe)
+            .arg("serve")
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(log.try_clone().map_err(|e| e.to_string())?)
+            .stderr(log)
+            .process_group(0)
+            .spawn()
+            .map_err(|e| format!("cannot start the daemon: {e}"))?
+    };
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        if let Some(state) = read_state().filter(|s| s.pid == child.id()) {
+            println!("{}", state.url);
+            print_qr(&state.url);
+            return Ok(());
+        }
+        if let Ok(Some(_)) = child.try_wait() {
+            let mut text = String::new();
+            let _ = std::fs::File::open(log_path()).and_then(|mut f| f.read_to_string(&mut text));
+            let last = text.lines().rfind(|l| !l.contains("pipeline:")).unwrap_or("the daemon stopped");
+            return Err(last.trim_start_matches("fili-sidecar: ").to_string());
+        }
+        if Instant::now() > deadline {
+            let _ = child.kill();
+            return Err(format!("the daemon did not start in time (log: {})", log_path().display()));
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn print_qr(url: &str) {
+    if unsafe { libc::isatty(1) } == 1 {
+        let _ = Command::new("qrencode").args(["-t", "ansiutf8", "-m", "2", url]).status();
+    }
+}
+
+fn cmd_off() -> Result<(), String> {
+    let output = match read_state() {
+        Some(state) => {
+            unsafe { libc::kill(state.pid as i32, libc::SIGTERM) };
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while alive(state.pid) && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            if alive(state.pid) {
+                unsafe { libc::kill(state.pid as i32, libc::SIGKILL) };
+            }
+            state.output
+        }
+        None => Config::load().map(|c| c.output).unwrap_or_else(|_| Config::default().output),
+    };
+    // A daemon that died without cleaning leaves its output behind.
+    if niri::has_output(&output) {
+        niri::remove(&output);
+    }
+    let _ = std::fs::remove_file(state_path());
+    Ok(())
+}
+
+fn cmd_status(json: bool) -> Result<(), String> {
+    let state = read_state();
+    if json {
+        let v = match &state {
+            Some(s) => serde_json::json!({
+                "on": true, "url": s.url, "urls": s.urls, "output": s.output,
+                "encoder": s.encoder, "client": s.client,
+            }),
+            None => serde_json::json!({ "on": false }),
+        };
+        println!("{v}");
+        return Ok(());
+    }
+    match state {
+        None => println!("off"),
+        Some(s) => {
+            println!("on: {} (output {}, encoder {})", s.url, s.output, s.encoder);
+            match s.client.as_ref().filter(|c| !c.is_null()) {
+                Some(c) => println!(
+                    "device: {} {}{}",
+                    c["address"].as_str().unwrap_or(""),
+                    c["name"].as_str().unwrap_or(""),
+                    if c["connected"] == true { "" } else { " (connecting)" }
+                ),
+                None => println!("device: none"),
+            }
+        }
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Daemon
+
+fn token() -> String {
+    let mut bytes = [0u8; 9];
+    if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
+        let _ = f.read_exact(&mut bytes);
+    }
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Blocks the termination signals in every thread; a dedicated thread waits for them.
+fn block_signals() -> libc::sigset_t {
+    unsafe {
+        let mut set: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&mut set);
+        for sig in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+            libc::sigaddset(&mut set, sig);
+        }
+        libc::pthread_sigmask(libc::SIG_BLOCK, &set, std::ptr::null_mut());
+        set
+    }
+}
+
+fn serve(args: &[String]) -> Result<(), String> {
+    let signals = block_signals();
+    let mut cfg = Config::load()?;
+    cfg.apply_args(args)?;
+
+    // Sockets first: a busy port fails before anything changes on screen.
+    let listener = TcpListener::bind(("0.0.0.0", cfg.port)).map_err(|e| format!("port {} (TCP): {e}", cfg.port))?;
+    let mut sockets = Vec::new();
+    for ip in rtc::local_addresses() {
+        match UdpSocket::bind((ip, cfg.port)) {
+            Ok(s) => {
+                s.set_nonblocking(true).map_err(|e| e.to_string())?;
+                sockets.push(s);
+            }
+            Err(e) => eprintln!("fili-sidecar: udp {ip}:{}: {e}", cfg.port),
+        }
+    }
+    if sockets.is_empty() {
+        return Err(format!("port {} (UDP): no address to listen on", cfg.port));
+    }
+    let primary = rtc::primary_address().ok_or("no network address")?;
+    let token = token();
+    let url_of = |ip: std::net::IpAddr| format!("http://{ip}:{}/#{token}", cfg.port);
+    let urls: Vec<String> =
+        sockets.iter().filter_map(|s| s.local_addr().ok()).filter(|a| !a.ip().is_loopback()).map(|a| url_of(a.ip())).collect();
+
+    niri::create(&cfg)?;
+    let cleanup_output = cfg.output.clone();
+    let result = (|| {
+        let cast = screencast::record_monitor(&cfg.output)?;
+        eprintln!("fili-sidecar: PipeWire node {}", cast.node_id);
+
+        let (waker, wake_rx) = rtc::wake_pair().map_err(|e| e.to_string())?;
+        let (frame_tx, frame_rx) = mpsc::channel();
+        let w = waker.clone();
+        let video = video::Video::start(cast.node_id, &cfg, frame_tx, move || w.wake())?;
+
+        let (w, h) = cfg.dimensions()?;
+        let pointer = input::Pointer::new(&cfg.output, (w as f64 / cfg.scale, h as f64 / cfg.scale))?;
+        let (input_tx, input_rx) = mpsc::channel();
+        std::thread::spawn(move || pointer.run(input_rx));
+
+        let (ctl_tx, ctl_rx) = mpsc::channel();
+        let w = waker.clone();
+        let http_token = token.clone();
+        std::thread::spawn(move || rtc::serve_http(listener, http_token, ctl_tx, w));
+
+        let client: rtc::ClientSlot = Arc::new(Mutex::new(None));
+        let state = Arc::new(Mutex::new(State {
+            pid: std::process::id(),
+            output: cfg.output.clone(),
+            url: url_of(primary),
+            urls,
+            encoder: video.encoder.clone(),
+            client: None,
+        }));
+        write_state(&state.lock().unwrap());
+        eprintln!("fili-sidecar: on at {} ({})", url_of(primary), video.encoder);
+
+        let stop = Arc::new(AtomicBool::new(false));
+        {
+            let stop = stop.clone();
+            let waker = waker.clone();
+            std::thread::spawn(move || {
+                let mut sig = 0;
+                unsafe { libc::sigwait(&signals, &mut sig) };
+                stop.store(true, Ordering::Relaxed);
+                waker.wake();
+            });
+        }
+
+        let slot = client.clone();
+        let on_client_change = Box::new(move || {
+            let mut st = state.lock().unwrap();
+            st.client = slot.lock().unwrap().as_ref().and_then(|c| serde_json::to_value(c).ok());
+            write_state(&st);
+        });
+        let res = rtc::Loop { sockets, wake_rx, ctl: ctl_rx, frames: frame_rx, input: input_tx, client, on_client_change, stop }
+            .run(&video);
+        drop(video);
+        drop(cast);
+        res
+    })();
+    niri::remove(&cleanup_output);
+    let _ = std::fs::remove_file(state_path());
+    eprintln!("fili-sidecar: off");
+    result
+}

@@ -47,7 +47,7 @@ fili-sidecar off  -> stop stream, remove the output, exit
 | Switch, URL/QR, connected device, size | Display panel `bar/modules/display/DisplayPanel.qml` (section "SIDECAR") |
 | Position, size, scale, rotation | Settings > Displays (the output is a normal niri output once created) |
 | Settings | `~/.config/filigrane/fili-sidecar.toml` (`port`, `size`, `scale`, `side`, `bitrate`), optional |
-| Packages | `gstreamer1-pipewire` (pipewiresrc), `gst-plugins-good1` (capssetter), `gst-plugins-bad1` (va); loaded only while on |
+| Packages | `gstreamer1-pipewire` (pipewiresrc), `gst-plugins-bad1` (va, h264parse); loaded only while on. Optional package (`DISTRO_OPTIONAL_APPS`), `apps/fili-sidecar/package.env` |
 
 ## Steps
 
@@ -62,12 +62,30 @@ fili-sidecar off  -> stop stream, remove the output, exit
    - `vah264lpenc` (Ice Lake low-power encoder) only has `rate-control=cqp`: control quality with the QP, not a
      bitrate; `key-int-max` for the keyframe interval.
    - niri sends a frame only on damage: a still screen costs nothing, and the client must keep the last frame.
-1. **Stream**: `fili-sidecar on|off|status`, virtual output + RecordMonitor + GStreamer + str0m, web page with the
-   video only. Measure glass-to-glass latency (target < 60 ms on Wi-Fi 5) and CPU.
-2. **Input**: data channel + virtual pointer bound to the output, gestures above.
+1. **Stream** (done 2026-12-06, untested on a real device): `fili-sidecar on|off|status [--json]`; `on` starts
+   `fili-sidecar serve` detached (log `~/.local/state/filigrane/fili-sidecar/sidecar.log`, state
+   `$XDG_RUNTIME_DIR/fili-sidecar/state.json`), prints the URL (and a QR with `qrencode` on a terminal). Checked with
+   a headless Chrome on the same machine: ICE-lite connects, H.264 High 2048x1536 decoded, device shown by `status`,
+   `off` removes the output. Daemon (release, 3.5 MB): 0.7 % CPU and 41 MB RSS streaming a still screen, about
+   4 % while it changes (debug build). Findings:
+   - `capssetter` is not enough: a pad probe on `vapostproc`'s sink answers the caps queries with the XR24 twins of
+     its AR24 formats and relabels the caps event. Its accept-caps answer must only cover XR24 caps: `vapostproc`
+     checks the relabelled AR24 caps with the same query, and a "no" there gives `not-negotiated`.
+   - niri announces `framerate=0/1` (variable): the encoders refuse it; the probe puts `max-framerate` instead.
+   - RTP timestamps come from the wall clock, not the buffer PTS: pipewiresrc's keepalive (500 ms, so a keyframe
+     request on a still screen gets a frame) repeats a buffer with its old PTS.
+   - No measurable encoder delay: one frame out 3 ms after each frame in (`FILI_SIDECAR_TRACE=1`).
+   - The HTTP server takes each connection in its own thread: browsers open silent speculative sockets.
+   - Glass-to-glass latency not measured yet (needs the real device).
+2. **Input** (done 2026-12-06, gestures untested on a touch screen): data channel `input` -> `zwlr_virtual_pointer_v1`
+   created with the output (niri maps the absolute motion onto that output, `compute_absolute_location`). Checked:
+   positions land where sent. The virtual pointer moves the seat's only cursor, shared with the laptop's touchpad
+   (as on macOS Sidecar). Mouse and pen are direct; touch: tap = click, long press 500 ms = right click, drag past
+   10 px = left button held, two fingers = finger scroll with a stop event (kinetic scrolling).
 3. **Bar**: panel section (switch, QR, device name, disconnect), bar status in the display module icon, tests in
    `tests/fili-shell/run.sh`, i18n.
-4. **Cable**: adb reverse for Android, link-local detection for a USB-C laptop.
+4. **Cable**: link-local detection for a USB-C laptop. Android: `adb reverse` forwards TCP only, and the media is
+   UDP: str0m needs ICE-TCP (passive TCP candidate on the same port) before the cable works.
 5. Later: native Linux receiver (`fili-sidecar receive`, VAAPI decoding, lower latency than a browser), pen pressure,
    iPad over USB.
 
