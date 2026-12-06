@@ -16,9 +16,11 @@ pub struct Cast {
 }
 
 /// Cursor drawn into the frames: the device shows where the pointer is.
+const CURSOR_HIDDEN: u32 = 0;
 const CURSOR_EMBEDDED: u32 = 1;
 
-pub fn record_monitor(connector: &str) -> Result<Cast, String> {
+/// `cursor`: the pointer drawn in the picture; without it the receiver draws its own (no round trip).
+pub fn record_monitor(connector: &str, cursor: bool) -> Result<Cast, String> {
     fn err(what: &'static str) -> impl Fn(zbus::Error) -> String {
         move |e| format!("screen cast ({what}): {e}")
     }
@@ -28,7 +30,7 @@ pub fn record_monitor(connector: &str) -> Result<Cast, String> {
     let sproxy = Proxy::new(&conn, DEST, session.clone().into_inner(), "org.gnome.Mutter.ScreenCast.Session")
         .map_err(err("session proxy"))?;
     let mut props = HashMap::<&str, Value>::new();
-    props.insert("cursor-mode", Value::U32(CURSOR_EMBEDDED));
+    props.insert("cursor-mode", Value::U32(if cursor { CURSOR_EMBEDDED } else { CURSOR_HIDDEN }));
     let stream: OwnedObjectPath = sproxy.call("RecordMonitor", &(connector, props)).map_err(err("RecordMonitor"))?;
 
     let stream_proxy =

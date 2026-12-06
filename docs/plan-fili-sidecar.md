@@ -130,8 +130,16 @@ fili-sidecar off  -> the same, then exit
    ! waylandsink fullscreen=true sync=false`: frames go to the decoder as soon as they are complete, no jitter
    buffer. Pointer: waylandsink's navigation events (video pixels) become the page's `m`/`d`/`u`/`s` messages.
    `FILI_SIDECAR_SINK` replaces the window (`fakesink` for tests). Checked locally with fakesink: connected over
-   UDP, first frame, decoding 1-2 ms from the last packet (the iPad's browser: 23-51 ms). To do: window and pointer
-   tested by Thomas, a real laptop, keyboard, discovery of the host (no address to type), a launcher entry.
+   UDP, first frame, decoding 1-2 ms from the last packet (the iPad's browser: 23-51 ms).
+   waylandsink has no input of its own (no wl_pointer in the plugin), so the window is ours (`window.rs`,
+   wayland-client: xdg toplevel, full screen unless `--window`) and waylandsink draws into a subsurface of it
+   (GstVideoOverlay, display passed as a `GstWlDisplayHandleContextType` context), at a letterboxed rectangle.
+   The receiver asks for `cursor=local`: the host casts without its pointer (cursor-mode hidden) and the window
+   draws the local one (cursor-shape-v1), so the pointer has no round trip. Video in the window checked on the
+   host itself; the pointer cannot be judged there (one seat: the injected pointer moves the host's own cursor
+   onto the virtual output). Measured meanwhile: at most ~14 frames/s reach the encoder while things move on a
+   60 Hz output, to explain (niri's cast pacing?). To do: pointer and latency on a real second Linux machine,
+   the frame rate, keyboard, discovery of the host (no address to type), a launcher entry.
    Later: pen pressure, iPad over USB.
 
 Output on demand (2026-12-06): the output used to exist from `on` to `off`. While no device showed it, the pointer

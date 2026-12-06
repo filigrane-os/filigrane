@@ -11,6 +11,8 @@ use crate::{niri, screencast};
 
 pub struct Display {
     output: String,
+    /// The pointer is in the picture (else the device draws its own).
+    pub cursor: bool,
     video: Option<Video>,
     cast: Option<screencast::Cast>,
     input: Option<Sender<InputEvent>>,
@@ -19,13 +21,14 @@ pub struct Display {
 impl Display {
     pub fn open(
         cfg: &Config,
+        cursor: bool,
         frames: Sender<VideoEvent>,
         wake: impl Fn() + Send + Sync + Clone + 'static,
     ) -> Result<Display, String> {
         niri::create(cfg)?;
         // From here on, Drop removes the output again whatever fails next.
-        let mut d = Display { output: cfg.output.clone(), video: None, cast: None, input: None };
-        let cast = screencast::record_monitor(&cfg.output)?;
+        let mut d = Display { output: cfg.output.clone(), cursor, video: None, cast: None, input: None };
+        let cast = screencast::record_monitor(&cfg.output, cursor)?;
         eprintln!("fili-sidecar: output {} on, PipeWire node {}", cfg.output, cast.node_id);
         d.video = Some(Video::start(cast.node_id, cfg, frames, wake)?);
         d.cast = Some(cast);

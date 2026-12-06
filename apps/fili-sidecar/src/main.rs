@@ -12,6 +12,7 @@ mod receive;
 mod rtc;
 mod screencast;
 mod video;
+mod window;
 
 use std::io::Read;
 use std::net::{TcpListener, UdpSocket};
@@ -29,7 +30,7 @@ usage: fili-sidecar on [--size WxH] [--scale S] [--side right|left|above|below] 
        fili-sidecar disconnect
        fili-sidecar adb
        fili-sidecar status [--json]
-       fili-sidecar receive http://HOST:PORT/#CODE
+       fili-sidecar receive [--window] http://HOST:PORT/#CODE
 
 Makes a tablet or a laptop an extended display: open the printed address in its browser.
 disconnect sends the connected device away and changes the pairing code (the old address stops working).
@@ -37,7 +38,7 @@ adb uses an Android device on a USB cable (USB debugging on): forwards the port 
 the page on the device; starts the display first when it is off. ANDROID_SERIAL picks one of several devices.
 receive is the native receiver, on a Linux laptop: full-screen window, VA-API decoding, lower latency than a
 browser (no jitter buffer). Give it the host's address with its code; closing the window ends it.
-FILI_SIDECAR_SINK replaces the full-screen window (waylandsink for a window, fakesink for tests).
+--window opens a window instead of full screen; FILI_SIDECAR_SINK=fakesink (tests) opens none.
 Settings: ~/.config/filigrane/fili-sidecar.toml (port, size, scale, side, refresh, qp, bitrate).";
 
 fn main() -> ExitCode {
@@ -421,9 +422,9 @@ fn serve(args: &[String]) -> Result<(), String> {
         let (frame_tx, frame_rx) = mpsc::channel();
         let open_display = {
             let (cfg, waker) = (cfg.clone(), waker.clone());
-            Box::new(move || {
+            Box::new(move |cursor| {
                 let w = waker.clone();
-                display::Display::open(&cfg, frame_tx.clone(), move || w.wake())
+                display::Display::open(&cfg, cursor, frame_tx.clone(), move || w.wake())
             })
         };
 

@@ -5,13 +5,14 @@
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
+use crate::window::{Shared, Window};
 use gstreamer as gst;
 use gstreamer::prelude::*;
 use gstreamer_app as gst_app;
-use gstreamer_video::NavigationEvent;
 use str0m::change::{SdpAnswer, SdpPendingOffer};
 use str0m::channel::ChannelId;
 use str0m::media::{Direction, KeyframeRequestKind, MediaKind, Mid};
@@ -35,7 +36,7 @@ fn post_offer(host: &str, code: &str, body: &[u8]) -> Result<Vec<u8>, String> {
     let mut s = TcpStream::connect_timeout(&addr, Duration::from_secs(5)).map_err(|e| format!("{host}: {e}"))?;
     s.set_read_timeout(Some(Duration::from_secs(10))).ok();
     let head = format!(
-        "POST /offer?t={code} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "POST /offer?t={code}&cursor=local HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
     s.write_all(head.as_bytes()).and_then(|_| s.write_all(body)).map_err(|e| e.to_string())?;
@@ -67,9 +68,8 @@ struct Decoder {
 }
 
 impl Decoder {
-    /// `input` gets the pointer of the window, as the page's messages.
-    fn start(input: mpsc::Sender<String>) -> Result<Decoder, String> {
-        gst::init().map_err(|e| format!("gstreamer: {e}"))?;
+    /// Draws into `window` (its pointer is handled there), or into `FILI_SIDECAR_SINK` when there is none.
+    fn start(window: Option<(&Window, Arc<Mutex<Shared>>)>) -> Result<Decoder, String> {
         let has = |n: &str| gst::ElementFactory::find(n).is_some();
         let decode = if has("vah264dec") {
             "vah264dec"
@@ -81,7 +81,10 @@ impl Decoder {
             return Err("no H.264 decoder: install gst-plugins-bad1 (VA-API) or gst-libav".into());
         };
         // FILI_SIDECAR_SINK: another sink for tests (fakesink), the window otherwise.
-        let sink = std::env::var("FILI_SIDECAR_SINK").unwrap_or_else(|_| "waylandsink fullscreen=true".into());
+        let sink = match window {
+            Some(_) => "waylandsink".to_string(),
+            None => std::env::var("FILI_SIDECAR_SINK").unwrap_or_else(|_| "fakesink".into()),
+        };
         let desc = format!(
             "appsrc name=src is-live=true format=time do-timestamp=true \
                caps=video/x-h264,stream-format=byte-stream,alignment=au \
@@ -92,22 +95,21 @@ impl Decoder {
             .downcast::<gst::Pipeline>()
             .map_err(|_| "pipeline: not a pipeline".to_string())?;
         let src = pipeline.by_name("src").and_then(|e| e.downcast::<gst_app::AppSrc>().ok()).ok_or("pipeline: no appsrc")?;
-        if let Some(pad) = pipeline.by_name("sink").and_then(|s| s.static_pad("sink")) {
-            let size = std::sync::Arc::new(std::sync::Mutex::new((0f64, 0f64)));
-            pad.add_probe(gst::PadProbeType::EVENT_UPSTREAM | gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
-                let Some(gst::PadProbeData::Event(ev)) = &info.data else { return gst::PadProbeReturn::Ok };
-                if let gst::EventView::Caps(c) = ev.view() {
-                    if let Ok(v) = gstreamer_video::VideoInfo::from_caps(c.caps()) {
-                        *size.lock().unwrap() = (v.width() as f64, v.height() as f64);
+        if let (Some((window, shared)), Some(sink)) = (&window, pipeline.by_name("sink")) {
+            window.attach(&sink);
+            if let Some(pad) = sink.static_pad("sink") {
+                let shared = shared.clone();
+                pad.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
+                    if let Some(gst::PadProbeData::Event(ev)) = &info.data
+                        && let gst::EventView::Caps(c) = ev.view()
+                        && let Ok(v) = gstreamer_video::VideoInfo::from_caps(c.caps())
+                    {
+                        shared.lock().unwrap().set_video(v.width() as i32, v.height() as i32);
                     }
-                } else if ev.type_() == gst::EventType::Navigation {
-                    let (w, h) = *size.lock().unwrap();
-                    if let Some(msg) = NavigationEvent::parse(ev).ok().and_then(|n| input_message(&n, w, h)) {
-                        let _ = input.send(msg);
-                    }
-                }
-                gst::PadProbeReturn::Ok
-            });
+                    gst::PadProbeReturn::Ok
+                });
+            }
+            shared.lock().unwrap().set_sink(sink);
         }
         // appsrc stamps each frame with the running time of its push; the decoder keeps it.
         let lat = std::sync::Arc::new(std::sync::Mutex::new((0u32, Duration::ZERO, Duration::ZERO)));
@@ -166,34 +168,10 @@ impl Drop for Decoder {
     }
 }
 
-/// A navigation event of the window as a message of the page (`input.rs`): coordinates are video pixels.
-fn input_message(n: &NavigationEvent, w: f64, h: f64) -> Option<String> {
-    if w <= 0.0 || h <= 0.0 {
-        return None;
-    }
-    let norm = |x: f64, y: f64| ((x / w).clamp(0.0, 1.0), (y / h).clamp(0.0, 1.0));
-    let button = |b: i32| match b {
-        2 => "m",
-        3 => "r",
-        _ => "l",
-    };
-    Some(match n {
-        NavigationEvent::MouseMove { x, y, .. } => {
-            let (x, y) = norm(*x, *y);
-            format!(r#"{{"t":"m","x":{x:.5},"y":{y:.5}}}"#)
-        }
-        NavigationEvent::MouseButtonPress { button: b, .. } => format!(r#"{{"t":"d","b":"{}"}}"#, button(*b)),
-        NavigationEvent::MouseButtonRelease { button: b, .. } => format!(r#"{{"t":"u","b":"{}"}}"#, button(*b)),
-        // One wheel step = 15 logical pixels at scale 2 (libinput's step), as a fraction of the output.
-        NavigationEvent::MouseScroll { delta_x, delta_y, .. } => {
-            format!(r#"{{"t":"s","dx":{:.5},"dy":{:.5},"w":true}}"#, -delta_x * 30.0 / w, -delta_y * 30.0 / h)
-        }
-        _ => return None,
-    })
-}
-
 pub fn run(args: &[String]) -> Result<(), String> {
-    let url = args.first().ok_or("usage: fili-sidecar receive http://HOST:PORT/#CODE")?;
+    let windowed = args.iter().any(|a| a == "--window");
+    let url =
+        args.iter().find(|a| !a.starts_with("--")).ok_or("usage: fili-sidecar receive [--window] http://HOST:PORT/#CODE")?;
     let (host, code) = parse_url(url)?;
     let host_addr = host.to_socket_addrs().map_err(|e| format!("{host}: {e}"))?.next().ok_or("no address")?;
     let ip = local_ip_towards(host_addr)?;
@@ -212,8 +190,19 @@ pub fn run(args: &[String]) -> Result<(), String> {
     rtc.sdp_api().accept_answer(pending, answer).map_err(|e| format!("answer: {e}"))?;
     eprintln!("fili-sidecar: offer answered by {host}, connecting from {local}");
 
+    gst::init().map_err(|e| format!("gstreamer: {e}"))?;
     let (input_tx, input_rx) = mpsc::channel();
-    let decoder = Decoder::start(input_tx)?;
+    let closed = Arc::new(AtomicBool::new(false));
+    // FILI_SIDECAR_SINK (tests): no window, the video goes to that sink.
+    let decoder = if std::env::var_os("FILI_SIDECAR_SINK").is_some() {
+        Decoder::start(None)?
+    } else {
+        let shared = Shared::new();
+        let window = Window::open(!windowed, shared.clone(), closed.clone(), input_tx)?;
+        let decoder = Decoder::start(Some((&window, shared)))?;
+        window.run();
+        decoder
+    };
     let mut s = Receiver { rtc, mid, channel, open: false, keyframe_asked: None, frames: 0, frames_logged: 0, rtt: None };
     let mut buf = vec![0u8; 65536];
     let mut last_stats = Instant::now();
@@ -227,6 +216,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
             s.frames_logged = s.frames;
         }
         let timeout = s.drive(&sock, &decoder)?;
+        if closed.load(Ordering::Relaxed) {
+            eprintln!("fili-sidecar: window closed");
+            return Ok(());
+        }
         if let Some(e) = decoder.error() {
             return Err(format!("video: {e}"));
         }
@@ -336,20 +329,5 @@ mod tests {
         assert_eq!(parse_url("http://host/#abc").unwrap(), ("host:7300".into(), "abc".into()));
         assert!(parse_url("http://192.0.2.10:7300/").is_err());
         assert!(parse_url("https://192.0.2.10:7300/#abc").is_err());
-    }
-
-    #[test]
-    fn navigation_to_page_messages() {
-        let m =
-            NavigationEvent::MouseMove { x: 1024.0, y: 384.0, modifier_state: gstreamer_video::NavigationModifierType::empty() };
-        assert_eq!(input_message(&m, 2048.0, 1536.0).unwrap(), r#"{"t":"m","x":0.50000,"y":0.25000}"#);
-        let p = NavigationEvent::MouseButtonPress {
-            button: 3,
-            x: 0.0,
-            y: 0.0,
-            modifier_state: gstreamer_video::NavigationModifierType::empty(),
-        };
-        assert_eq!(input_message(&p, 2048.0, 1536.0).unwrap(), r#"{"t":"d","b":"r"}"#);
-        assert!(input_message(&m, 0.0, 0.0).is_none());
     }
 }

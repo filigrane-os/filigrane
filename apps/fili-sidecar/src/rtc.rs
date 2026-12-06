@@ -42,6 +42,8 @@ pub enum Ctl {
     Offer {
         offer: SdpOffer,
         peer: SocketAddr,
+        /// Whether the pointer is drawn in the picture (the page), or by the device itself (`cursor=local`).
+        cursor: bool,
         reply: Sender<Result<SdpAnswer, String>>,
     },
     /// An ICE-TCP connection taken from the HTTP listener.
@@ -204,7 +206,8 @@ fn handle_http(mut s: TcpStream, token: &Token, ctl: &Sender<Ctl>, waker: &Waker
                 Err(e) => return respond(&s, "400 Bad Request", "text/plain", e.to_string().as_bytes()),
             };
             let (reply, answer) = mpsc::channel();
-            if ctl.send(Ctl::Offer { offer, peer, reply }).is_err() {
+            let cursor = !query.split('&').any(|kv| kv == "cursor=local");
+            if ctl.send(Ctl::Offer { offer, peer, cursor, reply }).is_err() {
                 return respond(&s, "503 Service Unavailable", "text/plain", b"");
             }
             waker.wake();
@@ -384,7 +387,7 @@ pub struct Loop {
     pub ctl: Receiver<Ctl>,
     pub frames: Receiver<VideoEvent>,
     /// Makes the virtual display of a session (after its offer is answered).
-    pub open_display: Box<dyn Fn() -> Result<Display, String>>,
+    pub open_display: Box<dyn Fn(bool) -> Result<Display, String>>,
     pub client: ClientSlot,
     pub on_client_change: Box<dyn Fn() + Send>,
     pub stop: Arc<std::sync::atomic::AtomicBool>,
@@ -453,8 +456,8 @@ impl Loop {
             }
 
             while let Ok(msg) = self.ctl.try_recv() {
-                let (offer, peer, reply) = match msg {
-                    Ctl::Offer { offer, peer, reply } => (offer, peer, reply),
+                let (offer, peer, cursor, reply) = match msg {
+                    Ctl::Offer { offer, peer, cursor, reply } => (offer, peer, cursor, reply),
                     Ctl::Tcp(stream) => {
                         match TcpConn::new(stream) {
                             Ok(c) => {
@@ -481,8 +484,11 @@ impl Loop {
                         (self.on_client_change)();
                         let _ = reply.send(Ok(answer));
                         // The output appears now, while ICE and DTLS connect, and not before a device is there.
+                        if display.as_ref().is_some_and(|d| d.cursor != cursor) {
+                            display = None;
+                        }
                         if display.is_none() {
-                            match (self.open_display)() {
+                            match (self.open_display)(cursor) {
                                 Ok(d) => display = Some(d),
                                 Err(e) => {
                                     eprintln!("fili-sidecar: display: {e}");
