@@ -286,7 +286,7 @@ fn warn_disk_full(mount: &'static str, pct: f64) {
             body.push_str(&trf("Biggest: %1", &[&b]));
         }
         let _ = process::Command::new("notify-send")
-            .args(["-a", "fili-disk", "-u", "critical", &tr("Disk almost full"), &body])
+            .args(["-a", "fili-disk", "-u", "critical", tr("Disk almost full"), &body])
             .status();
     });
 }
@@ -297,7 +297,8 @@ fn warn_disk_full(mount: &'static str, pct: f64) {
 fn disk(w: &mut DiskWatch) {
     use std::os::unix::fs::MetadataExt;
     let root_dev = fs::metadata("/").map(|m| m.dev()).ok();
-    let mut worst: Option<(&'static str, (f64, f64, f64, f64))> = None;
+    type Usage = (f64, f64, f64, f64);
+    let mut worst: Option<(&'static str, Usage)> = None;
     for (i, mount) in DISK_MOUNTS.iter().enumerate() {
         if i > 0 && fs::metadata(mount).map(|m| m.dev()).ok() == root_dev {
             w.warned[i] = false;

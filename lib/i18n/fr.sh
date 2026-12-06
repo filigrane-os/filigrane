@@ -613,5 +613,7 @@ _t_lookup() {
     'Sound') _t_fmt='Son' ;;
     'Service restarted') _t_fmt='Service redémarré' ;;
     'Restart failed') _t_fmt='Redémarrage échoué' ;;
+    'Wi-Fi') _t_fmt='Wi-Fi' ;;
+    'Bluetooth') _t_fmt='Bluetooth' ;;
     esac
 }
