@@ -1,6 +1,7 @@
 {
   "app": [
     { "label": "Ask Lia…", "exec": "fili-ai here" },
+    { "label": "Add to Note…", "exec": "fili-notes capture --selection" },
     { "sep": true },
     { "label": "Quit %1", "niri": ["close-window"] },
     { "sep": true },
