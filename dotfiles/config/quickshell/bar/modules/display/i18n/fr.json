@@ -4,5 +4,10 @@
  "Dark": "Sombre",
  "Light": "Clair",
  "NIGHT LIGHT": "VEILLEUSE",
- "Warm tint (4500 K)": "Teinte chaude (4500 K)"
+ "Warm tint (4500 K)": "Teinte chaude (4500 K)",
+ "EXTENDED DISPLAY": "ÉCRAN ÉTENDU",
+ "Tablet or laptop over Wi-Fi": "Tablette ou portable par le Wi-Fi",
+ "Scan the code with the device, or open this address in its browser:": "Scannez le code avec l’appareil, ou ouvrez cette adresse dans son navigateur :",
+ "Connecting…": "Connexion…",
+ "Disconnect": "Déconnecter"
 }

@@ -41,6 +41,13 @@ cat > "$T/bin/bar-update" <<'SH'
 printf '{"text":""}\n'
 SH
 chmod +x "$T/bin/bar-update"
+# fili-sidecar (optional app) answers its status from a file the tests write; on/off/disconnect are recorded, not run
+cat > "$T/bin/fili-sidecar" <<'SH'
+#!/bin/sh
+[ "${1:-}" = status ] && { cat "$XDG_RUNTIME_DIR/sidecar.json" 2>/dev/null || echo '{"on":false}'; }
+exit 0
+SH
+chmod +x "$T/bin/fili-sidecar"
 # Packaged tools (fili-apps) are in /usr/bin; a local build or ~/.local/bin wins when present
 for n in bar-stats fili-ai-session fili-appmenu fili-recorder fili-music; do
     for d in "${FILI_APPS:-$HOME/.local/bin}" /usr/bin; do [ -e "$d/$n" ] && { ln -sf "$d/$n" "$T/bin/"; break; }; done

@@ -82,8 +82,13 @@ fili-sidecar off  -> stop stream, remove the output, exit
    positions land where sent. The virtual pointer moves the seat's only cursor, shared with the laptop's touchpad
    (as on macOS Sidecar). Mouse and pen are direct; touch: tap = click, long press 500 ms = right click, drag past
    10 px = left button held, two fingers = finger scroll with a stop event (kinetic scrolling).
-3. **Bar**: panel section (switch, QR, device name, disconnect), bar status in the display module icon, tests in
-   `tests/fili-shell/run.sh`, i18n.
+3. **Bar** (done 2026-12-06): section EXTENDED DISPLAY of the Display panel, shown when `fili-sidecar` is installed:
+   switch (`on`/`off`, the error of `on` under it), QR code of the address while waiting (`qrcode` crate, SVG next
+   to the state, a new file name per pairing code), the address without its code, then the device with Disconnect.
+   `fili-sidecar disconnect` (SIGUSR1 to the daemon) changes the pairing code before dropping the session, so the
+   page that reconnects at once gets 403 ("scan the code again"). The display icon of the bar gets a tablet glyph
+   while the daemon runs (bar-stats reads the state; the daemon sends `fili-shell bar refresh 23` on every change).
+   The panel polls `status --json` every 1.5 s while open. Tests in `TestShell.qml` with a fake `fili-sidecar`.
 4. **Cable**: link-local detection for a USB-C laptop. Android: `adb reverse` forwards TCP only, and the media is
    UDP: str0m needs ICE-TCP (passive TCP candidate on the same port) before the cable works.
 5. Later: native Linux receiver (`fili-sidecar receive`, VAAPI decoding, lower latency than a browser), pen pressure,

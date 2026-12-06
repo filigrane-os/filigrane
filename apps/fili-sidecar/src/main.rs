@@ -24,9 +24,11 @@ use config::Config;
 const USAGE: &str = "\
 usage: fili-sidecar on [--size WxH] [--scale S] [--side right|left|above|below] [--port N]
        fili-sidecar off
+       fili-sidecar disconnect
        fili-sidecar status [--json]
 
 Makes a tablet or a laptop an extended display: open the printed address in its browser.
+disconnect sends the connected device away and changes the pairing code (the old address stops working).
 Settings: ~/.config/filigrane/fili-sidecar.toml (port, size, scale, side, refresh, qp, bitrate).";
 
 fn main() -> ExitCode {
@@ -34,6 +36,7 @@ fn main() -> ExitCode {
     let result = match args.first().map(String::as_str) {
         Some("on") => cmd_on(&args[1..]),
         Some("off") => cmd_off(),
+        Some("disconnect") => cmd_disconnect(),
         Some("status") => cmd_status(args.get(1).is_some_and(|a| a == "--json")),
         Some("serve") => serve(&args[1..]),
         Some("-h") | Some("--help") | Some("help") => {
@@ -64,6 +67,8 @@ struct State {
     url: String,
     urls: Vec<String>,
     encoder: String,
+    /// QR code of `url` (SVG), for the bar's panel.
+    qr: String,
     client: Option<serde_json::Value>,
 }
 
@@ -171,13 +176,19 @@ fn cmd_off() -> Result<(), String> {
     Ok(())
 }
 
+fn cmd_disconnect() -> Result<(), String> {
+    let state = read_state().ok_or("fili-sidecar is off")?;
+    unsafe { libc::kill(state.pid as i32, libc::SIGUSR1) };
+    Ok(())
+}
+
 fn cmd_status(json: bool) -> Result<(), String> {
     let state = read_state();
     if json {
         let v = match &state {
             Some(s) => serde_json::json!({
                 "on": true, "url": s.url, "urls": s.urls, "output": s.output,
-                "encoder": s.encoder, "client": s.client,
+                "encoder": s.encoder, "qr": s.qr, "client": s.client,
             }),
             None => serde_json::json!({ "on": false }),
         };
@@ -205,7 +216,15 @@ fn cmd_status(json: bool) -> Result<(), String> {
 // ---------------------------------------------------------------------------------------------------------------
 // Daemon
 
-fn token() -> String {
+fn remove_qr() {
+    if let Ok(entries) = std::fs::read_dir(config::runtime_dir()) {
+        for e in entries.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("qr-")) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+fn new_token() -> String {
     let mut bytes = [0u8; 9];
     if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
         let _ = f.read_exact(&mut bytes);
@@ -213,12 +232,37 @@ fn token() -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Writes the QR code of `url` next to the state (a new name per pairing code, so the panel never shows a cached one).
+fn write_qr(url: &str, token: &str) -> String {
+    let dir = config::runtime_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    remove_qr();
+    let Ok(code) = qrcode::QrCode::new(url.as_bytes()) else { return String::new() };
+    let svg = code.render::<qrcode::render::svg::Color>().min_dimensions(256, 256).quiet_zone(true).build();
+    let path = dir.join(format!("qr-{}.svg", &token[..8.min(token.len())]));
+    match std::fs::write(&path, svg) {
+        Ok(()) => path.to_string_lossy().into_owned(),
+        Err(_) => String::new(),
+    }
+}
+
+/// Asks the fili-bar to re-read the display module (its icon shows the sidecar); nothing when there is no bar.
+fn notify_bar() {
+    let _ = Command::new("sh")
+        .args(["-c", r#"PATH="${FILI_BIN:-$HOME/.local/bin}:$PATH" exec fili-shell bar refresh 23"#])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|mut c| std::thread::spawn(move || c.wait()));
+}
+
 /// Blocks the termination signals in every thread; a dedicated thread waits for them.
 fn block_signals() -> libc::sigset_t {
     unsafe {
         let mut set: libc::sigset_t = std::mem::zeroed();
         libc::sigemptyset(&mut set);
-        for sig in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+        for sig in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP, libc::SIGUSR1] {
             libc::sigaddset(&mut set, sig);
         }
         libc::pthread_sigmask(libc::SIG_BLOCK, &set, std::ptr::null_mut());
@@ -247,10 +291,18 @@ fn serve(args: &[String]) -> Result<(), String> {
         return Err(format!("port {} (UDP): no address to listen on", cfg.port));
     }
     let primary = rtc::primary_address().ok_or("no network address")?;
-    let token = token();
-    let url_of = |ip: std::net::IpAddr| format!("http://{ip}:{}/#{token}", cfg.port);
-    let urls: Vec<String> =
-        sockets.iter().filter_map(|s| s.local_addr().ok()).filter(|a| !a.ip().is_loopback()).map(|a| url_of(a.ip())).collect();
+    let addresses: Vec<std::net::IpAddr> =
+        sockets.iter().filter_map(|s| s.local_addr().ok()).map(|a| a.ip()).filter(|ip| !ip.is_loopback()).collect();
+    let port = cfg.port;
+    // Main address and every address, for a pairing code.
+    let urls_of = move |token: &str| {
+        let url = |ip: &std::net::IpAddr| format!("http://{ip}:{port}/#{token}");
+        (url(&primary), addresses.iter().map(url).collect::<Vec<_>>())
+    };
+    let first_token = new_token();
+    let (url, urls) = urls_of(&first_token);
+    let qr = write_qr(&url, &first_token);
+    let token: rtc::Token = Arc::new(Mutex::new(first_token));
 
     niri::create(&cfg)?;
     let cleanup_output = cfg.output.clone();
@@ -277,23 +329,43 @@ fn serve(args: &[String]) -> Result<(), String> {
         let state = Arc::new(Mutex::new(State {
             pid: std::process::id(),
             output: cfg.output.clone(),
-            url: url_of(primary),
+            url: url.clone(),
             urls,
             encoder: video.encoder.clone(),
+            qr,
             client: None,
         }));
         write_state(&state.lock().unwrap());
-        eprintln!("fili-sidecar: on at {} ({})", url_of(primary), video.encoder);
+        notify_bar();
+        eprintln!("fili-sidecar: on at {url} ({})", video.encoder);
 
         let stop = Arc::new(AtomicBool::new(false));
+        let kick = Arc::new(AtomicBool::new(false));
         {
-            let stop = stop.clone();
-            let waker = waker.clone();
+            let (stop, kick, waker, token, state) = (stop.clone(), kick.clone(), waker.clone(), token.clone(), state.clone());
             std::thread::spawn(move || {
-                let mut sig = 0;
-                unsafe { libc::sigwait(&signals, &mut sig) };
-                stop.store(true, Ordering::Relaxed);
-                waker.wake();
+                loop {
+                    let mut sig = 0;
+                    unsafe { libc::sigwait(&signals, &mut sig) };
+                    if sig != libc::SIGUSR1 {
+                        stop.store(true, Ordering::Relaxed);
+                        waker.wake();
+                        return;
+                    }
+                    // disconnect: new pairing code first, so the page that reconnects at once is refused.
+                    let fresh = new_token();
+                    let (url, urls) = urls_of(&fresh);
+                    *token.lock().unwrap() = fresh.clone();
+                    {
+                        let mut st = state.lock().unwrap();
+                        st.qr = write_qr(&url, &fresh);
+                        st.url = url;
+                        st.urls = urls;
+                        write_state(&st);
+                    }
+                    kick.store(true, Ordering::Relaxed);
+                    waker.wake();
+                }
             });
         }
 
@@ -302,8 +374,9 @@ fn serve(args: &[String]) -> Result<(), String> {
             let mut st = state.lock().unwrap();
             st.client = slot.lock().unwrap().as_ref().and_then(|c| serde_json::to_value(c).ok());
             write_state(&st);
+            notify_bar();
         });
-        let res = rtc::Loop { sockets, wake_rx, ctl: ctl_rx, frames: frame_rx, input: input_tx, client, on_client_change, stop }
+        let res = rtc::Loop { sockets, wake_rx, ctl: ctl_rx, frames: frame_rx, input: input_tx, client, on_client_change, stop, kick }
             .run(&video);
         drop(video);
         drop(cast);
@@ -311,6 +384,8 @@ fn serve(args: &[String]) -> Result<(), String> {
     })();
     niri::remove(&cleanup_output);
     let _ = std::fs::remove_file(state_path());
+    remove_qr();
+    notify_bar();
     eprintln!("fili-sidecar: off");
     result
 }

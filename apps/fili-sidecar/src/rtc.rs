@@ -97,10 +97,12 @@ pub fn primary_address() -> Option<IpAddr> {
 // ---------------------------------------------------------------------------------------------------------------
 // HTTP
 
-pub fn serve_http(listener: TcpListener, token: String, ctl: Sender<Ctl>, waker: Waker) {
+/// Pairing code of the session; `fili-sidecar disconnect` replaces it, so the device that was sent away cannot come back.
+pub type Token = Arc<Mutex<String>>;
+
+pub fn serve_http(listener: TcpListener, token: Token, ctl: Sender<Ctl>, waker: Waker) {
     // One thread per connection: browsers open speculative sockets that send nothing, which must not hold
     // the next request back.
-    let token = Arc::new(token);
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
@@ -123,7 +125,7 @@ fn respond(mut s: &TcpStream, status: &str, ctype: &str, body: &[u8]) -> std::io
     s.write_all(body)
 }
 
-fn handle_http(mut s: TcpStream, token: &str, ctl: &Sender<Ctl>, waker: &Waker) -> std::io::Result<()> {
+fn handle_http(mut s: TcpStream, token: &Token, ctl: &Sender<Ctl>, waker: &Waker) -> std::io::Result<()> {
     let peer = s.peer_addr()?;
     let mut buf = Vec::with_capacity(4096);
     let mut chunk = [0u8; 4096];
@@ -165,6 +167,7 @@ fn handle_http(mut s: TcpStream, token: &str, ctl: &Sender<Ctl>, waker: &Waker) 
         ("GET", "/") | ("GET", "/index.html") => respond(&s, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes()),
         ("POST", "/offer") => {
             let given = query.split('&').find_map(|kv| kv.strip_prefix("t=")).unwrap_or("");
+            let token = token.lock().unwrap().clone();
             if !same(given.as_bytes(), token.as_bytes()) {
                 return respond(&s, "403 Forbidden", "text/plain", b"bad pairing code");
             }
@@ -214,6 +217,8 @@ pub struct Loop {
     pub client: ClientSlot,
     pub on_client_change: Box<dyn Fn() + Send>,
     pub stop: Arc<std::sync::atomic::AtomicBool>,
+    /// Set by `fili-sidecar disconnect`: drop the device.
+    pub kick: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Loop {
@@ -255,6 +260,16 @@ impl Loop {
             // Wake pipe: drain it, then look at the queues.
             let mut sink = [0u8; 64];
             while (&self.wake_rx).read(&mut sink).map(|n| n > 0).unwrap_or(false) {}
+
+            if self.kick.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                if let Some(mut s) = session.take() {
+                    s.rtc.disconnect();
+                    eprintln!("fili-sidecar: device sent away");
+                }
+                *self.client.lock().unwrap() = None;
+                (self.on_client_change)();
+                timeout = Instant::now() + Duration::from_secs(3600);
+            }
 
             while let Ok(Ctl::Offer { offer, peer, reply }) = self.ctl.try_recv() {
                 if session.as_ref().is_some_and(|s| s.rtc.is_alive() && s.connected) {

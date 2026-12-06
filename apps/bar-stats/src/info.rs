@@ -297,6 +297,22 @@ fn level(class: &str, pick: impl Fn(&str) -> bool) -> i64 {
 pub fn display() -> String {
     let screen = level("backlight", |n| !n.contains("appletb"));
     let kbd = level("leds", |n| n.contains("kbd_backlight"));
-    let text = if screen >= 0 { format!("\u{f108} {screen}%") } else { "\u{f108}".into() };
-    format!(r#"{{"text":{},"screen":{screen},"kbd":{kbd}}}"#, js(&text))
+    let mut text = if screen >= 0 { format!("\u{f108} {screen}%") } else { "\u{f108}".into() };
+    let sidecar = sidecar_on();
+    if sidecar {
+        // Tablet glyph: a device extends the desktop (fili-sidecar)
+        text.push_str(" \u{f10a}");
+    }
+    format!(r#"{{"text":{},"screen":{screen},"kbd":{kbd},"sidecar":{sidecar}}}"#, js(&text))
+}
+
+// fili-sidecar is on: its state file names a live process
+fn sidecar_on() -> bool {
+    let Ok(dir) = std::env::var("XDG_RUNTIME_DIR") else { return false };
+    let state = read(&format!("{dir}/fili-sidecar/state.json"));
+    let pid = state
+        .split_once("\"pid\"")
+        .and_then(|(_, rest)| rest.trim_start_matches([':', ' ']).split(|c: char| !c.is_ascii_digit()).next())
+        .and_then(|n| n.parse::<i32>().ok());
+    pid.is_some_and(|p| p > 0 && unsafe { libc::kill(p, 0) } == 0)
 }

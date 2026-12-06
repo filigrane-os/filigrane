@@ -1696,6 +1696,38 @@ ShellRoot {
                 ok(FiliTheme.mode === "dark" && /\/fili-theme dark$/.test(FiliTheme.ran[1]), "fili-panel displays: back to dark", JSON.stringify(FiliTheme.ran));
                 FiliPanel.close();
             },
+            // fili-panel displays, extended display (fili-sidecar, faked by run.sh from $XDG_RUNTIME_DIR/sidecar.json):
+            // switch -> fili-sidecar on; waiting = QR code and address without the pairing code; device -> Disconnect
+            wait(() => {
+                t.shell('echo \'{"on":false}\' > "$XDG_RUNTIME_DIR/sidecar.json"');
+                FiliPanel.view = "display";
+            }, () => FiliPanel.loaded && FiliPanel.loaded.sidecarAvailable),
+            () => {
+                const sw = t.find(FiliPanel.loaded, "sidecar");
+                ok(sw && sw.visible && !sw.checked, "fili-panel displays: extended display switch, off", sw ? "" : "not found");
+                FiliTheme.ran = [];
+                sw.toggled();
+                ok(FiliTheme.ran.indexOf("fili-sidecar on") >= 0, "fili-panel displays: the switch runs fili-sidecar on", JSON.stringify(FiliTheme.ran));
+            },
+            wait(() => t.shell('printf \'{"on":true,"url":"http://192.0.2.1:7300/#secret","qr":"%s/qr.svg","client":null}\\n\' "$XDG_RUNTIME_DIR" > "$XDG_RUNTIME_DIR/sidecar.json"'),
+                 () => FiliPanel.loaded.sidecar.url !== undefined),
+            () => {
+                const url = t.find(FiliPanel.loaded, "sidecar-url");
+                const qr = t.find(FiliPanel.loaded, "sidecar-qr");
+                ok(url && url.visible && url.text === "http://192.0.2.1:7300/", "fili-panel displays: address shown without the pairing code", url ? url.text : "not found");
+                ok(qr && qr.visible && /qr\.svg$/.test(qr.source), "fili-panel displays: QR code shown while waiting", qr ? String(qr.source) : "not found");
+                ok(!t.find(FiliPanel.loaded, "sidecar-device").visible, "fili-panel displays: no device yet");
+            },
+            wait(() => t.shell('echo \'{"on":true,"url":"http://192.0.2.1:7300/#s","client":{"name":"iPad","address":"192.0.2.9","connected":true}}\' > "$XDG_RUNTIME_DIR/sidecar.json"'),
+                 () => FiliPanel.loaded.sidecarClient !== null),
+            () => {
+                const dev = t.find(FiliPanel.loaded, "sidecar-device");
+                ok(dev.visible && dev.label === "iPad" && !t.find(FiliPanel.loaded, "sidecar-qr").visible, "fili-panel displays: connected device instead of the QR code", dev.label);
+                FiliTheme.ran = [];
+                dev.press(Qt.LeftButton);
+                ok(FiliTheme.ran.indexOf("fili-sidecar disconnect") >= 0, "fili-panel displays: Disconnect runs fili-sidecar disconnect", JSON.stringify(FiliTheme.ran));
+                FiliPanel.close();
+            },
             // fili-settings appearance, accent colour: sable by default, the choice changes the accent of the shell and runs fili-theme accent
             () => {
                 FiliSettings.show("appearance");

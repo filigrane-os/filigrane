@@ -17,6 +17,7 @@ toml = { version = "1", default-features = false, features = ["parse", "serde"] 
 libc = "0.2"
 wayland-client = "0.31"
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
 [profile.release]
 opt-level = "s"
