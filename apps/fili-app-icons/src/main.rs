@@ -31,9 +31,14 @@ const ROLES: &[(&str, &str)] = &[
     ("#3c4858", "surface_active"),
     ("#5f7894", "muted"),
     ("#7f9ab6", "muted"),
-    ("#9dbbd6", "accent"),
+    ("#9dbbd6", "blue"),
     ("#b9d0e4", "accent_bright"),
-    ("#d2bf92", "warning"),
+    ("#d2bf92", "yellow"),
+    ("#c98f93", "red"),
+    ("#d4a27f", "orange"),
+    ("#a3bfa8", "green"),
+    ("#95c0c6", "cyan"),
+    ("#b3a8c9", "magenta"),
     ("#a9b8c8", "text_secondary"),
     ("#dbe7f4", "text"),
     ("#f3f1ec", "paper"),
@@ -389,7 +394,7 @@ mod tests {
     fn only_a_drawing_in_reference_colours_is_recoloured_by_role() {
         let p = palette();
         let out = by_role("<rect fill=\"#9DBBD6\" clip-path=\"url(#abcdef)\"/>", &p, false).unwrap();
-        assert_eq!(out, format!("<rect fill=\"{}\" clip-path=\"url(#abcdef)\"/>", p["accent"]));
+        assert_eq!(out, format!("<rect fill=\"{}\" clip-path=\"url(#abcdef)\"/>", p["blue"]));
         assert!(by_role("<rect fill=\"#9dbbd6\" stroke=\"#ff0000\"/>", &p, false).is_none());
         assert!(by_role("<rect/>", &p, false).is_none());
     }
