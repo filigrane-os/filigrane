@@ -200,4 +200,10 @@ ColumnLayout {
         dim: true
         onClicked: { FiliPanel.close(); FiliTheme.run(FiliTheme.bin + "/bar-tui impala"); }
     }
+    PanelRestart {
+        service: "wifi"
+        label: FiliI18n.tr("Restart Wi-Fi")
+        unit: "iwd"
+        hint: FiliI18n.tr("No network or stuck connection? The connection drops for a few seconds.")
+    }
 }

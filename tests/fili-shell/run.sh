@@ -183,6 +183,10 @@ if want 'fili-about|SettingsAbout'; then
 # The Filigrane version of the About card: tags of the distribution only
 "$ROOT/tests/fili-shell/check-fili-about-version.sh" || exit 1
 fi
+if want 'fili-service-restart'; then
+# fili-service-restart: panel restart buttons (wifi, bluetooth, audio), sudo then pkexec fallback
+"$ROOT/tests/fili-shell/check-fili-service-restart.sh" || exit 1
+fi
 if want 'fili-audio-guard'; then
 # fili-audio-guard: the sound stack restarted when a part of it stops, crash loop warned once (fakes, not the real stack)
 "$ROOT/tests/fili-shell/check-fili-audio-guard.sh" || exit 1

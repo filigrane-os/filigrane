@@ -123,4 +123,10 @@ ColumnLayout {
         dim: true
         onClicked: { FiliPanel.close(); FiliTheme.run(FiliTheme.bin + "/bar-tui wiremix"); }
     }
+    PanelRestart {
+        service: "audio"
+        label: FiliI18n.tr("Restart sound")
+        unit: "wireplumber"
+        hint: FiliI18n.tr("No sound or no device? Playback cuts out for a moment.")
+    }
 }

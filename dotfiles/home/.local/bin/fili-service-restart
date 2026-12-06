@@ -1,0 +1,37 @@
+#!/bin/bash
+# fili-service-restart <wifi|bluetooth|audio>: restarts the service behind a fili-bar panel, then notifies the result.
+#   wifi       runit service iwd (it also handles the IP address, see docs)
+#   bluetooth  runit service bluetoothd
+#   audio      wireplumber of the session (fili-audio-guard starts it again; started here if the guard is not running)
+# System services: sudo -n sv (passwordless rule of the distribution), pkexec as a fallback.
+# Messages in English, translated by lib/i18n/<language>.sh (see lib/i18n.sh)
+FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
+# shellcheck source=/dev/null disable=SC2059
+if [ -r "$FILI_LIB/i18n.sh" ]; then . "$FILI_LIB/i18n.sh"; else t() { _t=$1; shift; printf -- "$_t" "$@"; }; fi
+set -u
+
+sv_restart() {
+    sudo -n sv restart "$1" >/dev/null 2>&1 || pkexec sv restart "$1" >/dev/null 2>&1
+}
+
+audio_restart() {
+    pkill -x wireplumber || return 1
+    for _ in $(seq 1 60); do pgrep -x wireplumber >/dev/null && return 0; sleep 0.1; done
+    setsid -f wireplumber >/dev/null 2>&1
+    sleep 1
+    pgrep -x wireplumber >/dev/null
+}
+
+case "${1:-}" in
+    wifi) name=$(t 'Wi-Fi'); cmd=(sv_restart iwd) ;;
+    bluetooth) name=$(t 'Bluetooth'); cmd=(sv_restart bluetoothd) ;;
+    audio) name=$(t 'Sound'); cmd=(audio_restart) ;;
+    *) echo "usage: fili-service-restart wifi|bluetooth|audio" >&2; exit 2 ;;
+esac
+
+if "${cmd[@]}"; then
+    notify-send -a fili-service "$name" "$(t 'Service restarted')"
+else
+    notify-send -a fili-service -u critical "$name" "$(t 'Restart failed')"
+    exit 1
+fi

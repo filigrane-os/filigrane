@@ -610,5 +610,8 @@ _t_lookup() {
     'SKIP: the assistant (fili-ai package) is not installed, no agent to install') _t_fmt='SKIP: l'\''assistant (paquet fili-ai) n'\''est pas installé, pas d'\''agent à installer' ;;
     'Assistant: installing the fili-ai package') _t_fmt='Assistant: installation du paquet fili-ai' ;;
     'Installing fili-ai failed') _t_fmt='Installation de fili-ai échouée' ;;
+    'Sound') _t_fmt='Son' ;;
+    'Service restarted') _t_fmt='Service redémarré' ;;
+    'Restart failed') _t_fmt='Redémarrage échoué' ;;
     esac
 }

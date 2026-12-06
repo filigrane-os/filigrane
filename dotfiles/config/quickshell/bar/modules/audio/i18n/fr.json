@@ -4,7 +4,6 @@
  "Treble": "Aigus",
  "Loudness": "Loudness",
  "All settings": "Tous les réglages",
- "Sound": "Son",
  "OUTPUT": "SORTIE",
  "INPUT": "ENTRÉE",
  "RECORDING": "ENREGISTREMENT",
@@ -19,5 +18,8 @@
  "Open the mixer": "Ouvrir le mixeur",
  "Unmute": "Rétablir le son",
  "Mute": "Couper le son",
- "Sound settings…": "Réglages du son…"
+ "Sound settings…": "Réglages du son…",
+ "Restart sound": "Redémarrer le son",
+ "No sound or no device? Playback cuts out for a moment.": "Plus de son ou d’appareil ? La lecture se coupe un instant.",
+ "TROUBLESHOOTING": "DÉPANNAGE"
 }
