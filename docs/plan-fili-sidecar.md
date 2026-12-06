@@ -131,7 +131,9 @@ Output on demand (2026-12-06): the output used to exist from `on` to `off`. Whil
 went past the right edge onto it and vanished, and a panel opened from the keyboard could land there. The output,
 cast, encoder and virtual pointer now live in `Display` (`display.rs`): made when the offer is answered (while ICE
 and DTLS connect), dropped when the device disconnects or is sent away. `on` still checks the size and the encoder
-at once. Checked with headless Chrome: no SIDECAR-1 after `on`, present while connected, gone after it left.
+at once. Checked with headless Chrome: no SIDECAR-1 after `on`, present while connected, gone after it left. Tested by Thomas
+with the Android phone over adb: fine; its media went over Wi-Fi (`udp from` the phone's LAN address), not the
+cable, since ICE picks the UDP pair first. Forcing TCP for adb sessions stays to decide (latency to measure).
 
 ## Open risks
 

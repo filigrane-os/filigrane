@@ -61,7 +61,11 @@ pub fn create(cfg: &Config) -> Result<(), String> {
     Ok(())
 }
 
+/// Removes the output if it is there (a session's Display may already have removed it).
 pub fn remove(name: &str) {
+    if !has_output(name) {
+        return;
+    }
     if let Err(e) = niri(&["remove-virtual-output", name]) {
         eprintln!("fili-sidecar: {e}");
     }
