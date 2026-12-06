@@ -62,7 +62,7 @@ fili-sidecar off  -> stop stream, remove the output, exit
    - `vah264lpenc` (Ice Lake low-power encoder) only has `rate-control=cqp`: control quality with the QP, not a
      bitrate; `key-int-max` for the keyframe interval.
    - niri sends a frame only on damage: a still screen costs nothing, and the client must keep the last frame.
-1. **Stream** (done 2026-12-06, untested on a real device): `fili-sidecar on|off|status [--json]`; `on` starts
+1. **Stream** (done 2026-12-06): `fili-sidecar on|off|status [--json]`; `on` starts
    `fili-sidecar serve` detached (log `~/.local/state/filigrane/fili-sidecar/sidecar.log`, state
    `$XDG_RUNTIME_DIR/fili-sidecar/state.json`), prints the URL (and a QR with `qrencode` on a terminal). Checked with
    a headless Chrome on the same machine: ICE-lite connects, H.264 High 2048x1536 decoded, device shown by `status`,
@@ -77,7 +77,7 @@ fili-sidecar off  -> stop stream, remove the output, exit
    - No measurable encoder delay: one frame out 3 ms after each frame in (`FILI_SIDECAR_TRACE=1`).
    - The HTTP server takes each connection in its own thread: browsers open silent speculative sockets.
    - Glass-to-glass latency not measured yet (needs the real device).
-2. **Input** (done 2026-12-06, gestures untested on a touch screen): data channel `input` -> `zwlr_virtual_pointer_v1`
+2. **Input** (done 2026-12-06): data channel `input` -> `zwlr_virtual_pointer_v1`
    created with the output (niri maps the absolute motion onto that output, `compute_absolute_location`). Checked:
    positions land where sent. The virtual pointer moves the seat's only cursor, shared with the laptop's touchpad
    (as on macOS Sidecar). Mouse and pen are direct; touch: tap = click, long press 500 ms = right click, drag past
@@ -89,6 +89,17 @@ fili-sidecar off  -> stop stream, remove the output, exit
    page that reconnects at once gets 403 ("scan the code again"). The display icon of the bar gets a tablet glyph
    while the daemon runs (bar-stats reads the state; the daemon sends `fili-shell bar refresh 23` on every change).
    The panel polls `status --json` every 1.5 s while open. Tests in `TestShell.qml` with a fake `fili-sidecar`.
+   **Works on a real iPad** (Chrome, 2026-12-06). Findings from that test:
+   - Filigrane's firewall drops incoming traffic: the device never reached the page. When `fili-firewall list` shows
+     filtering on without `tcp:<port>` and `udp:<port>`, the panel says so and offers "Allow on the local network"
+     (`fili-firewall open tcp|udp <port> lan Sidecar`, polkit prompt).
+   - The page reports its steps and errors to the daemon's log (`POST /log?t=<code>`, at most 500 characters) and
+     shows its errors on screen: the only console a tablet has.
+   - Full screen on the first touch or click (Fullscreen API, a user gesture is required; iPadOS allows it for the
+     page, iPhone does not). iPadOS keeps its status icons over a full screen page: the picture starts below the top
+     safe area (24 px at least) and above the home indicator; touches use the picture's real frame.
+   - The panel opened from the keyboard went to the virtual output: `FiliPanel` now follows niri's focused output.
+   Still to check: glass-to-glass latency, Android and Linux browsers, touch gestures in daily use.
 4. **Cable**: link-local detection for a USB-C laptop. Android: `adb reverse` forwards TCP only, and the media is
    UDP: str0m needs ICE-TCP (passive TCP candidate on the same port) before the cable works.
 5. Later: native Linux receiver (`fili-sidecar receive`, VAAPI decoding, lower latency than a browser), pen pressure,
