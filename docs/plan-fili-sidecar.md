@@ -111,8 +111,14 @@ fili-sidecar off  -> stop stream, remove the output, exit
      when it is off, runs `adb reverse tcp:P tcp:P` and opens `http://localhost:P/#<code>` on the device
      (`am start -a VIEW`). localhost is a secure context: WebCodecs and full screen work without https. The page
      then reaches the 127.0.0.1 TCP candidate through the forward.
-   - To check: Chrome on Android pairing with a remote loopback TCP candidate, latency over ICE-TCP (head-of-line
-     blocking), the panel entry (an "Android over USB" button when `adb` sees a device).
+   - Checked 2026-12-06: TCP-only ICE (`FILI_SIDECAR_ICE=tcp`) with a local headless Chrome and with the iPad over
+     Wi-Fi (fine in use); `fili-sidecar adb` with an Android 10 phone (Chrome): page from localhost, connected,
+     2048x1536 decoded. The log now says which path ICE took (`device connected (tcp from …)`).
+   - Panel: `status --json` gives `android` (product name) when a USB interface of class ff/42/01 (ADB) is there,
+     read from sysfs so that no adb server starts while the panel polls; the button "Open on the device" runs
+     `fili-sidecar adb`. `off` removes the forward, and stops the adb server if `fili-sidecar adb` started it.
+   - To check: whether the Android picture came over the cable or Wi-Fi (now in the log), latency over ICE-TCP
+     (head-of-line blocking).
    - USB-C laptop: a link-local address (169.254/16) only gets a UDP socket if it exists at `on` (sockets are bound
      per address at start) and is not shown by the panel (default-route address). Left for step 5, where the
      native receiver can find the host itself.
