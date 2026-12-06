@@ -2,6 +2,10 @@
 //!
 //! One thread serves HTTP; the WebRTC loop polls the UDP sockets (one per local IPv4 address, all on the
 //! configured port) and a wake pipe that the encoder and the HTTP thread write to. Nothing polls on a timer.
+//!
+//! ICE-TCP (RFC 6544, passive candidates) shares the HTTP port: a connection whose first byte is not an
+//! upper-case letter is RFC 4571 framing, not a request, and goes to the WebRTC loop. It is the path of a cable
+//! that forwards TCP only (`adb reverse`), with one forward and one firewall rule.
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket};
@@ -15,7 +19,7 @@ use str0m::change::{SdpAnswer, SdpOffer};
 use str0m::channel::ChannelId;
 use str0m::format::Codec;
 use str0m::media::{MediaKind, MediaTime, Mid};
-use str0m::net::{Protocol, Receive};
+use str0m::net::{Protocol, Receive, TcpType};
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig};
 
 use crate::input::InputEvent;
@@ -34,7 +38,13 @@ pub struct Client {
 pub type ClientSlot = Arc<Mutex<Option<Client>>>;
 
 pub enum Ctl {
-    Offer { offer: SdpOffer, peer: SocketAddr, reply: Sender<Result<SdpAnswer, String>> },
+    Offer {
+        offer: SdpOffer,
+        peer: SocketAddr,
+        reply: Sender<Result<SdpAnswer, String>>,
+    },
+    /// An ICE-TCP connection taken from the HTTP listener.
+    Tcp(TcpStream),
 }
 
 /// Wakes the WebRTC loop from another thread.
@@ -107,10 +117,24 @@ pub fn serve_http(listener: TcpListener, token: Token, ctl: Sender<Ctl>, waker: 
         let Ok(stream) = stream else { continue };
         let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
         let (token, ctl, waker) = (token.clone(), ctl.clone(), waker.clone());
-        std::thread::spawn(move || match handle_http(stream, &token, &ctl, &waker) {
-            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
-            Err(e) => eprintln!("fili-sidecar: http: {e}"),
-            Ok(()) => {}
+        std::thread::spawn(move || {
+            // ICE-TCP or HTTP: look at the first byte without taking it.
+            let mut first = [0u8; 1];
+            match stream.peek(&mut first) {
+                Ok(1) if !first[0].is_ascii_uppercase() => {
+                    if ctl.send(Ctl::Tcp(stream)).is_ok() {
+                        waker.wake();
+                    }
+                    return;
+                }
+                Ok(1) => {}
+                _ => return,
+            }
+            match handle_http(stream, &token, &ctl, &waker) {
+                Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
+                Err(e) => eprintln!("fili-sidecar: http: {e}"),
+                Ok(()) => {}
+            }
         });
     }
 }
@@ -195,7 +219,8 @@ fn handle_http(mut s: TcpStream, token: &Token, ctl: &Sender<Ctl>, waker: &Waker
             if !same(given.as_bytes(), token.as_bytes()) {
                 return respond(&s, "403 Forbidden", "text/plain", b"");
             }
-            let text: String = String::from_utf8_lossy(&body[..body.len().min(500)]).chars().filter(|c| !c.is_control()).collect();
+            let text: String =
+                String::from_utf8_lossy(&body[..body.len().min(500)]).chars().filter(|c| !c.is_control()).collect();
             eprintln!("fili-sidecar: page {}: {text}", peer.ip());
             respond(&s, "204 No Content", "text/plain", b"")
         }
@@ -221,6 +246,94 @@ struct Session {
     last_keyframe_request: Option<Instant>,
 }
 
+/// Most ICE-TCP connections kept at once (a browser opens one per candidate pair it checks).
+const MAX_TCP: usize = 8;
+/// Bytes waiting on a TCP connection past which media packets are dropped, as a congested UDP path would.
+const MAX_TCP_BACKLOG: usize = 4 << 20;
+
+/// One ICE-TCP connection: RFC 4571 frames (16-bit big-endian length, then a STUN, DTLS or SRTP packet).
+struct TcpConn {
+    stream: TcpStream,
+    peer: SocketAddr,
+    local: SocketAddr,
+    rbuf: Vec<u8>,
+    wbuf: Vec<u8>,
+}
+
+impl TcpConn {
+    fn new(stream: TcpStream) -> std::io::Result<TcpConn> {
+        stream.set_nonblocking(true)?;
+        let _ = stream.set_nodelay(true);
+        Ok(TcpConn { peer: stream.peer_addr()?, local: stream.local_addr()?, stream, rbuf: Vec::new(), wbuf: Vec::new() })
+    }
+
+    /// Queues one frame and writes what the socket takes; false when the connection is dead.
+    fn send(&mut self, packet: &[u8]) -> bool {
+        if packet.len() > u16::MAX as usize {
+            return true;
+        }
+        if self.wbuf.len() < MAX_TCP_BACKLOG {
+            self.wbuf.extend_from_slice(&(packet.len() as u16).to_be_bytes());
+            self.wbuf.extend_from_slice(packet);
+        }
+        self.flush()
+    }
+
+    fn flush(&mut self) -> bool {
+        while !self.wbuf.is_empty() {
+            match (&self.stream).write(&self.wbuf) {
+                Ok(0) => return false,
+                Ok(n) => {
+                    self.wbuf.drain(..n);
+                }
+                Err(e) if e.kind() == ErrorKind::WouldBlock => return true,
+                Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                Err(_) => return false,
+            }
+        }
+        true
+    }
+
+    /// Reads what is there; returns the complete frames, or None when the connection is closed.
+    fn read(&mut self, buf: &mut [u8]) -> Option<Vec<Vec<u8>>> {
+        loop {
+            match (&self.stream).read(buf) {
+                Ok(0) => return None,
+                Ok(n) => self.rbuf.extend_from_slice(&buf[..n]),
+                Err(e) if e.kind() == ErrorKind::WouldBlock => break,
+                Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                Err(_) => return None,
+            }
+        }
+        Some(take_frames(&mut self.rbuf))
+    }
+}
+
+/// Splits the complete RFC 4571 frames off the front of `buf`.
+fn take_frames(buf: &mut Vec<u8>) -> Vec<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut at = 0;
+    while buf.len() - at >= 2 {
+        let len = u16::from_be_bytes([buf[at], buf[at + 1]]) as usize;
+        if buf.len() - at - 2 < len {
+            break;
+        }
+        out.push(buf[at + 2..at + 2 + len].to_vec());
+        at += 2 + len;
+    }
+    buf.drain(..at);
+    out
+}
+
+/// Which candidates the answer offers: `FILI_SIDECAR_ICE=udp` or `tcp` keeps one kind (diagnostics, tests).
+fn ice_kinds() -> (bool, bool) {
+    match std::env::var("FILI_SIDECAR_ICE").as_deref() {
+        Ok("udp") => (true, false),
+        Ok("tcp") => (false, true),
+        _ => (true, true),
+    }
+}
+
 pub struct Loop {
     pub sockets: Vec<UdpSocket>,
     pub wake_rx: UnixStream,
@@ -237,7 +350,8 @@ pub struct Loop {
 impl Loop {
     pub fn run(self, video: &Video) -> Result<(), String> {
         let mut session: Option<Session> = None;
-        let mut buf = vec![0u8; 2000];
+        let mut tcp: Vec<TcpConn> = Vec::new();
+        let mut buf = vec![0u8; 65536];
         let mut timeout = Instant::now() + Duration::from_secs(3600);
         loop {
             if self.stop.load(std::sync::atomic::Ordering::Relaxed) {
@@ -245,7 +359,7 @@ impl Loop {
             }
             // Drive str0m until it only waits.
             if let Some(s) = session.as_mut() {
-                timeout = self.drive(s, video);
+                timeout = self.drive(s, video, &mut tcp);
                 if !s.rtc.is_alive() {
                     eprintln!("fili-sidecar: device disconnected");
                     session = None;
@@ -259,6 +373,11 @@ impl Loop {
             let mut fds: Vec<libc::pollfd> = std::iter::once(self.wake_rx.as_raw_fd())
                 .chain(self.sockets.iter().map(|s| s.as_raw_fd()))
                 .map(|fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 })
+                .chain(tcp.iter().map(|c| libc::pollfd {
+                    fd: c.stream.as_raw_fd(),
+                    events: libc::POLLIN | if c.wbuf.is_empty() { 0 } else { libc::POLLOUT },
+                    revents: 0,
+                }))
                 .collect();
             let ms = wait.as_millis().min(i32::MAX as u128) as i32;
             let n = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, ms) };
@@ -279,12 +398,28 @@ impl Loop {
                     s.rtc.disconnect();
                     eprintln!("fili-sidecar: device sent away");
                 }
+                tcp.clear();
                 *self.client.lock().unwrap() = None;
                 (self.on_client_change)();
                 timeout = Instant::now() + Duration::from_secs(3600);
             }
 
-            while let Ok(Ctl::Offer { offer, peer, reply }) = self.ctl.try_recv() {
+            while let Ok(msg) = self.ctl.try_recv() {
+                let (offer, peer, reply) = match msg {
+                    Ctl::Offer { offer, peer, reply } => (offer, peer, reply),
+                    Ctl::Tcp(stream) => {
+                        match TcpConn::new(stream) {
+                            Ok(c) => {
+                                if tcp.len() >= MAX_TCP {
+                                    tcp.remove(0);
+                                }
+                                tcp.push(c);
+                            }
+                            Err(e) => eprintln!("fili-sidecar: ice-tcp: {e}"),
+                        }
+                        continue;
+                    }
+                };
                 if session.as_ref().is_some_and(|s| s.rtc.is_alive() && s.connected) {
                     let _ = reply.send(Err("another device is already connected".into()));
                     continue;
@@ -352,6 +487,27 @@ impl Loop {
                     }
                 }
             }
+            tcp.retain_mut(|c| {
+                if !c.flush() {
+                    return false;
+                }
+                let Some(frames) = c.read(&mut buf) else { return false };
+                let Some(s) = session.as_mut() else { return true };
+                for frame in frames {
+                    let Ok(contents) = frame.as_slice().try_into() else { continue };
+                    let input = Input::Receive(
+                        Instant::now(),
+                        Receive { proto: Protocol::Tcp, source: c.peer, destination: c.local, contents },
+                    );
+                    if s.rtc.accepts(&input)
+                        && let Err(e) = s.rtc.handle_input(input)
+                    {
+                        eprintln!("fili-sidecar: rtc: {e:?}");
+                        s.rtc.disconnect();
+                    }
+                }
+                true
+            });
             if let Some(s) = session.as_mut()
                 && Instant::now() >= timeout
             {
@@ -362,9 +518,14 @@ impl Loop {
 
     fn accept(&self, offer: SdpOffer) -> Result<(Session, SdpAnswer), String> {
         let mut rtc = RtcConfig::new().clear_codecs().enable_h264(true).set_ice_lite(true).build(Instant::now());
+        let (udp, tcp) = ice_kinds();
         for sock in &self.sockets {
             let addr = sock.local_addr().map_err(|e| e.to_string())?;
-            if let Ok(c) = Candidate::host(addr, "udp") {
+            if udp && let Ok(c) = Candidate::host(addr, "udp") {
+                rtc.add_local_candidate(c);
+            }
+            // The HTTP listener takes the TCP connections on the same address and port.
+            if tcp && let Ok(c) = Candidate::builder().tcp().host(addr).tcptype(TcpType::Passive).build() {
                 rtc.add_local_candidate(c);
             }
         }
@@ -376,7 +537,7 @@ impl Loop {
     }
 
     /// Polls str0m: sends what it has to send, handles its events, returns when it next needs time.
-    fn drive(&self, s: &mut Session, video: &Video) -> Instant {
+    fn drive(&self, s: &mut Session, video: &Video, tcp: &mut Vec<TcpConn>) -> Instant {
         loop {
             let out = match s.rtc.poll_output() {
                 Ok(o) => o,
@@ -397,6 +558,13 @@ impl Loop {
                         }
                     }
                     return t;
+                }
+                Output::Transmit(t) if t.proto == Protocol::Tcp => {
+                    if let Some(i) = tcp.iter().position(|c| c.peer == t.destination && c.local == t.source)
+                        && !tcp[i].send(&t.contents)
+                    {
+                        tcp.remove(i);
+                    }
                 }
                 Output::Transmit(t) => {
                     if let Some(sock) = self.sockets.iter().find(|k| k.local_addr().ok() == Some(t.source)) {
@@ -493,6 +661,16 @@ mod tests {
     fn idr_detection() {
         assert!(is_keyframe(&[0, 0, 0, 1, 0x67, 1, 2, 0, 0, 1, 0x68, 3, 0, 0, 1, 0x65, 9]));
         assert!(!is_keyframe(&[0, 0, 0, 1, 0x41, 9, 9, 9]));
+    }
+
+    #[test]
+    fn rfc4571_framing() {
+        let mut buf = vec![0, 3, 1, 2, 3, 0, 1, 9, 0, 4, 7];
+        assert_eq!(take_frames(&mut buf), vec![vec![1, 2, 3], vec![9]]);
+        assert_eq!(buf, vec![0, 4, 7]);
+        buf.extend_from_slice(&[7, 7, 7]);
+        assert_eq!(take_frames(&mut buf), vec![vec![7, 7, 7, 7]]);
+        assert!(buf.is_empty());
     }
 
     #[test]

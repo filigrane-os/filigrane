@@ -25,10 +25,13 @@ const USAGE: &str = "\
 usage: fili-sidecar on [--size WxH] [--scale S] [--side right|left|above|below] [--port N]
        fili-sidecar off
        fili-sidecar disconnect
+       fili-sidecar adb
        fili-sidecar status [--json]
 
 Makes a tablet or a laptop an extended display: open the printed address in its browser.
 disconnect sends the connected device away and changes the pairing code (the old address stops working).
+adb uses an Android device on a USB cable (USB debugging on): forwards the port with `adb reverse` and opens
+the page on the device; starts the display first when it is off. ANDROID_SERIAL picks one of several devices.
 Settings: ~/.config/filigrane/fili-sidecar.toml (port, size, scale, side, refresh, qp, bitrate).";
 
 fn main() -> ExitCode {
@@ -37,6 +40,7 @@ fn main() -> ExitCode {
         Some("on") => cmd_on(&args[1..]),
         Some("off") => cmd_off(),
         Some("disconnect") => cmd_disconnect(),
+        Some("adb") => cmd_adb(),
         Some("status") => cmd_status(args.get(1).is_some_and(|a| a == "--json")),
         Some("serve") => serve(&args[1..]),
         Some("-h") | Some("--help") | Some("help") => {
@@ -103,6 +107,56 @@ fn log_path() -> PathBuf {
 
 // ---------------------------------------------------------------------------------------------------------------
 // Commands
+
+/// Port and pairing code of an address `http://<ip>:<port>/#<code>`.
+fn port_and_code(url: &str) -> Option<(u16, &str)> {
+    let rest = url.strip_prefix("http://")?;
+    let (host, code) = rest.split_once("/#")?;
+    let port = host.rsplit_once(':')?.1.parse().ok()?;
+    Some((port, code))
+}
+
+/// Runs adb; its error text when it fails.
+fn adb(args: &[&str]) -> Result<String, String> {
+    let out = Command::new("adb").args(args).stdin(Stdio::null()).output().map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            "adb is not installed (android-tools)".to_string()
+        } else {
+            format!("adb: {e}")
+        }
+    })?;
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    if out.status.success() {
+        Ok(text)
+    } else {
+        let err = String::from_utf8_lossy(&out.stderr);
+        Err(format!("adb {}: {}", args[0], err.trim().trim_start_matches("adb: ").trim_start_matches("error: ")))
+    }
+}
+
+fn cmd_adb() -> Result<(), String> {
+    let devices = adb(&["devices"])?;
+    let ready = devices.lines().skip(1).filter(|l| l.split_whitespace().nth(1) == Some("device")).count();
+    if ready == 0 {
+        let hint = if devices.contains("unauthorized") {
+            "allow USB debugging on the device (the prompt on its screen)"
+        } else {
+            "no Android device: plug it in and turn USB debugging on"
+        };
+        return Err(hint.into());
+    }
+    if read_state().is_none() {
+        cmd_on(&[])?;
+    }
+    let state = read_state().ok_or("the display is not on")?;
+    let (port, code) = port_and_code(&state.url).ok_or("unexpected address in the state")?;
+    adb(&["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")])?;
+    // localhost is a secure context: WebCodecs and full screen work without https.
+    let url = format!("http://localhost:{port}/#{code}");
+    adb(&["shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", &format!("'{url}'")])?;
+    println!("opened on the device: {url}");
+    Ok(())
+}
 
 fn cmd_on(args: &[String]) -> Result<(), String> {
     let mut cfg = Config::load()?;
@@ -376,8 +430,9 @@ fn serve(args: &[String]) -> Result<(), String> {
             write_state(&st);
             notify_bar();
         });
-        let res = rtc::Loop { sockets, wake_rx, ctl: ctl_rx, frames: frame_rx, input: input_tx, client, on_client_change, stop, kick }
-            .run(&video);
+        let res =
+            rtc::Loop { sockets, wake_rx, ctl: ctl_rx, frames: frame_rx, input: input_tx, client, on_client_change, stop, kick }
+                .run(&video);
         drop(video);
         drop(cast);
         res
@@ -388,4 +443,16 @@ fn serve(args: &[String]) -> Result<(), String> {
     notify_bar();
     eprintln!("fili-sidecar: off");
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn address_parts() {
+        assert_eq!(port_and_code("http://192.0.2.10:7300/#abc"), Some((7300, "abc")));
+        assert_eq!(port_and_code("http://192.0.2.10/#abc"), None);
+        assert_eq!(port_and_code("https://x:1/#a"), None);
+    }
 }

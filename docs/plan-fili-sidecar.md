@@ -100,8 +100,22 @@ fili-sidecar off  -> stop stream, remove the output, exit
      safe area (24 px at least) and above the home indicator; touches use the picture's real frame.
    - The panel opened from the keyboard went to the virtual output: `FiliPanel` now follows niri's focused output.
    Still to check: glass-to-glass latency, Android and Linux browsers, touch gestures in daily use.
-4. **Cable**: link-local detection for a USB-C laptop. Android: `adb reverse` forwards TCP only, and the media is
-   UDP: str0m needs ICE-TCP (passive TCP candidate on the same port) before the cable works.
+4. **Cable** (code done 2026-12-06, not tested on a device yet):
+   - ICE-TCP (RFC 6544): the answer offers a passive TCP host candidate next to each UDP one, on the same address
+     and port as the page. The HTTP thread peeks at the first byte of each connection: an upper-case letter is a
+     request, anything else is RFC 4571 framing (16-bit length, then STUN/DTLS/SRTP) and the stream goes to the
+     WebRTC loop. One port, one firewall rule, one `adb reverse`. UDP stays preferred (higher ICE priority); at
+     most 8 TCP connections; past 4 MB waiting on one, packets are dropped as on a congested UDP path.
+     `FILI_SIDECAR_ICE=tcp|udp` offers one kind only (diagnostics, to test the TCP path on Wi-Fi).
+   - `fili-sidecar adb`: checks `adb devices` (unauthorised device: says to accept the prompt), starts the display
+     when it is off, runs `adb reverse tcp:P tcp:P` and opens `http://localhost:P/#<code>` on the device
+     (`am start -a VIEW`). localhost is a secure context: WebCodecs and full screen work without https. The page
+     then reaches the 127.0.0.1 TCP candidate through the forward.
+   - To check: Chrome on Android pairing with a remote loopback TCP candidate, latency over ICE-TCP (head-of-line
+     blocking), the panel entry (an "Android over USB" button when `adb` sees a device).
+   - USB-C laptop: a link-local address (169.254/16) only gets a UDP socket if it exists at `on` (sockets are bound
+     per address at start) and is not shown by the panel (default-route address). Left for step 5, where the
+     native receiver can find the host itself.
 5. Later: native Linux receiver (`fili-sidecar receive`, VAAPI decoding, lower latency than a browser), pen pressure,
    iPad over USB.
 
