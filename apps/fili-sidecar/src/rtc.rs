@@ -22,8 +22,9 @@ use str0m::media::{MediaKind, MediaTime, Mid};
 use str0m::net::{Protocol, Receive, TcpType};
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig};
 
+use crate::display::Display;
 use crate::input::InputEvent;
-use crate::video::{Video, VideoEvent};
+use crate::video::VideoEvent;
 
 const PAGE: &str = include_str!("page.html");
 
@@ -341,7 +342,8 @@ pub struct Loop {
     pub wake_rx: UnixStream,
     pub ctl: Receiver<Ctl>,
     pub frames: Receiver<VideoEvent>,
-    pub input: Sender<InputEvent>,
+    /// Makes the virtual display of a session (after its offer is answered).
+    pub open_display: Box<dyn Fn() -> Result<Display, String>>,
     pub client: ClientSlot,
     pub on_client_change: Box<dyn Fn() + Send>,
     pub stop: Arc<std::sync::atomic::AtomicBool>,
@@ -350,8 +352,9 @@ pub struct Loop {
 }
 
 impl Loop {
-    pub fn run(self, video: &Video) -> Result<(), String> {
+    pub fn run(self) -> Result<(), String> {
         let mut session: Option<Session> = None;
+        let mut display: Option<Display> = None;
         let mut tcp: Vec<TcpConn> = Vec::new();
         let mut buf = vec![0u8; 65536];
         let mut timeout = Instant::now() + Duration::from_secs(3600);
@@ -361,10 +364,11 @@ impl Loop {
             }
             // Drive str0m until it only waits.
             if let Some(s) = session.as_mut() {
-                timeout = self.drive(s, video, &mut tcp);
+                timeout = self.drive(s, display.as_ref(), &mut tcp);
                 if !s.rtc.is_alive() {
                     eprintln!("fili-sidecar: device disconnected");
                     session = None;
+                    display = None;
                     *self.client.lock().unwrap() = None;
                     (self.on_client_change)();
                     timeout = Instant::now() + Duration::from_secs(3600);
@@ -400,6 +404,7 @@ impl Loop {
                     s.rtc.disconnect();
                     eprintln!("fili-sidecar: device sent away");
                 }
+                display = None;
                 tcp.clear();
                 *self.client.lock().unwrap() = None;
                 (self.on_client_change)();
@@ -434,6 +439,18 @@ impl Loop {
                             Some(Client { address: peer.ip().to_string(), name: String::new(), connected: false });
                         (self.on_client_change)();
                         let _ = reply.send(Ok(answer));
+                        // The output appears now, while ICE and DTLS connect, and not before a device is there.
+                        if display.is_none() {
+                            match (self.open_display)() {
+                                Ok(d) => display = Some(d),
+                                Err(e) => {
+                                    eprintln!("fili-sidecar: display: {e}");
+                                    if let Some(s) = session.as_mut() {
+                                        s.rtc.disconnect();
+                                    }
+                                }
+                            }
+                        }
                     }
                     Err(e) => {
                         let _ = reply.send(Err(e));
@@ -553,7 +570,7 @@ impl Loop {
     }
 
     /// Polls str0m: sends what it has to send, handles its events, returns when it next needs time.
-    fn drive(&self, s: &mut Session, video: &Video, tcp: &mut Vec<TcpConn>) -> Instant {
+    fn drive(&self, s: &mut Session, display: Option<&Display>, tcp: &mut Vec<TcpConn>) -> Instant {
         loop {
             let out = match s.rtc.poll_output() {
                 Ok(o) => o,
@@ -568,8 +585,8 @@ impl Loop {
                     // Ask for a keyframe until one is written (throttled).
                     if s.connected && s.need_keyframe {
                         let due = s.last_keyframe_request.is_none_or(|t| t.elapsed() > Duration::from_millis(300));
-                        if due {
-                            video.request_keyframe();
+                        if due && let Some(d) = display {
+                            d.request_keyframe();
                             s.last_keyframe_request = Some(Instant::now());
                         }
                     }
@@ -587,12 +604,12 @@ impl Loop {
                         let _ = sock.send_to(&t.contents, t.destination);
                     }
                 }
-                Output::Event(ev) => self.event(s, ev, video),
+                Output::Event(ev) => self.event(s, ev, display),
             }
         }
     }
 
-    fn event(&self, s: &mut Session, ev: Event, video: &Video) {
+    fn event(&self, s: &mut Session, ev: Event, display: Option<&Display>) {
         match ev {
             Event::IceConnectionStateChange(IceConnectionState::Disconnected) => s.rtc.disconnect(),
             Event::Connected => {
@@ -609,7 +626,9 @@ impl Loop {
             Event::KeyframeRequest(_) => {
                 s.need_keyframe = true;
                 s.last_keyframe_request = None;
-                video.request_keyframe();
+                if let Some(d) = display {
+                    d.request_keyframe();
+                }
             }
             Event::ChannelOpen(id, _) => s.channel = Some(id),
             Event::ChannelData(d) => {
@@ -618,7 +637,9 @@ impl Loop {
                 }
                 let Ok(text) = std::str::from_utf8(&d.data) else { return };
                 if let Ok(ev) = serde_json::from_str::<InputEvent>(text) {
-                    let _ = self.input.send(ev);
+                    if let Some(d) = display {
+                        d.input(ev);
+                    }
                 } else if let Ok(v) = serde_json::from_str::<serde_json::Value>(text)
                     && v["t"] == "h"
                 {

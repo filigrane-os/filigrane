@@ -27,11 +27,30 @@ pub enum VideoEvent {
 pub struct Video {
     pipeline: gst::Pipeline,
     sink: gst_app::AppSink,
-    pub encoder: String,
 }
 
 fn has(name: &str) -> bool {
     gst::ElementFactory::find(name).is_some()
+}
+
+/// The encoder `Video::start` picks (same order), or why there is none.
+pub fn encoder_name() -> Result<&'static str, String> {
+    gst::init().map_err(|e| format!("gstreamer: {e}"))?;
+    for needed in ["pipewiresrc", "h264parse"] {
+        if !has(needed) {
+            return Err(format!("gstreamer element {needed} missing (packages gstreamer1-pipewire, gst-plugins-bad1)"));
+        }
+    }
+    let va = has("vapostproc");
+    Ok(if va && has("vah264lpenc") {
+        "vah264lpenc"
+    } else if va && has("vah264enc") {
+        "vah264enc"
+    } else if has("x264enc") {
+        "x264enc"
+    } else {
+        return Err("no H.264 encoder: install gst-plugins-bad1 (VA-API) or gst-plugins-ugly1 (x264)".into());
+    })
 }
 
 impl Video {
@@ -55,7 +74,7 @@ impl Video {
                     ! appsink name=sink sync=false max-buffers=8 drop=false";
         let leaky = "queue max-size-buffers=1 max-size-bytes=0 max-size-time=0 leaky=downstream";
         let va = has("vapostproc");
-        let (encoder, desc) = if va && has("vah264lpenc") {
+        let (_encoder, desc) = if va && has("vah264lpenc") {
             (
                 "vah264lpenc",
                 format!(
@@ -154,7 +173,7 @@ impl Video {
         });
 
         pipeline.set_state(gst::State::Playing).map_err(|e| format!("pipeline: {e}"))?;
-        Ok(Video { pipeline, sink, encoder: encoder.to_string() })
+        Ok(Video { pipeline, sink })
     }
 
     /// Asks the encoder for a keyframe (new viewer, picture loss).

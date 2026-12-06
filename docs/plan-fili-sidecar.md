@@ -17,13 +17,15 @@ a mirror), over Wi-Fi or a cable, switched on from the Display panel of the fili
 ## Architecture
 
 ```
-fili-sidecar on [--size 2048x1536 --scale 2 --side right]
+fili-sidecar on [--size 2048x1536 --scale 2 --side right]   (HTTP server + code; nothing changes on the desktop)
+ when a device's offer is answered (display.rs), until it leaves:
   1. niri msg create-virtual-output --name SIDECAR-1 ...   (fili-niri)
   2. org.gnome.Mutter.ScreenCast RecordMonitor SIDECAR-1    (niri's own D-Bus, no portal dialog) -> PipeWire node
   3. GStreamer: pipewiresrc ! va h264 encoder (low latency, no B-frames, short GOP) ! appsink
   4. WebRTC (str0m, sans-IO) : H.264 video track + data channel for input; signalling over a tiny HTTP server
   5. data channel -> zwlr_virtual_pointer_v1 bound to SIDECAR-1 (motion_absolute, buttons, axis)
-fili-sidecar off  -> stop stream, remove the output, exit
+device leaves     -> stop stream, remove the output (windows go back to the other screens)
+fili-sidecar off  -> the same, then exit
 ```
 
 - **Why WebRTC, not WebSocket + WebCodecs**: WebCodecs needs a secure context, which `http://192.168.x.y` is not on
@@ -124,6 +126,12 @@ fili-sidecar off  -> stop stream, remove the output, exit
      native receiver can find the host itself.
 5. Later: native Linux receiver (`fili-sidecar receive`, VAAPI decoding, lower latency than a browser), pen pressure,
    iPad over USB.
+
+Output on demand (2026-12-06): the output used to exist from `on` to `off`. While no device showed it, the pointer
+went past the right edge onto it and vanished, and a panel opened from the keyboard could land there. The output,
+cast, encoder and virtual pointer now live in `Display` (`display.rs`): made when the offer is answered (while ICE
+and DTLS connect), dropped when the device disconnects or is sent away. `on` still checks the size and the encoder
+at once. Checked with headless Chrome: no SIDECAR-1 after `on`, present while connected, gone after it left.
 
 ## Open risks
 

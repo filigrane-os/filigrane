@@ -5,6 +5,7 @@
 //! a data channel to a virtual pointer bound to that output. `off` undoes everything. Nothing stays resident.
 
 mod config;
+mod display;
 mod input;
 mod niri;
 mod rtc;
@@ -405,21 +406,20 @@ fn serve(args: &[String]) -> Result<(), String> {
     let qr = write_qr(&url, &first_token);
     let token: rtc::Token = Arc::new(Mutex::new(first_token));
 
-    niri::create(&cfg)?;
+    // The output is made when a device connects (display.rs); check now what it needs, so that `on` fails at once.
+    cfg.dimensions()?;
+    let encoder = video::encoder_name()?;
     let cleanup_output = cfg.output.clone();
     let result = (|| {
-        let cast = screencast::record_monitor(&cfg.output)?;
-        eprintln!("fili-sidecar: PipeWire node {}", cast.node_id);
-
         let (waker, wake_rx) = rtc::wake_pair().map_err(|e| e.to_string())?;
         let (frame_tx, frame_rx) = mpsc::channel();
-        let w = waker.clone();
-        let video = video::Video::start(cast.node_id, &cfg, frame_tx, move || w.wake())?;
-
-        let (w, h) = cfg.dimensions()?;
-        let pointer = input::Pointer::new(&cfg.output, (w as f64 / cfg.scale, h as f64 / cfg.scale))?;
-        let (input_tx, input_rx) = mpsc::channel();
-        std::thread::spawn(move || pointer.run(input_rx));
+        let open_display = {
+            let (cfg, waker) = (cfg.clone(), waker.clone());
+            Box::new(move || {
+                let w = waker.clone();
+                display::Display::open(&cfg, frame_tx.clone(), move || w.wake())
+            })
+        };
 
         let (ctl_tx, ctl_rx) = mpsc::channel();
         let w = waker.clone();
@@ -432,13 +432,13 @@ fn serve(args: &[String]) -> Result<(), String> {
             output: cfg.output.clone(),
             url: url.clone(),
             urls,
-            encoder: video.encoder.clone(),
+            encoder: encoder.to_string(),
             qr,
             client: None,
         }));
         write_state(&state.lock().unwrap());
         notify_bar();
-        eprintln!("fili-sidecar: on at {url} ({})", video.encoder);
+        eprintln!("fili-sidecar: on at {url} ({encoder}), waiting for a device");
 
         let stop = Arc::new(AtomicBool::new(false));
         let kick = Arc::new(AtomicBool::new(false));
@@ -477,12 +477,7 @@ fn serve(args: &[String]) -> Result<(), String> {
             write_state(&st);
             notify_bar();
         });
-        let res =
-            rtc::Loop { sockets, wake_rx, ctl: ctl_rx, frames: frame_rx, input: input_tx, client, on_client_change, stop, kick }
-                .run(&video);
-        drop(video);
-        drop(cast);
-        res
+        rtc::Loop { sockets, wake_rx, ctl: ctl_rx, frames: frame_rx, open_display, client, on_client_change, stop, kick }.run()
     })();
     niri::remove(&cleanup_output);
     let _ = std::fs::remove_file(state_path());
