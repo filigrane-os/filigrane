@@ -122,6 +122,8 @@ Singleton {
     // entry = { key, app_id, wins: [window...], nums: [number...], focused, urgent, tab, title }: one window, or from level 1 all the windows of
     // one application of the workspace (tab = { index, count, active } for a window in a tabbed column, else null; title = the title to show, "" for the icon alone).
     // noMerge (hint mode: the numbers name the windows): one icon per window, level 1 then keeps the focused title only.
+    // Name of the workspace where fili-window puts minimized windows aside
+    readonly property string minimizedName: "minimized"
     function groups(output, workspaces, windows, focusedId, level, noMerge) {
         const merge = level >= 1 && !noMerge;
         const focusedOnly = noMerge ? level >= 1 : level >= 2;
@@ -156,13 +158,16 @@ Singleton {
                 label: label(ws, numbered),
                 active: ws.is_active,
                 urgent: wins.some(w => w.is_urgent),
+                // Windows put aside by fili-window: shown last and dimmed, a click brings them back
+                minimized: ws.name === minimizedName,
                 count: wins.length,
                 folded: level >= 3 && !ws.is_active && !focusedHere,
                 wins: wins,
                 entries: entries
             });
         }
-        return out;
+        // The minimized windows come last (stable partition)
+        return out.filter(g => !g.minimized).concat(out.filter(g => g.minimized));
     }
 
     // Name of an application for the card and the list: its desktop entry, else its app_id

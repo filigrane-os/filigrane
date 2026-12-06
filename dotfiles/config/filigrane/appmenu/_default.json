@@ -10,6 +10,7 @@
   "window": [
     { "label": "Close window", "niri": ["close-window"] },
     { "sep": true },
+    { "label": "Minimize", "exec": "fili-window minimize" },
     { "label": "Full screen", "niri": ["fullscreen-window"] },
     { "label": "Maximize column", "niri": ["maximize-column"] },
     { "label": "Centre column", "niri": ["center-column"] },

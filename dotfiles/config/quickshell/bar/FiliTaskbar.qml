@@ -258,6 +258,9 @@ PanelWindow {
             if (saved !== "")
                 items.push({ text: FiliI18n.tr("Open wherever niri decides"), sh: FiliTheme.bin + "/fili-app-output forget " + q(app) });
         }
+        // Put aside (fili-window), unless they already are
+        if (t.entry.wins.some(w => Niri.workspaces.find(x => x.id === w.workspace_id)?.name !== TaskbarLayout.minimizedName))
+            items.push({ text: FiliI18n.tr("Minimize"), sh: t.entry.wins.map(w => FiliTheme.bin + "/fili-window minimize " + Number(w.id)).join(" && ") });
         // Close, last: the windows of this icon, then every window of the application when it has others elsewhere
         const close = wins => wins.map(w => "niri msg action close-window --id " + Number(w.id)).join("; ");
         const wins = t.entry.wins;
@@ -355,7 +358,7 @@ PanelWindow {
             height: win.vertical ? implicitHeight : rowItem.height
             spacing: 0
             Repeater {
-                model: Niri.workspaces.filter(w => w.output === win.modelData.name).sort(TaskbarLayout.wsOrder)
+                model: Niri.workspaces.filter(w => w.output === win.modelData.name && w.name !== TaskbarLayout.minimizedName).sort(TaskbarLayout.wsOrder)
                 Item {
                     id: btn
                     required property var modelData
@@ -528,7 +531,7 @@ PanelWindow {
                         readonly property bool titleShown: title.visible
                         readonly property real titleNatural: title.implicitWidth
                         height: win.vertical ? FiliTheme.tb(44) : grp.height
-                        opacity: cell.modelData.nums.some(n => TaskbarHint.matches(n)) ? 1 : 0.35
+                        opacity: (cell.modelData.nums.some(n => TaskbarHint.matches(n)) ? 1 : 0.35) * (grp.modelData.minimized ? 0.55 : 1)
                         implicitWidth: win.vertical ? FiliTheme.taskbarWidth : FiliTheme.pad + cell.numW + FiliTheme.tbIcon + (title.visible ? FiliTheme.space1 + title.width : 0) + FiliTheme.pad
                         width: implicitWidth
                         Rectangle {
@@ -659,7 +662,11 @@ PanelWindow {
 
     function focusWindow(id) {
         closeList();
-        Niri.action("focus-window", "--id", String(id));
+        // A minimized window comes back to the focused workspace
+        if (Niri.workspaces.find(w => w.id === Niri.windows[id]?.workspace_id)?.name === TaskbarLayout.minimizedName)
+            Quickshell.execDetached([FiliTheme.bin + "/fili-window", "restore", String(id)]);
+        else
+            Niri.action("focus-window", "--id", String(id));
     }
     // Index of a workspace on its display (focus-workspace N)
     function workspaceIdx(id) {

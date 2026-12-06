@@ -935,6 +935,14 @@ ShellRoot {
                 BarLayout.parsed = ({});
                 FiliSettings.close();
             },
+            // fili-window: the "minimized" workspace comes last in the taskbar groups, flagged, even when its name sorts first
+            () => {
+                const w = (id, ws) => ({ id: id, app_id: "foot", title: "t" + id, workspace_id: ws, layout: {} });
+                const wss = [{ id: 1, idx: 1, name: "minimized", output: "X", is_active: false }, { id: 2, idx: 2, name: "2", output: "X", is_active: true }];
+                const g = TaskbarLayout.groups("X", wss, { 1: w(1, 1), 2: w(2, 2) }, 2, 0);
+                ok(g.length === 2 && g[0].id === 2 && !g[0].minimized && g[1].id === 1 && g[1].minimized, "taskbar: minimized windows -> last group, flagged",
+                    JSON.stringify(g.map(x => [x.id, x.minimized])));
+            },
             // fili-taskbar: the windows of a screen by workspace, in niri's order, and the squeeze levels
             () => {
                 const tb = t.taskbar, so = tb.modelData.name, tr = tb.contentItem;
