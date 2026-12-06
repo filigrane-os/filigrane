@@ -9,8 +9,8 @@
 //! application.
 //!
 //! Two ways to colour an icon: one drawn with the colours of the reference theme only gets, for each of them, the colour
-//! of the theme that has the same role; any other one is rendered, then each pixel takes the theme's shade of its
-//! family (red stays red, green stays green), as light or dark as it was.
+//! of the theme that has the same role; any other one is rendered, then each pixel is replaced by the closest colour of
+//! the theme (its neutrals, its hues, each hue also deeper and brighter): the icon uses the colours of the theme only.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -184,34 +184,36 @@ fn by_role(svg: &str, p: &Palette, light: bool) -> Option<String> {
     Some(out)
 }
 
-/// The theme's hues (red, orange, yellow, green, cyan, blue, magenta) and its darkest and lightest colours
-#[derive(Clone)]
-struct Hues {
-    hues: [Rgb; 7],
-    dark: Rgb,
-    light: Rgb,
+/// The colours of the theme an icon may use, with their OKLab coordinates
+struct Swatches {
+    colours: Vec<(Rgb, [f32; 3])>,
 }
 
-fn hues(p: &Palette, light: bool) -> Option<Hues> {
-    let colour = |name: &str| parse_hex(p.get(name)?);
-    let (dark, bright) = if light { ("text", "background") } else { ("background", "text") };
-    Some(Hues {
-        hues: [
-            colour("red")?,
-            colour("orange")?,
-            colour("yellow")?,
-            colour("green")?,
-            colour("cyan")?,
-            colour("blue")?,
-            colour("magenta")?,
-        ],
-        dark: colour(dark)?,
-        light: colour(bright)?,
-    })
-}
+/// Theme colours that give the neutral and the accent colours of an icon
+const NEUTRALS: &[&str] = &[
+    "background", "background_deep", "surface", "surface_hover", "surface_active", "border", "muted", "text_secondary",
+    "text",
+];
+/// Theme colours that give the coloured part of an icon; each also comes darker and lighter
+const HUES: &[&str] = &[
+    "accent", "accent_bright", "warning", "danger", "success", "secondary", "info", "red", "orange", "yellow", "green",
+    "cyan", "blue", "magenta",
+];
 
-fn lum([r, g, b]: Rgb) -> f32 {
-    (0.2126 * r as f32 + 0.7152 * g as f32 + 0.0722 * b as f32) / 255.0
+fn oklab([r, g, b]: Rgb) -> [f32; 3] {
+    let lin = |v: u8| {
+        let c = v as f32 / 255.0;
+        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    };
+    let (r, g, b) = (lin(r), lin(g), lin(b));
+    let l = (0.412_221_47 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
+    let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
+    let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
+    [
+        0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
+        1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
+        0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s,
+    ]
 }
 
 fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
@@ -219,40 +221,32 @@ fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
     std::array::from_fn(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * t).round() as u8)
 }
 
-/// The theme colour of the same family as `px`, as light or dark as `px`
-fn shade(h: &Hues, px: Rgb) -> Rgb {
-    let [r, g, b] = px.map(|v| v as f32 / 255.0);
-    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
-    let (chroma, l) = (max - min, lum(px));
-    let neutral = mix(h.dark, h.light, l);
-    if chroma < 0.08 {
-        return neutral;
+fn swatches(p: &Palette) -> Option<Swatches> {
+    let colour = |name: &str| parse_hex(p.get(name)?);
+    let (dark, light) = (colour("background")?, colour("text")?);
+    // The seven hues are required: an icon needs a colour of each family
+    for hue in ["red", "orange", "yellow", "green", "cyan", "blue", "magenta"] {
+        colour(hue)?;
     }
-    let hue = 60.0
-        * if max == r {
-            ((g - b) / chroma).rem_euclid(6.0)
-        } else if max == g {
-            (b - r) / chroma + 2.0
-        } else {
-            (r - g) / chroma + 4.0
-        };
-    let family = match hue {
-        x if !(15.0..345.0).contains(&x) => 0,
-        x if x < 40.0 => 1,
-        x if x < 68.0 => 2,
-        x if x < 165.0 => 3,
-        x if x < 195.0 => 4,
-        x if x < 262.0 => 5,
-        _ => 6,
-    };
-    let c = h.hues[family];
-    let (lc, lo, hi) = (lum(c), lum(h.dark), lum(h.light));
-    let toned = if l < lc { mix(h.dark, c, (l - lo) / (lc - lo)) } else { mix(c, h.light, (l - lc) / (hi - lc)) };
-    mix(neutral, toned, (chroma - 0.08) / 0.2)
+    let mut colours: Vec<Rgb> = NEUTRALS.iter().filter_map(|n| colour(n)).collect();
+    for c in HUES.iter().filter_map(|n| colour(n)) {
+        // A shaded drawing keeps its relief: the same colour of the theme, deeper and brighter
+        colours.extend([mix(c, dark, 0.45), c, mix(c, light, 0.35)]);
+    }
+    colours.sort_unstable();
+    colours.dedup();
+    Some(Swatches { colours: colours.into_iter().map(|c| (c, oklab(c))).collect() })
+}
+
+/// The colour of the theme closest to `px`: the same family (hue) first, then the same lightness
+fn nearest(s: &Swatches, px: Rgb) -> Rgb {
+    let [l, a, b] = oklab(px);
+    let dist = |(_, [l2, a2, b2]): &&(Rgb, [f32; 3])| (l - l2).powi(2) + 1.6 * ((a - a2).powi(2) + (b - b2).powi(2));
+    s.colours.iter().min_by(|x, y| dist(x).total_cmp(&dist(y))).map_or(px, |(c, _)| *c)
 }
 
 /// The PNG `src` with every pixel on the ramp, its transparency kept
-fn tint(src: &Path, dst: &Path, ramp: &Hues) -> Result<(), String> {
+fn tint(src: &Path, dst: &Path, ramp: &Swatches) -> Result<(), String> {
     let err = |e: &dyn std::fmt::Display| e.to_string();
     let mut decoder = png::Decoder::new(fs::File::open(src).map_err(|e| err(&e))?);
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -272,7 +266,7 @@ fn tint(src: &Path, dst: &Path, ramp: &Hues) -> Result<(), String> {
             [r, g, b, a] => ([r, g, b], a),
             _ => return Err("unknown pixel format".into()),
         };
-        out.extend_from_slice(&shade(ramp, rgb));
+        out.extend_from_slice(&nearest(ramp, rgb));
         out.push(a);
     }
     let file = fs::File::create(dst).map_err(|e| err(&e))?;
@@ -283,7 +277,7 @@ fn tint(src: &Path, dst: &Path, ramp: &Hues) -> Result<(), String> {
 }
 
 /// The themed version of `source` in `dir`, as `<n>.svg` or `<n>.png`
-fn draw(source: &Path, dir: &Path, n: usize, p: &Palette, light: bool, ramp: &Hues) -> Result<PathBuf, String> {
+fn draw(source: &Path, dir: &Path, n: usize, p: &Palette, light: bool, ramp: &Swatches) -> Result<PathBuf, String> {
     let png = dir.join(format!("{n}.png"));
     if source.extension().is_some_and(|e| e == "png") {
         tint(source, &png, ramp)?;
@@ -329,7 +323,7 @@ fn sweep(keep: Option<&Path>) {
 fn generate(mode: &str, accent: &str) -> Result<(), String> {
     let light = mode == "light";
     let p: Palette = fili_ui::theme::resolve(None, mode, accent);
-    let ramp = hues(&p, light).ok_or("the theme lacks a colour")?;
+    let ramp = swatches(&p).ok_or("the theme lacks a colour")?;
     // A new folder each time: the shell sees new addresses and does not show a cached picture
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos();
     let dir = state_dir().join(format!("app-icons.d/{stamp}"));
@@ -401,19 +395,21 @@ mod tests {
     }
 
     #[test]
-    fn a_pixel_takes_the_hue_of_its_family_and_keeps_its_lightness() {
-        let h = Hues {
-            hues: [[200, 80, 80], [200, 140, 80], [200, 180, 80], [80, 180, 80], [80, 180, 180], [80, 80, 200], [180, 80, 180]],
-            dark: [10, 10, 10],
-            light: [240, 240, 240],
-        };
-        let red = shade(&h, [255, 0, 0]);
-        let green = shade(&h, [0, 200, 0]);
-        assert!(red[0] > red[1] && green[1] > green[0]);
+    fn a_pixel_takes_the_closest_colour_of_the_theme() {
+        let p: Palette = [
+            ("background", "#101010"), ("text", "#f0f0f0"), ("red", "#c85050"), ("orange", "#c88c50"),
+            ("yellow", "#c8b450"), ("green", "#50b450"), ("cyan", "#50b4b4"), ("blue", "#5050c8"), ("magenta", "#b450b4"),
+        ]
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .into();
+        let s = swatches(&p).unwrap();
+        let is = |px: Rgb, hex: &str| nearest(&s, px) == parse_hex(hex).unwrap();
+        assert!(is([255, 0, 0], "#c85050") && is([0, 200, 0], "#50b450") && is([20, 20, 255], "#5050c8"));
         // Greys stay neutral, from the dark end to the light one
-        assert_eq!(shade(&h, [0, 0, 0]), [10, 10, 10]);
-        assert_eq!(shade(&h, [255, 255, 255]), [240, 240, 240]);
-        assert!(lum(shade(&h, [120, 0, 0])) < lum(shade(&h, [255, 120, 120])));
+        assert!(is([0, 0, 0], "#101010") && is([255, 255, 255], "#f0f0f0"));
+        // Every result is a colour of the theme
+        let known: Vec<Rgb> = s.colours.iter().map(|(c, _)| *c).collect();
+        assert!(known.contains(&nearest(&s, [120, 60, 200])));
     }
 
     #[test]

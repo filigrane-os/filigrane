@@ -57,8 +57,7 @@ Also in Settings > Appearance. `fili-app-icons` draws them (`$XDG_STATE_HOME/fil
 fili-shell shows them in the bar, the launcher, the window switcher and notifications; the applications' own files are
 not touched, and other programs (a file manager, GTK) keep the original ones. They are drawn again at each change of
 theme, mode or accent. An icon drawn with the colours of the reference theme only is recoloured role by role; any
-other one keeps its families of colours: each pixel takes the theme's shade of its hue (`red`, `green`, `blue`...),
-as light or dark as it was. A drawing of yours in
+other one is rendered and each pixel is replaced by the closest colour of the theme (its neutrals and its hues, each hue also deeper and brighter), so an icon only uses colours of the theme. A drawing of yours in
 `~/.config/filigrane/icons/<Icon= of the launcher>.svg` replaces the application's.
 
 ## Resolution order
