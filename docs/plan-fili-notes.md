@@ -141,3 +141,29 @@ view edited; cells edited in place; a new note of a view is filed and filled as 
 moved; sort kept in the file. A file holding anything Carnet does not write is read only. `.base` kept (not `.table`).
 Next: charts as another presentation of a view (not a `.graph` file; check what Obsidian does with an unknown view
 type), later a board by status. Not verified: that Obsidian reads the files written.
+
+Third feedback round (2026-12-06), local, waiting for the live test: right click menus on every sidebar row (folder
+rename, new view, open in Casier, to the trash; Trash: Empty, Delete Permanently), columns of a view moved by dragging
+and kept, "Filter" on a column adds a condition to a Notion-like bar above the table (operators: is, is not, contains,
+does not contain, starts with, ends with, empty, not empty), coloured values, and property types (text, number, select,
+multi-select, status, date, checkbox, URL, e-mail, phone, person, files) kept in `.carnet/properties.json` of the vault so
+the notes stay plain Markdown. Kit 0.22.0. Left out: relation, rollup, formula, button, ID, place, created time, created
+by, last edited by.
+
+Fourth feedback round (2026-12-06), local, waiting for the live test: a value must suit its type (a number has no letter, a date
+is a real day with an optional hour, e-mail, phone and URL are checked); the date of a property is an event of the calendar
+"Carnet" of Agenda (made, moved or removed with it, its note says which note and property); an e-mail or phone is searched
+in Rolodex while typed, with a button to make a contact of it (then to open it); a status starts with To do, In progress, Done.
+Options of a select are made from its picker ("Search or create…"), never listed beforehand.
+
+Fifth step (2026-12-06), tested live and published as Carnet 0.3.0 (kit 0.23.1, icon `bar-chart`); also the file dates as columns
+("Created At", "Updated At", `file.ctime` and `file.mtime`) and a table/chart switch in the header: a view can be shown as a
+chart (button "Chart"/"Table" in the header): bars counting the notes by one property (status or select first, any other
+from the button on top), kept in the state of use, nothing written in the `.base` file (so Obsidian is unaffected, and the
+foreign view type question goes away). Left: a board by status, tables edited as blocks, composing in Facteur with
+FiliBlockEditor, IMAP notes (P3).
+
+Sixth step (2026-12-06), local on fili-notes branch `view-chart` (0.4.0), waiting for the live test: a "Board" presentation next to table
+and chart: one column per status (or select) value, a card per note, drag a card to another column to write the value in the
+note, click to open; property chosen from the button on top, kept in the state of use, nothing written in the `.base` file.
+Left: tables edited as blocks, composing in Facteur with FiliBlockEditor, IMAP notes (P3).
