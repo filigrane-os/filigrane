@@ -132,6 +132,7 @@ app_suite fili-video Cinema test
 app_suite fili-branch Aiguillage test
 app_suite fili-notes Carnet test
 # Agenda (fili-cal), pinned in apps/fili-cal/upstream: the command line the fili-bar and Lia use (tick, list, add...)
+if want 'check-app-window'; then python3 -I "$ROOT/tests/fili-shell/check-app-window-strips.py" || exit 1; fi
 if want '^apps/fili-cal/|check-fili-cal'; then "$ROOT/tests/fili-shell/check-fili-cal.sh" || exit 1; fi
 if want '^apps/fili-incident/'; then
 # fili-incident (problems reported by the apps, in this repository): the private details removed from what leaves the machine,
