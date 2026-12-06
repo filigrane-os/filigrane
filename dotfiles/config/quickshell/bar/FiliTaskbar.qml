@@ -531,7 +531,7 @@ PanelWindow {
                         readonly property bool titleShown: title.visible
                         readonly property real titleNatural: title.implicitWidth
                         height: win.vertical ? FiliTheme.tb(44) : grp.height
-                        opacity: (cell.modelData.nums.some(n => TaskbarHint.matches(n)) ? 1 : 0.35) * (grp.modelData.minimized ? 0.55 : 1)
+                        opacity: (cell.modelData.nums.some(n => TaskbarHint.matches(n)) ? 1 : 0.35) * (grp.modelData.minimized || cell.modelData.minimized ? 0.55 : 1)
                         implicitWidth: win.vertical ? FiliTheme.taskbarWidth : FiliTheme.pad + cell.numW + FiliTheme.tbIcon + (title.visible ? FiliTheme.space1 + title.width : 0) + FiliTheme.pad
                         width: implicitWidth
                         Rectangle {

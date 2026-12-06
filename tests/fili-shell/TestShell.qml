@@ -942,6 +942,13 @@ ShellRoot {
                 const g = TaskbarLayout.groups("X", wss, { 1: w(1, 1), 2: w(2, 2) }, 2, 0);
                 ok(g.length === 2 && g[0].id === 2 && !g[0].minimized && g[1].id === 1 && g[1].minimized, "taskbar: minimized windows -> last group, flagged",
                     JSON.stringify(g.map(x => [x.id, x.minimized])));
+                // A minimized window whose place is known stays in its workspace, before the column it left, flagged
+                TaskbarMinimized.map = { 5: { ws: 2, col: 2, row: 1 } };
+                const at = (id, col) => ({ id: id, app_id: "foot", title: "t" + id, workspace_id: 2, layout: { pos_in_scrolling_layout: [col, 1] } });
+                const g2 = TaskbarLayout.groups("X", wss, { 3: at(3, 1), 4: at(4, 2), 5: Object.assign(at(5, 1), { workspace_id: 1 }) }, 3, 0);
+                const ids = (g2.find(x => x.id === 2)?.wins ?? []).map(x => x.id).join();
+                ok(ids === "3,5,4" && g2.find(x => x.id === 2).entries[1].minimized === true && !g2.some(x => x.id === 1), "taskbar: minimized window keeps its place in its workspace", ids);
+                TaskbarMinimized.map = ({});
             },
             // fili-taskbar: the windows of a screen by workspace, in niri's order, and the squeeze levels
             () => {

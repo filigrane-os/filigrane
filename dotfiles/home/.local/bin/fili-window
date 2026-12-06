@@ -7,7 +7,8 @@
 # fili-window list            ids of the minimized windows, one per line
 set -eu
 HIDDEN=minimized
-state="${XDG_STATE_HOME:-$HOME/.local/state}/filigrane/minimized"
+# Where each minimized window was, for the taskbar (it keeps the icon at its place): { "ID": { "ws", "col", "row" } }, oldest first
+state="${XDG_STATE_HOME:-$HOME/.local/state}/filigrane/minimized.json"
 
 hidden_id() { niri msg --json workspaces | jq -r --arg n "$HIDDEN" '.[] | select(.name == $n) | .id' | head -n1; }
 list() {
@@ -30,6 +31,16 @@ if "Err" in reply:
 PY
 }
 is_hidden() { list | grep -qx "$1"; }
+# Add (or move to the end) the place of a window in the state file, dropping the windows that are not minimized any more
+remember() {
+    live=$(list | jq -R . | jq -sc .)
+    { cat "$state" 2>/dev/null || echo '{}'; } | jq -c --arg id "$1" --argjson place "$2" --argjson live "$live" \
+        'with_entries(select(.key as $k | $live | index($k))) | del(.[$id]) | .[$id] = $place' >"$state.tmp" && mv "$state.tmp" "$state"
+}
+forget() {
+    [ -f "$state" ] || return 0
+    jq -c --arg id "$1" 'del(.[$id])' "$state" >"$state.tmp" && mv "$state.tmp" "$state"
+}
 
 cmd=${1:-}; id=${2:-}
 case "$cmd" in
@@ -40,23 +51,33 @@ minimize)
     is_hidden "$id" && exit 0
     [ -n "$(hidden_id)" ] || { echo "fili-window: workspace \"$HIDDEN\" missing (reload niri)" >&2; exit 1; }
     mkdir -p "$(dirname "$state")"
-    printf '%s\n' "$id" >>"$state"
+    place=$(niri msg --json windows | jq -c --argjson id "$id" '.[] | select(.id == $id) | { ws: .workspace_id, col: .layout.pos_in_scrolling_layout[0], row: .layout.pos_in_scrolling_layout[1] }')
+    remember "$id" "$place"
     niri msg action move-window-to-workspace --window-id "$id" --focus false "$HIDDEN"
     ;;
 restore)
     if [ -z "$id" ]; then
         # Last minimized window that still exists
-        for c in $(tac "$state" 2>/dev/null || true); do
+        for c in $(jq -r 'keys_unsorted | reverse | .[]' "$state" 2>/dev/null || true); do
             is_hidden "$c" && { id=$c; break; }
         done
         [ -n "$id" ] || id=$(list | tail -n1)
     fi
     [ -n "$id" ] || exit 0
     is_hidden "$id" || { niri msg action focus-window --id "$id"; exit 0; }
+    # Back where it was (its workspace and its column) when that workspace still exists, else on the focused workspace
+    saved=$(jq -c --arg id "$id" '.[$id] // empty' "$state" 2>/dev/null || true)
+    ws=
+    if [ -n "$saved" ]; then
+        ws=$(niri msg --json workspaces | jq -r --argjson w "$(printf '%s' "$saved" | jq .ws)" '.[] | select(.id == $w) | .id')
+    fi
     # The workspace that has the focus, by id: the command line reads a numeric name as an index
-    ws=$(niri msg --json workspaces | jq -r '.[] | select(.is_focused) | .id')
+    [ -n "$ws" ] || ws=$(niri msg --json workspaces | jq -r '.[] | select(.is_focused) | .id')
     move_to_id "$id" "$ws"
+    forget "$id"
     niri msg action focus-window --id "$id"
+    col=$(printf '%s' "${saved:-null}" | jq -r '.col // empty')
+    [ -z "$col" ] || niri msg action move-column-to-index "$col"
     ;;
 toggle)
     [ -n "$id" ] || id=$(focused_id)
