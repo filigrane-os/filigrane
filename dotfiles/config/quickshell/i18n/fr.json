@@ -441,5 +441,9 @@
  "Silver": "Argent",
  "Copper": "Cuivre",
  "Blue": "Bleu",
- "Yellow": "Jaune"
+ "Yellow": "Jaune",
+ "%1: %2 / %3 (%4 free)": "%1: %2 / %3 (%4 libres)",
+ "%1 is %2 % full.": "%1 est plein à %2 %.",
+ "Biggest: %1": "Le plus gros: %1",
+ "Disk almost full": "Disque presque plein"
 }
