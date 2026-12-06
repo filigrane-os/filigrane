@@ -1762,6 +1762,15 @@ ShellRoot {
                 FiliPanel.close();
                 Niri.workspaces = saved;
             },
+            // fili-panel on a screen that goes away (fili-sidecar off): closed, and that screen's modules forgotten
+            () => {
+                FiliPanel.screen = { name: "SIDECAR-GONE" };
+                FiliPanel.modules["SIDECAR-GONE"] = { display: {} };
+                FiliPanel.view = "display";
+                FiliPanel.screensChanged();
+                ok(FiliPanel.view === "" && FiliPanel.screen === null && FiliPanel.modules["SIDECAR-GONE"] === undefined,
+                   "fili-panel: a panel on a removed screen closes", FiliPanel.view);
+            },
             // fili-settings appearance, accent colour: sable by default, the choice changes the accent of the shell and runs fili-theme accent
             () => {
                 FiliSettings.show("appearance");

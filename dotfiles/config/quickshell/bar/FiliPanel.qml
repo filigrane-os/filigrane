@@ -202,6 +202,24 @@ Singleton {
             first.forceActiveFocus(Qt.TabFocusReason);
     }
 
+    // A screen goes away (fili-sidecar's virtual output turned off): a panel open on it closes, otherwise it stays
+    // "open" where nobody sees it and the next click on its bar item only closes it; the modules of that screen go.
+    function screensChanged() {
+        const names = Quickshell.screens.map(x => x.name);
+        for (const s of Object.keys(modules))
+            if (s !== "" && names.indexOf(s) < 0)
+                delete modules[s];
+        if (screen && names.indexOf(screen.name ?? "") < 0) {
+            close();
+            screen = null;
+        }
+    }
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            panel.screensChanged();
+        }
+    }
     Connections {
         target: FiliShell
         function onPopupOpened(who) {
