@@ -47,12 +47,21 @@ fili-sidecar off  -> stop stream, remove the output, exit
 | Switch, URL/QR, connected device, size | Display panel `bar/modules/display/DisplayPanel.qml` (section "SIDECAR") |
 | Position, size, scale, rotation | Settings > Displays (the output is a normal niri output once created) |
 | Settings | `~/.config/filigrane/fili-sidecar.toml` (`port`, `size`, `scale`, `side`, `bitrate`), optional |
-| Packages | `gstreamer1`, `gst-plugins-bad1` (va encoders), pipewire's gst plugin; runtime only while on |
+| Packages | `gstreamer1-pipewire` (pipewiresrc), `gst-plugins-good1` (capssetter), `gst-plugins-bad1` (va); loaded only while on |
 
 ## Steps
 
-0. **niri** (done locally): port of #3800; to do: merge into `filigrane`, push the fork, bump `distro/niri/upstream`,
-   build `fili-niri`, restart the session, check `niri msg create-virtual-output` live with the 3 monitors.
+0. **niri** (done 2026-12-06): port of #3800 in `fili-niri-26.04_203`. Checked live: create, scale, remove; the
+   fili-bar and the wallpaper appear on the new output.
+   Capture chain checked live with gst-launch: niri's D-Bus `RecordMonitor` -> PipeWire -> `vah264lpenc`, H.264 High,
+   2048x1536, zero copy. Findings for step 1:
+   - niri offers only `BGRx` dmabufs (modifiers: linear, X-tiled, Y-tiled, CCS); the caps must name the DRM format
+     (`format=DMA_DRM,drm-format=XR24:0x0100000000000002`), otherwise pipewiresrc finds no format.
+   - The Intel VA driver lists no XR24 in `vapostproc`'s caps: relabel it as `AR24` (same layout, alpha ignored)
+     with `capssetter`, then `vapostproc` -> NV12 VA memory -> `vah264lpenc`. No CPU copy.
+   - `vah264lpenc` (Ice Lake low-power encoder) only has `rate-control=cqp`: control quality with the QP, not a
+     bitrate; `key-int-max` for the keyframe interval.
+   - niri sends a frame only on damage: a still screen costs nothing, and the client must keep the last frame.
 1. **Stream**: `fili-sidecar on|off|status`, virtual output + RecordMonitor + GStreamer + str0m, web page with the
    video only. Measure glass-to-glass latency (target < 60 ms on Wi-Fi 5) and CPU.
 2. **Input**: data channel + virtual pointer bound to the output, gestures above.
