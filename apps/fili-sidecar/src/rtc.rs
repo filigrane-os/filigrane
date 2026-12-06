@@ -244,6 +244,8 @@ struct Session {
     /// The first frame written must be a keyframe: until then, ask for one.
     need_keyframe: bool,
     last_keyframe_request: Option<Instant>,
+    /// Transport and address of the last packet taken, logged when ICE connects (Wi-Fi or cable).
+    last_path: (Protocol, SocketAddr),
 }
 
 /// Most ICE-TCP connections kept at once (a browser opens one per candidate pair it checks).
@@ -480,7 +482,10 @@ impl Loop {
                     let destination = sock.local_addr().map_err(|e| e.to_string())?;
                     let input = Input::Receive(Instant::now(), Receive { proto: Protocol::Udp, source, destination, contents });
                     if s.rtc.accepts(&input)
-                        && let Err(e) = s.rtc.handle_input(input)
+                        && let Err(e) = {
+                            s.last_path = (Protocol::Udp, source);
+                            s.rtc.handle_input(input)
+                        }
                     {
                         eprintln!("fili-sidecar: rtc: {e:?}");
                         s.rtc.disconnect();
@@ -500,7 +505,10 @@ impl Loop {
                         Receive { proto: Protocol::Tcp, source: c.peer, destination: c.local, contents },
                     );
                     if s.rtc.accepts(&input)
-                        && let Err(e) = s.rtc.handle_input(input)
+                        && let Err(e) = {
+                            s.last_path = (Protocol::Tcp, c.peer);
+                            s.rtc.handle_input(input)
+                        }
                     {
                         eprintln!("fili-sidecar: rtc: {e:?}");
                         s.rtc.disconnect();
@@ -531,7 +539,15 @@ impl Loop {
         }
         let answer = rtc.sdp_api().accept_offer(offer).map_err(|e| format!("offer: {e:?}"))?;
         Ok((
-            Session { rtc, mid: None, channel: None, connected: false, need_keyframe: true, last_keyframe_request: None },
+            Session {
+                rtc,
+                mid: None,
+                channel: None,
+                connected: false,
+                need_keyframe: true,
+                last_keyframe_request: None,
+                last_path: (Protocol::Udp, SocketAddr::from(([0, 0, 0, 0], 0))),
+            },
             answer,
         ))
     }
@@ -580,7 +596,8 @@ impl Loop {
         match ev {
             Event::IceConnectionStateChange(IceConnectionState::Disconnected) => s.rtc.disconnect(),
             Event::Connected => {
-                eprintln!("fili-sidecar: device connected");
+                let (proto, addr) = s.last_path;
+                eprintln!("fili-sidecar: device connected ({} from {addr})", if proto == Protocol::Tcp { "tcp" } else { "udp" });
                 s.connected = true;
                 s.need_keyframe = true;
                 if let Some(c) = self.client.lock().unwrap().as_mut() {

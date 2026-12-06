@@ -193,6 +193,16 @@ ColumnLayout {
         Layout.fillWidth: true
         font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
     }
+    // An Android device on USB with debugging on: forward the port with adb and open the page on it (starts the
+    // display when it is off)
+    PanelButton {
+        objectName: "sidecar-android"
+        visible: view.sidecarAvailable && typeof view.sidecar.android === "string" && !view.sidecarClient && !view.sidecarBusy
+        glyph: "\uf17b"
+        label: view.sidecar.android ? view.sidecar.android : FiliI18n.tr("Android device on USB")
+        detail: FiliI18n.tr("Open on the device")
+        onClicked: view.sidecarRun("adb")
+    }
     // The firewall refuses the device: say it, and offer to open the port to the local network
     Text {
         visible: view.sidecarAvailable && view.sidecar.on === true && view.firewallBlocks

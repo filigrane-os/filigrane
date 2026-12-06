@@ -134,7 +134,48 @@ fn adb(args: &[&str]) -> Result<String, String> {
     }
 }
 
+/// Name of an Android device on USB with debugging on (an ADB interface: class ff, subclass 42, protocol 01),
+/// read from sysfs without starting adb. Empty name when the device gives none.
+fn android_on_usb() -> Option<String> {
+    let read = |p: &std::path::Path| std::fs::read_to_string(p).map(|s| s.trim().to_string()).unwrap_or_default();
+    for entry in std::fs::read_dir("/sys/bus/usb/devices").ok()?.flatten() {
+        let dir = entry.path();
+        if read(&dir.join("bInterfaceClass")) == "ff"
+            && read(&dir.join("bInterfaceSubClass")) == "42"
+            && read(&dir.join("bInterfaceProtocol")) == "01"
+        {
+            // The interface is a link into the device's directory, which holds the product name.
+            let product = std::fs::canonicalize(&dir).ok().and_then(|d| d.parent().map(|p| p.join("product")));
+            return Some(product.map(|p| read(&p)).unwrap_or_default());
+        }
+    }
+    None
+}
+
+/// Set by `fili-sidecar adb`: the port it forwards, and whether it started the adb server (`off` undoes both).
+fn adb_marker() -> PathBuf {
+    config::runtime_dir().join("adb")
+}
+
+fn adb_server_running() -> bool {
+    std::net::TcpStream::connect_timeout(&([127, 0, 0, 1], 5037).into(), Duration::from_millis(200)).is_ok()
+}
+
+/// Removes the forward of `fili-sidecar adb`, and stops the adb server when it started it.
+fn adb_cleanup() {
+    let Ok(text) = std::fs::read_to_string(adb_marker()) else { return };
+    let _ = std::fs::remove_file(adb_marker());
+    let mut parts = text.split_whitespace();
+    if let Some(port) = parts.next() {
+        let _ = adb(&["reverse", "--remove", &format!("tcp:{port}")]);
+    }
+    if parts.next() == Some("started") {
+        let _ = adb(&["kill-server"]);
+    }
+}
+
 fn cmd_adb() -> Result<(), String> {
+    let started = !adb_server_running();
     let devices = adb(&["devices"])?;
     let ready = devices.lines().skip(1).filter(|l| l.split_whitespace().nth(1) == Some("device")).count();
     if ready == 0 {
@@ -151,6 +192,11 @@ fn cmd_adb() -> Result<(), String> {
     let state = read_state().ok_or("the display is not on")?;
     let (port, code) = port_and_code(&state.url).ok_or("unexpected address in the state")?;
     adb(&["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")])?;
+    let mark = format!(
+        "{port} {}",
+        if started || std::fs::read_to_string(adb_marker()).is_ok_and(|t| t.contains("started")) { "started" } else { "kept" }
+    );
+    let _ = std::fs::write(adb_marker(), mark);
     // localhost is a secure context: WebCodecs and full screen work without https.
     let url = format!("http://localhost:{port}/#{code}");
     adb(&["shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", &format!("'{url}'")])?;
@@ -218,6 +264,7 @@ fn cmd_off() -> Result<(), String> {
             if alive(state.pid) {
                 unsafe { libc::kill(state.pid as i32, libc::SIGKILL) };
             }
+            adb_cleanup();
             state.output
         }
         None => Config::load().map(|c| c.output).unwrap_or_else(|_| Config::default().output),
@@ -242,9 +289,9 @@ fn cmd_status(json: bool) -> Result<(), String> {
         let v = match &state {
             Some(s) => serde_json::json!({
                 "on": true, "url": s.url, "urls": s.urls, "output": s.output,
-                "encoder": s.encoder, "qr": s.qr, "client": s.client,
+                "encoder": s.encoder, "qr": s.qr, "client": s.client, "android": android_on_usb(),
             }),
-            None => serde_json::json!({ "on": false }),
+            None => serde_json::json!({ "on": false, "android": android_on_usb() }),
         };
         println!("{v}");
         return Ok(());

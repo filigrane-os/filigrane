@@ -11,5 +11,7 @@
  "Connecting…": "Connexion…",
  "Disconnect": "Déconnecter",
  "The firewall blocks the device (port %1).": "Le pare-feu bloque l’appareil (port %1).",
- "Allow on the local network": "Autoriser sur le réseau local"
+ "Allow on the local network": "Autoriser sur le réseau local",
+ "Android device on USB": "Appareil Android en USB",
+ "Open on the device": "Ouvrir sur l’appareil"
 }

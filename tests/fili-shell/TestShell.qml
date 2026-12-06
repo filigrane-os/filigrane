@@ -1709,6 +1709,16 @@ ShellRoot {
                 sw.toggled();
                 ok(FiliTheme.ran.indexOf("fili-sidecar on") >= 0, "fili-panel displays: the switch runs fili-sidecar on", JSON.stringify(FiliTheme.ran));
             },
+            // An Android device on USB: a button runs fili-sidecar adb, even while the display is off
+            wait(() => t.shell('echo \'{"on":false,"android":"Pixel 7"}\' > "$XDG_RUNTIME_DIR/sidecar.json"'),
+                 () => FiliPanel.loaded.sidecar.android === "Pixel 7"),
+            () => {
+                const btn = t.find(FiliPanel.loaded, "sidecar-android");
+                ok(btn && btn.visible && btn.label === "Pixel 7", "fili-panel displays: Android on USB button", btn ? btn.label : "not found");
+                FiliTheme.ran = [];
+                btn.press(Qt.LeftButton);
+                ok(FiliTheme.ran.indexOf("fili-sidecar adb") >= 0, "fili-panel displays: the Android button runs fili-sidecar adb", JSON.stringify(FiliTheme.ran));
+            },
             wait(() => t.shell('printf \'{"on":true,"url":"http://192.0.2.1:7300/#secret","qr":"%s/qr.svg","client":null}\\n\' "$XDG_RUNTIME_DIR" > "$XDG_RUNTIME_DIR/sidecar.json"'),
                  () => FiliPanel.loaded.sidecar.url !== undefined),
             () => {
@@ -1733,6 +1743,7 @@ ShellRoot {
             () => {
                 const dev = t.find(FiliPanel.loaded, "sidecar-device");
                 ok(dev.visible && dev.label === "iPad" && !t.find(FiliPanel.loaded, "sidecar-qr").visible, "fili-panel displays: connected device instead of the QR code", dev.label);
+                ok(!t.find(FiliPanel.loaded, "sidecar-android").visible, "fili-panel displays: no Android button with a device connected");
                 FiliTheme.ran = [];
                 dev.press(Qt.LeftButton);
                 ok(FiliTheme.ran.indexOf("fili-sidecar disconnect") >= 0, "fili-panel displays: Disconnect runs fili-sidecar disconnect", JSON.stringify(FiliTheme.ran));
