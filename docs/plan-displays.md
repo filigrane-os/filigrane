@@ -18,16 +18,17 @@ Step 5 of `plan-omarchy-ideas.md`. It is an evolution of the existing page, not 
 
 ## Steps, one at a time
 
-### A. Map (small)
+### A. Map (small, done)
 
 - Name each screen by its model, connector underneath; elide.
 - Tab to a screen, arrows to move it to another side of its neighbours; Apply as today.
 
-### B. Profiles (small)
+### B. Profiles (small, done)
 
 - Under the map: "Saved", "Not saved" or "Changed since saved" for the connected set.
 - A set that already has a profile is updated after Apply or Keep. A new set is never saved without the Save button.
 - List of saved profiles (screen names), with Remove (`gio trash`).
+- A file of `profiles.d` written by hand is listed, never removed; the page says when it applies to these screens.
 
 ### C. Mirroring (medium)
 

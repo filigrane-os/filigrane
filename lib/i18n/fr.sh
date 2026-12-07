@@ -279,6 +279,7 @@ _t_lookup() {
     'niri msg failed: %s') _t_fmt='niri msg a échoué: %s' ;;
     'no display found') _t_fmt='aucun écran détecté' ;;
     'Profile saved: %s display(s)') _t_fmt='Profil enregistré: %s écran(s)' ;;
+    'no such profile: %s') _t_fmt='aucun profil de ce nom: %s' ;;
     '%s is not installed') _t_fmt='%s n'\''est pas installé' ;;
     'AI ›') _t_fmt='IA ›' ;;
     'AI › ') _t_fmt='IA › ' ;;

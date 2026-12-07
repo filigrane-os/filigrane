@@ -841,6 +841,31 @@ ShellRoot {
                 ok(FiliTheme.ran[0] === "niri msg output 'A-1' scale 1.5" && d.snap === null, "fili-settings display: scale without confirmation", JSON.stringify(FiliTheme.ran));
                 d.keep();
                 ok(d.snap === null, "fili-settings display: keep");
+                // Profiles: state of the connected screens, update after an applied change, removal
+                d.readProfiles('{"state":"changed","profiles":[{"file":"a.conf","screens":["T A-1","T B-1"],"current":true}]}');
+                ok(d.profileState === "changed" && d.profiles.length === 1, "fili-settings display: profile state read", d.profileState);
+                FiliTheme.ran = [];
+                d.updateProfile();
+                ok(FiliTheme.ran[0] === d.saveTool + " update", "fili-settings display: an applied change updates the profile", JSON.stringify(FiliTheme.ran));
+                d.setTransform(d.outputs[0], "90");
+                FiliTheme.ran = [];
+                d.updateProfile();
+                ok(FiliTheme.ran.length === 0, "fili-settings display: nothing saved while a change waits to be confirmed", JSON.stringify(FiliTheme.ran));
+                d.revert();
+                FiliTheme.ran = [];
+                d.removeProfile("a.conf");
+                ok(FiliTheme.ran[0] === d.saveTool + " remove 'a.conf'", "fili-settings display: remove a profile", JSON.stringify(FiliTheme.ran));
+                d.readProfiles("");
+                ok(d.profileState === "" && d.profiles.length === 0, "fili-settings display: no status, no list");
+                // Map: screens named by their model, moved from the keyboard to a side of the others
+                ok(d.screenName({ name: "A-1", make: "Maker", model: "Panel" }) === "Panel" && d.screenName({ name: "A-1", make: "Maker", model: "Unknown" }) === "Maker" && d.screenName({ name: "A-1", make: "Unknown", model: null }) === "A-1", "fili-settings display: screen named by model, maker or connector");
+                d.pending = ({});
+                d.placeSide(d.outputs[1], "left");
+                ok(d.pending["B-1"] && d.pending["B-1"].x === -1920 && d.pending["B-1"].y === 0, "fili-settings display: arrow left -> left of the others", JSON.stringify(d.pending));
+                d.placeSide(d.outputs[1], "down");
+                ok(d.pending["B-1"].x === 0 && d.pending["B-1"].y === d.outputs[0].logical.height, "fili-settings display: arrow down -> below", JSON.stringify(d.pending));
+                d.placeSide(d.outputs[1], "right");
+                ok(!d.pending["B-1"], "fili-settings display: back in place, nothing pending", JSON.stringify(d.pending));
                 // Connected without a niri output (no graphics pipe left): listed, and it can be turned on
                 d.undetected = ["A-1", "C-9"];
                 d.sel = "C-9";

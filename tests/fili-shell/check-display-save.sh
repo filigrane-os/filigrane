@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# display-save against a fake niri: save, status, update and remove, in a throwaway HOME
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+tool="$root/dotfiles/home/.local/bin/display-save"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin" "$tmp/home"
+printf '#!/bin/sh\ncat "%s/outputs.json"\n' "$tmp" >"$tmp/bin/niri"
+for c in pkill notify-send; do printf '#!/bin/sh\n' >"$tmp/bin/$c"; done
+printf '#!/bin/sh\nmv "$2" "%s/trashed"\n' "$tmp" >"$tmp/bin/gio"
+chmod +x "$tmp"/bin/*
+outputs() {
+    cat >"$tmp/outputs.json" <<J
+{"A-1": {"name": "A-1", "make": "Maker", "model": "Panel", "serial": "S1", "current_mode": 0,
+  "modes": [{"width": 1920, "height": 1080, "refresh_rate": 60000}],
+  "logical": {"x": 0, "y": 0, "scale": $1, "transform": "Normal"}}}
+J
+}
+run() { HOME="$tmp/home" PATH="$tmp/bin:$PATH" python3 -I "$tool" "$@"; }
+field() { run status | python3 -I -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
+expect() { [ "$1" = "$2" ] || { echo "check-display-save: $3: got '$1', want '$2'" >&2; exit 1; }; }
+
+outputs 1
+expect "$(field 'd["state"]')" unsaved "before saving"
+run update
+expect "$(field 'len(d["profiles"])')" 0 "update never creates a profile"
+run >/dev/null
+expect "$(field 'd["state"]')" saved "after saving"
+expect "$(field 'd["profiles"][0]["screens"][0] + "/" + str(d["profiles"][0]["current"])')" "Maker Panel/True" "listed without the serial"
+outputs 1.5
+expect "$(field 'd["state"]')" changed "after a change"
+run update
+expect "$(field 'd["state"]')" saved "after update"
+file="$(field 'd["profiles"][0]["file"]')"
+run remove "../$file" 2>/dev/null && { echo "check-display-save: removed outside the folder" >&2; exit 1; }
+run remove "$file"
+expect "$(field 'd["state"] + " " + str(len(d["profiles"]))')" "unsaved 0" "after removal"
+# A file written by hand: named when it wins over the profile, listed, never removed
+printf 'profile desk {\n    output "Maker Panel S1" position 0,0\n}\n' >"$tmp/home/.config/kanshi/profiles.d/10-desk.conf"
+run >/dev/null
+expect "$(field 'd["state"] + " " + d["manual"]')" "manual 10-desk.conf" "hand-written profile read first"
+expect "$(field '[p["manual"] for p in d["profiles"]]')" "[True, False]" "hand-written file marked"
+run remove 10-desk.conf 2>/dev/null && { echo "check-display-save: removed a hand-written file" >&2; exit 1; }
+printf 'profile other {\n    output eDP-9 disable\n}\n' >"$tmp/home/.config/kanshi/profiles.d/10-desk.conf"
+expect "$(field 'd["state"]')" saved "a hand-written profile for other screens"
+echo "ok - display-save"
