@@ -9,6 +9,7 @@ them. Sizes, header, window buttons, footer, sidebar, tabs and bar menu are chec
 first failing application (all its problems are listed).
 """
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -33,6 +34,11 @@ ROB_BUTTON = {"fili-file": (1, 14, 0), "fili-recorder": (0, 1, 0), "fili-music":
 # Applications whose sidebar folds to a rail (app-window.md, "Folded to a rail"), with the first version that has it, as above
 SIDEBAR_FOLD = {"fili-file": (1, 22, 1), "fili-recorder": (0, 5, 1), "fili-music": (0, 5, 1), "fili-im": (0, 7, 1),
                 "fili-mail": (1, 12, 1), "fili-cal": (0, 3, 1)}
+# Applications that receive files from "Share…" (docs/api.md, "Share"), with the first version that ships its declaration,
+# shell/share/<name>.toml; and those that receive none (opening a file is "Open with"). Every pinned application is in one.
+SHARE = {"fili-mail": (1, 19, 0), "fili-im": (0, 11, 0)}
+NO_SHARE = {"fili-ai", "fili-branch", "fili-cal", "fili-contact", "fili-file", "fili-music", "fili-notes", "fili-preview",
+            "fili-recorder", "fili-term", "fili-video"}
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -149,7 +155,20 @@ def check(src, name):
         problems += check_rob(src)
     if name in SIDEBAR_FOLD and version_of(src) >= SIDEBAR_FOLD[name]:
         problems += check_fold(main, every, menu)
+    problems += check_share(src, name)
     return problems
+
+
+def check_share(src, name):
+    if name not in SHARE:
+        pinned = (ROOT / "apps" / name / "upstream").is_file()
+        return [f"does it receive files? add {name} to SHARE or NO_SHARE"] if pinned and name not in NO_SHARE else []
+    if version_of(src) < SHARE[name]:
+        return []
+    declaration = src / "shell/share" / f"{name}.toml"
+    lint = ROOT / "dotfiles/home/.local/bin/fili-share-targets"
+    run = subprocess.run([sys.executable, "-I", str(lint), "check", str(declaration)], capture_output=True, text=True)
+    return [] if run.returncode == 0 else run.stdout.strip().splitlines()
 
 
 def check_fold(main, every, menu):

@@ -15,6 +15,7 @@ it does not know and refuses a larger `v` than it understands.
 | [Handlers](#incident-handlers) | `shell/incident/<name>.toml` | an optional package (`fili-ai`) | `fili-incident` |
 | [Contacts](#contacts-the-people-an-application-knows) | `shell/contacts/<name>.toml` (provider) and its command | each application that knows people | the address book (Rolodex), `fili-api contacts` |
 | [Printing](#printing-a-document-on-paper) | `$XDG_RUNTIME_DIR/filigrane/print/` and `fili-print FILE...` | each application that prints | Épreuve's Print panel, `lp` |
+| [Share](#share-the-applications-files-can-be-handed-to) | `shell/share/<program>.toml` (declaration) | each application that receives files | `fili-share`, the Share sheet |
 | [Events](#events-something-happened) | `$XDG_RUNTIME_DIR/fili/events/` | anyone (`fili-event emit`) | anyone (`fili-event watch`) |
 | [Assistant state](#the-assistant) | `$XDG_RUNTIME_DIR/fili/ai/ui.json` | the assistant's interface | the shell (`AiState.qml`) |
 | [Logs](#logs) | `~/.local/state/filigrane/logs/<app>.log` | each application | the Debug panel, `fili-incident` |
@@ -203,6 +204,24 @@ required; `fili-api-lint ai-ui FILE` defines the format. The terminal sessions o
 
 `~/.local/state/filigrane/logs/<app>.log`, one line per record, time first (`HH:MM:SS.mmm LEVEL target: message`). The Debug
 panel of each application shows it, and the incident file keeps the last lines.
+
+## Share: the applications files can be handed to
+
+"Share…" offers devices (Bluetooth, LocalSend, AirDrop) and the applications that **declare they receive files**,
+`shell/share/<program>.toml` (or `~/.config/filigrane/share/<program>.toml` for your own, which wins):
+
+```toml
+name = "Conversations"                        # the alias of the application
+send = "fili-im open %peer --file %f"         # run without a shell, split on spaces
+peers = "fili-im chats --json --limit 40"     # optional: a JSON array of {id, name or title} to choose from
+hint = "Choose a conversation."               # optional, one sentence; hint_fr translates it
+accepts = ["png", "jpg"]                      # optional: the extensions it takes, any file when omitted
+```
+
+`%F` becomes the files, `%f` repeats for each of them with the option before it (`--attach %f`), `%peer` is the chosen id.
+An application never sends by itself: it opens with the files and the user finishes there. A third-party program that takes
+files on its command line needs this file only, no code. `fili-share-targets` (`dotfiles/home/.local/bin/`, rules in its
+header) defines and checks the format; neither `fili-share` nor the Share sheet names any application.
 
 ## Checking
 
