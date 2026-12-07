@@ -1,6 +1,8 @@
 pragma Singleton
 // fili-notification: notification server (replaces mako), bubbles at the top right under the fili-bar, 4 at most,
 // duration by urgency (the one requested by the app is ignored), Do Not Disturb (bubbles hidden).
+// While the focused window is fullscreen, only critical ones get a bubble (the others go to the history); setting
+// kept in ~/.local/state/fili-notification/fullscreen ("off" = bubbles as usual; absent = on).
 // fili-notification-center: history of the last 30 (click on the bell of the fili-bar, `fili-shell notification center`).
 // Left click on a bubble: default action then focus on the window of the app (notif-focus); cross or right click: close.
 // The other actions of the notification (notify-send -A id=Text) are buttons under the text, four at most, the
@@ -8,6 +10,7 @@ pragma Singleton
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
 import Quickshell.Services.Notifications
@@ -17,6 +20,18 @@ import qs.controls
 Singleton {
     id: notifs
     property bool dnd: false
+    property bool quietFullscreen: true
+    readonly property string stateDir: Quickshell.env("HOME") + "/.local/state/fili-notification"
+    function setQuietFullscreen(on) {
+        quietFullscreen = on;
+        if (!FiliTheme.testing)
+            Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && echo "$2" > "$1/fullscreen"', "sh", stateDir, on ? "on" : "off"]);
+    }
+    FileView {
+        path: FiliTheme.testing ? "" : notifs.stateDir + "/fullscreen"
+        printErrors: false
+        onLoaded: notifs.quietFullscreen = text().trim() !== "off"
+    }
     // Bubbles displayed: { n: Notification, key }
     property var popups: []
     // History (copies, most recent first): { app, icon, summary, body, time }
@@ -204,7 +219,7 @@ Singleton {
         persistenceSupported: true
         onNotification: n => {
             n.tracked = true;
-            if (notifs.dnd) {
+            if (notifs.dnd || (notifs.quietFullscreen && n.urgency !== NotificationUrgency.Critical && Niri.fullscreen())) {
                 notifs.close(n, "expire");
                 return;
             }
@@ -743,15 +758,23 @@ Singleton {
                     implicitHeight: 1
                     color: FiliTheme.nuit4
                 }
-                // Three switches on one row: do not disturb, then the sounds (FiliSound)
-                RowLayout {
+                // Two rows of two switches: when to stay quiet, then the sounds (FiliSound)
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: FiliTheme.space2
+                    columns: 2
+                    columnSpacing: FiliTheme.space2
+                    rowSpacing: FiliTheme.space2
                     Toggle {
                         name: "center-dnd"
                         label: FiliI18n.tr("Silent")
                         checked: notifs.dnd
                         onToggled: notifs.dnd = !notifs.dnd
+                    }
+                    Toggle {
+                        name: "center-fullscreen"
+                        label: FiliI18n.tr("Silent in fullscreen")
+                        checked: notifs.quietFullscreen
+                        onToggled: notifs.setQuietFullscreen(!checked)
                     }
                     Toggle {
                         name: "sound-notify"

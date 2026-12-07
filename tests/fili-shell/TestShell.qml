@@ -122,6 +122,7 @@ ShellRoot {
 
     // Test shell command (fili-shell client, fili-net...), output and exit code collected
     property var shellOut: null
+    property var niriWas: []
     // Values kept between two steps (restarts of the bar-stats reader...)
     property var mark: ({})
     Process {
@@ -287,8 +288,8 @@ ShellRoot {
                 const was = FiliNotification.dnd;
                 act("notifications", L);
                 ok(FiliNotification.centerOpen, "fili-bar notifications, click -> fili-notification-center open");
-                const sw = ["center-dnd", "sound-notify", "sound-plug"].map(n => find(FiliNotification.centerContent, n));
-                ok(sw.every(s => s) && new Set(sw.map(s => s.parent.parent)).size === 1, "fili-notification-center: the three switches share one row");
+                const sw = ["center-dnd", "center-fullscreen", "sound-notify", "sound-plug"].map(n => find(FiliNotification.centerContent, n));
+                ok(sw.every(s => s) && new Set(sw.map(s => s.parent.parent)).size === 1, "fili-notification-center: the four switches share one grid");
                 act("notifications", L);
                 act("notifications", R);
                 ok(FiliNotification.dnd !== was, "fili-bar notifications, right click -> do not disturb");
@@ -643,6 +644,31 @@ ShellRoot {
             },
             wait(() => t.shell("notify-send -a test 'Deux' 'b'; notify-send -a test 'Trois' 'c'"), () => FiliNotification.popups.length === 2),
             wait(() => t.shell(t.bin + "/fili-shell notification dismiss-all"), () => FiliNotification.popups.length === 0),
+            // Fullscreen: no bubble except critical ones, the others go to the history
+            () => {
+                const s = Quickshell.screens[0];
+                t.niriWas = [Niri.workspaces, Niri.windows, Niri.focusedId, FiliNotification.history];
+                const full = h => {
+                    Niri.workspaces = [{ id: 1, idx: 1, output: s.name, is_active: true }];
+                    Niri.windows = { 7: { id: 7, workspace_id: 1, layout: { window_size: [s.width, h] } } };
+                    Niri.focusedId = 7;
+                    return Niri.fullscreen();
+                };
+                ok(!full(s.height - 40), "niri: a maximized window is not fullscreen");
+                ok(full(s.height), "niri: a window covering its screen is fullscreen");
+            },
+            wait(() => t.shell("notify-send -a test 'Muette' 'b'; notify-send -a test -u critical 'Urgente' 'c'"), () => FiliNotification.popups.some(p => p.n.summary === "Urgente")),
+            () => ok(FiliNotification.popups.length === 1 && FiliNotification.history.some(h => h.summary === "Muette"), "fili-notification fullscreen: only the critical one gets a bubble, the other goes to the history"),
+            () => {
+                FiliNotification.setQuietFullscreen(false);
+            },
+            wait(() => t.shell("notify-send -a test 'Visible' 'b'"), () => FiliNotification.popups.some(p => p.n.summary === "Visible")),
+            () => {
+                ok(true, "fili-notification fullscreen: the switch off brings the bubbles back");
+                FiliNotification.setQuietFullscreen(true);
+                FiliNotification.dismissAll();
+                [Niri.workspaces, Niri.windows, Niri.focusedId, FiliNotification.history] = t.niriWas;
+            },
             // niri screenshot: the file comes as a file:// URL (app_icon from niri, image-path from notify-send -i); a click opens it in Épreuve (fili-preview)
             wait(() => t.shell("notify-send -a niri -i 'file:///tmp/Shot%20it%27s.png' 'Screenshot captured' 'b'"), () => FiliNotification.popups.length === 1),
             () => {

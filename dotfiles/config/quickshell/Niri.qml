@@ -32,6 +32,17 @@ Singleton {
         const screen = Quickshell.screens.find(s => s.name === out);
         return !!screen && h > 0.75 * screen.height;
     }
+    // Whether the focused window covers its whole screen: fullscreen. niri does not say it, but a maximized window
+    // leaves the bar visible, so it is shorter. Asked when needed, not a binding: layouts are updated in place.
+    function fullscreen() {
+        const w = niri.windows[niri.focusedId];
+        const size = w?.layout?.window_size;
+        if (!size)
+            return false;
+        const out = (niri.workspaces.find(x => x.id === w.workspace_id) ?? {}).output;
+        const screen = Quickshell.screens.find(s => s.name === out);
+        return !!screen && size[0] >= screen.width - 1 && size[1] >= screen.height - 1;
+    }
     property var layouts: []
     property int layout: 0
     // Layout used before the current one ("previous" toggle, like Ctrl+Space of the Omarchy picker)
