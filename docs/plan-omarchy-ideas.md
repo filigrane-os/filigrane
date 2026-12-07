@@ -46,6 +46,7 @@ Already in Filigrane before: captive Wi-Fi portal, battery health and cycles, di
 
 - Monitor map to drag, rotate, extend or mirror, saved per physical monitor. First list what the fili-shell already
   offers; write its own plan before code.
+- Plan: `plan-displays.md` (most of it already exists in Settings > Display).
 
 ## Set aside
 
