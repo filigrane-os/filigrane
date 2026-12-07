@@ -182,18 +182,15 @@ Seventh step (2026-12-07), tables edited as blocks, local and not published:
 - Fili Layout library 0.1.0 (`filigrane-os/fili-layout`, branch `lib`, PR #2, CI green, not merged on purpose: merging
   tags v0.1.0): parse, styles, byte-preserving rewrite (`with_block_items`), `fili-layout check|json|html`.
 
+Tables moved to the Fili Layout format (2026-12-07, kit 3539e50, Carnet 659023f): a leading
+`<!-- fili: … merge=… fill.<colour>=… -->`, other keys kept, `cols` following its columns. Read and written by the kit's
+QML and `doc.rs` themselves, not by the crate (the QML tests run without Rust). `make check` of both passes.
+
 Left, in order:
-1. Tables move to the Fili Layout format: a leading `<!-- fili: cols=… merge=A2:C2 fill.yellow=A2,B2 -->` on the line
-   above the table (SPEC.md, "Keys of a table") instead of the trailing `<!-- fili-table merge=… yellow=… -->`; header is
-   row 1; keep other keys of that annotation untouched (unknown keys and styles kept). Change `parse`/`serialize` of
-   `FiliBlockTable.qml`, the block grouping of `doc.rs` (the annotation line belongs to the table block), the kit tests,
-   and the Carnet window test (its expected file content still has the trailing comment). Either in QML/`doc.rs` directly
-   or by using the `fili-layout` crate from the kit's Rust (the crate has no Qt, `default-features = false` drops comrak
-   and serde_json); the crate route is preferred if `doc.rs` already parses blocks in Rust.
-2. `make check` in the kit and in Carnet (long: run in the background), then Thomas tests Carnet live (`make dev`).
-3. Publish: merge fili-layout PR #2 (tags v0.1.0) if the kit uses the crate (else when convenient), kit 0.25.0 (push
+1. Thomas tests Carnet live (`make dev`, then `make run`).
+2. Publish: merge fili-layout PR #2 (tags v0.1.0) when convenient (the kit does not use the crate), kit 0.25.0 (push
    `block-tables`, PR, CI tags), Carnet 0.5.0 on the kit tag, pin in the distribution (`apps/fili-notes/upstream`,
    `libs/fili-ui/upstream`), README version/CPU/RAM.
-4. Later in Fili Layout: `inline`, C interface, front matter rewriting; then screen rendering of block keys in the
+3. Later in Fili Layout: `inline`, C interface, front matter rewriting; then screen rendering of block keys in the
    editor (spans, width, margin, padding, fill, border, float, pin, regions) as listed in SPEC.md, "Implementation".
 Also left: composing in Facteur with FiliBlockEditor, IMAP notes (P3).
