@@ -94,9 +94,11 @@ Not concerned: Aéroport, Baladeur, Cassette, Cinema, Conversations (a conversat
 3. Applications (pins bumped by the PRs « Pin <app> to <tag> »; the last three were released without a live test, at
    the user's request):
    - Carnet v0.3.0: done (2026-12-06), tested live.
-   - Facteur v1.16.0: done (2026-12-07): the open message (header, body, attachments listed); whole thread not yet.
+   - Facteur v1.16.0: done (2026-12-07): the open message (header, body, attachments listed).
+   - Facteur v1.18.0: done (2026-12-07): the whole conversation (Gmail, JMAP; other accounts print the open message and say so); the missing sender line is fixed.
    - Agenda v0.5.0: done (2026-12-07): the view shown (month table or agenda list).
    - Casier v1.27.0: done (2026-12-07): the selected files, one panel each, 8 at most, folders skipped.
+   - Épreuve v1.8.0 and Casier v1.29.0: done (2026-12-07): the whole selection is one job and one panel.
    - PhotoCraft: to do. It has no tag, package or pin yet and depends on the kit by a local path; wire printing when
      its first version is published.
 
