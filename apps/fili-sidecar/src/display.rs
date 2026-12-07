@@ -1,4 +1,5 @@
-//! The virtual display of one session: niri output, screen cast, encoder and virtual pointer. Made when a device's
+//! The display of one session: niri output (a virtual one, or the focused screen when mirroring), screen cast,
+//! encoder and virtual pointer. Made when a device's
 //! offer is accepted and dropped when it leaves, so that nothing changes on the desktop while nobody watches
 //! (the pointer cannot wander onto an output no device shows, a panel cannot open there).
 
@@ -10,7 +11,8 @@ use crate::video::{Video, VideoEvent};
 use crate::{niri, screencast};
 
 pub struct Display {
-    output: String,
+    /// The virtual output made for this session; none when a real screen is copied.
+    output: Option<String>,
     /// The pointer is in the picture (else the device draws its own).
     pub cursor: bool,
     video: Option<Video>,
@@ -25,15 +27,21 @@ impl Display {
         frames: Sender<VideoEvent>,
         wake: impl Fn() + Send + Sync + Clone + 'static,
     ) -> Result<Display, String> {
-        niri::create(cfg)?;
-        // From here on, Drop removes the output again whatever fails next.
-        let mut d = Display { output: cfg.output.clone(), cursor, video: None, cast: None, input: None };
-        let cast = screencast::record_monitor(&cfg.output, cursor)?;
-        eprintln!("fili-sidecar: output {} on, PipeWire node {}", cfg.output, cast.node_id);
+        let (source, logical, made) = if cfg.mirror {
+            let (name, logical) = niri::mirrored(&cfg.output)?;
+            (name, logical, None)
+        } else {
+            let (w, h) = cfg.dimensions()?;
+            niri::create(cfg)?;
+            (cfg.output.clone(), (w as f64 / cfg.scale, h as f64 / cfg.scale), Some(cfg.output.clone()))
+        };
+        // From here on, Drop removes the virtual output again whatever fails next.
+        let mut d = Display { output: made, cursor, video: None, cast: None, input: None };
+        let cast = screencast::record_monitor(&source, cursor)?;
+        eprintln!("fili-sidecar: output {source} on, PipeWire node {}", cast.node_id);
         d.video = Some(Video::start(cast.node_id, cfg, frames, wake)?);
         d.cast = Some(cast);
-        let (w, h) = cfg.dimensions()?;
-        let pointer = Pointer::new(&cfg.output, (w as f64 / cfg.scale, h as f64 / cfg.scale))?;
+        let pointer = Pointer::new(&source, logical)?;
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || pointer.run(rx));
         d.input = Some(tx);
@@ -59,7 +67,9 @@ impl Drop for Display {
         self.input = None;
         self.video = None;
         self.cast = None;
-        niri::remove(&self.output);
-        eprintln!("fili-sidecar: output {} off", self.output);
+        if let Some(output) = &self.output {
+            niri::remove(output);
+            eprintln!("fili-sidecar: output {output} off");
+        }
     }
 }

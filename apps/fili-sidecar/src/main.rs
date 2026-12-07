@@ -25,10 +25,10 @@ use std::time::{Duration, Instant};
 use config::Config;
 
 const USAGE: &str = "\
-usage: fili-sidecar on [--size WxH] [--scale S] [--side right|left|above|below] [--port N]
+usage: fili-sidecar on [--mirror] [--size WxH] [--scale S] [--side right|left|above|below] [--port N]
        fili-sidecar off
        fili-sidecar disconnect
-       fili-sidecar adb
+       fili-sidecar adb [--mirror]
        fili-sidecar status [--json]
        fili-sidecar receive [--window] http://HOST:PORT/#CODE
 
@@ -47,7 +47,7 @@ fn main() -> ExitCode {
         Some("on") => cmd_on(&args[1..]),
         Some("off") => cmd_off(),
         Some("disconnect") => cmd_disconnect(),
-        Some("adb") => cmd_adb(),
+        Some("adb") => cmd_adb(&args[1..]),
         Some("receive") => receive::run(&args[1..]),
         Some("status") => cmd_status(args.get(1).is_some_and(|a| a == "--json")),
         Some("serve") => serve(&args[1..]),
@@ -79,6 +79,9 @@ struct State {
     url: String,
     urls: Vec<String>,
     encoder: String,
+    /// The device gets a copy of a screen, not a screen of its own.
+    #[serde(default)]
+    mirror: bool,
     /// QR code of `url` (SVG), for the bar's panel.
     qr: String,
     client: Option<serde_json::Value>,
@@ -182,7 +185,7 @@ fn adb_cleanup() {
     }
 }
 
-fn cmd_adb() -> Result<(), String> {
+fn cmd_adb(args: &[String]) -> Result<(), String> {
     let started = !adb_server_running();
     let devices = adb(&["devices"])?;
     let ready = devices.lines().skip(1).filter(|l| l.split_whitespace().nth(1) == Some("device")).count();
@@ -194,8 +197,9 @@ fn cmd_adb() -> Result<(), String> {
         };
         return Err(hint.into());
     }
-    if read_state().is_none() {
-        cmd_on(&[])?;
+    // With options, `on` also changes the mode of a running display
+    if read_state().is_none() || !args.is_empty() {
+        cmd_on(args)?;
     }
     let state = read_state().ok_or("the display is not on")?;
     let (port, code) = port_and_code(&state.url).ok_or("unexpected address in the state")?;
@@ -215,9 +219,15 @@ fn cmd_adb() -> Result<(), String> {
 fn cmd_on(args: &[String]) -> Result<(), String> {
     let mut cfg = Config::load()?;
     cfg.apply_args(args)?;
+    let mut code = None;
     if let Some(state) = read_state() {
-        println!("already on: {}", state.url);
-        return Ok(());
+        if state.mirror == cfg.mirror {
+            println!("already on: {}", state.url);
+            return Ok(());
+        }
+        // Extend <-> mirror: start again with the same pairing code, so the device reconnects by itself
+        code = port_and_code(&state.url).map(|(_, c)| c.to_string());
+        stop(true)?;
     }
     let _ = std::fs::create_dir_all(config::state_dir());
     let log = std::fs::File::create(log_path()).map_err(|e| format!("{}: {e}", log_path().display()))?;
@@ -225,6 +235,7 @@ fn cmd_on(args: &[String]) -> Result<(), String> {
     let mut child = {
         use std::os::unix::process::CommandExt;
         Command::new(exe)
+            .envs(code.map(|c| (CODE_ENV, c)))
             .arg("serve")
             .args(args)
             .stdin(Stdio::null())
@@ -262,6 +273,11 @@ fn print_qr(url: &str) {
 }
 
 fn cmd_off() -> Result<(), String> {
+    stop(false)
+}
+
+/// `keep_adb`: the display starts again at once, the cable forward stays.
+fn stop(keep_adb: bool) -> Result<(), String> {
     let output = match read_state() {
         Some(state) => {
             unsafe { libc::kill(state.pid as i32, libc::SIGTERM) };
@@ -272,7 +288,9 @@ fn cmd_off() -> Result<(), String> {
             if alive(state.pid) {
                 unsafe { libc::kill(state.pid as i32, libc::SIGKILL) };
             }
-            adb_cleanup();
+            if !keep_adb {
+                adb_cleanup();
+            }
             state.output
         }
         None => Config::load().map(|c| c.output).unwrap_or_else(|_| Config::default().output),
@@ -297,7 +315,7 @@ fn cmd_status(json: bool) -> Result<(), String> {
         let v = match &state {
             Some(s) => serde_json::json!({
                 "on": true, "url": s.url, "urls": s.urls, "output": s.output,
-                "encoder": s.encoder, "qr": s.qr, "client": s.client, "android": android_on_usb(),
+                "encoder": s.encoder, "mirror": s.mirror, "qr": s.qr, "client": s.client, "android": android_on_usb(),
             }),
             None => serde_json::json!({ "on": false, "android": android_on_usb() }),
         };
@@ -307,7 +325,8 @@ fn cmd_status(json: bool) -> Result<(), String> {
     match state {
         None => println!("off"),
         Some(s) => {
-            println!("on: {} (output {}, encoder {})", s.url, s.output, s.encoder);
+            let shows = if s.mirror { "copy of the screen".to_string() } else { format!("output {}", s.output) };
+            println!("on: {} ({shows}, encoder {})", s.url, s.encoder);
             match s.client.as_ref().filter(|c| !c.is_null()) {
                 Some(c) => println!(
                     "device: {} {}{}",
@@ -332,6 +351,9 @@ fn remove_qr() {
         }
     }
 }
+
+/// The pairing code handed to the daemon that replaces a running one.
+const CODE_ENV: &str = "FILI_SIDECAR_CODE";
 
 fn new_token() -> String {
     let mut bytes = [0u8; 9];
@@ -408,7 +430,7 @@ fn serve(args: &[String]) -> Result<(), String> {
         let url = |ip: &std::net::IpAddr| format!("http://{ip}:{port}/#{token}");
         (url(&primary), addresses.iter().map(url).collect::<Vec<_>>())
     };
-    let first_token = new_token();
+    let first_token = std::env::var(CODE_ENV).ok().filter(|c| !c.is_empty()).unwrap_or_else(new_token);
     let (url, urls) = urls_of(&first_token);
     let qr = write_qr(&url, &first_token);
     let token: rtc::Token = Arc::new(Mutex::new(first_token));
@@ -440,6 +462,7 @@ fn serve(args: &[String]) -> Result<(), String> {
             url: url.clone(),
             urls,
             encoder: encoder.to_string(),
+            mirror: cfg.mirror,
             qr,
             client: None,
         }));

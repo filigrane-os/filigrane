@@ -322,6 +322,53 @@ ColumnLayout {
         return { w: w * k, h: h * k, rects: screens.map(s => ({ label: s.label, serial: s.serial,
             x: (s.x - x) * k, y: (s.y - y) * k, w: s.w * k, h: s.h * k })) };
     }
+    // A tablet or a laptop as a screen (fili-sidecar, optional): off, a screen of its own, or a copy of this one.
+    // The code to scan stays in the bar's panel
+    property bool tabletAvailable: false
+    property var tablet: ({ on: false })
+    property string tabletError: ""
+    readonly property string tabletCmd: 'PATH="' + FiliTheme.bin + ':$PATH"; command -v fili-sidecar >/dev/null || exit 127; exec fili-sidecar '
+    Process {
+        id: readTablet
+        running: true
+        command: ["sh", "-c", view.tabletCmd + "status --json"]
+        stdout: StdioCollector { id: tabletOut }
+        onExited: code => {
+            view.tabletAvailable = code !== 127;
+            if (code !== 0 || tabletAct.running)
+                return;
+            try {
+                view.tablet = JSON.parse(tabletOut.text);
+            } catch (e) {}
+        }
+    }
+    Process {
+        id: tabletAct
+        stderr: StdioCollector { id: tabletErr }
+        onExited: code => {
+            view.tabletError = code === 0 ? "" : tabletErr.text.trim().replace(/^fili-sidecar: /, "").split("\n").pop();
+            readTablet.running = true;
+        }
+    }
+    Timer {
+        interval: 3000
+        repeat: true
+        running: view.tabletAvailable && view.visible
+        onTriggered: if (!readTablet.running && !tabletAct.running) readTablet.running = true
+    }
+    function tabletRun(verb) {
+        tabletError = "";
+        if (FiliTheme.testing) {
+            FiliTheme.ran = FiliTheme.ran.concat(["fili-sidecar " + verb]);
+            return;
+        }
+        tabletAct.command = ["sh", "-c", tabletCmd + verb];
+        tabletAct.running = true;
+    }
+    function setTablet(mode) {
+        tablet = Object.assign({}, tablet, { on: mode !== "off", mirror: mode === "mirror" });
+        tabletRun(mode === "off" ? "off" : mode === "mirror" ? "on --mirror" : "on");
+    }
     // Stages a position (nothing moves until Apply)
     function move(o, x, y) {
         const p = snapPos(o, x, y);
@@ -818,6 +865,39 @@ ColumnLayout {
                 }
             }
         }
+    }
+    PanelSection { visible: view.tabletAvailable; text: FiliI18n.tr("TABLET OR LAPTOP") }
+    PanelChips {
+        objectName: "tablet-mode"
+        visible: view.tabletAvailable
+        model: [{ label: FiliI18n.tr("Off"), value: "off" }, { label: FiliI18n.tr("Extend"), value: "extend" },
+            { label: FiliI18n.tr("Mirror"), value: "mirror" }]
+        current: !view.tablet.on ? "off" : view.tablet.mirror ? "mirror" : "extend"
+        onPicked: v => view.setTablet(v)
+    }
+    Text {
+        visible: view.tabletAvailable && text !== ""
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        text: view.tabletError !== "" ? view.tabletError
+            : !view.tablet.on ? "" : view.tablet.client ? view.tablet.client.name || view.tablet.client.address || ""
+            : FiliI18n.tr("Waiting for the device.")
+        color: view.tabletError !== "" ? FiliTheme.cendre : FiliTheme.ardoise
+        font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+    }
+    PanelButton {
+        objectName: "tablet-android"
+        visible: view.tabletAvailable && typeof view.tablet.android === "string" && !view.tablet.client
+        glyph: "\uf17b"
+        label: view.tablet.android || FiliI18n.tr("Android device on USB")
+        detail: FiliI18n.tr("Open on the device")
+        onClicked: view.tabletRun(view.tablet.mirror ? "adb --mirror" : "adb")
+    }
+    PanelButton {
+        visible: view.tabletAvailable && view.tablet.on === true && !view.tablet.client
+        glyph: "→"
+        label: FiliI18n.tr("Show the code to scan…")
+        onClicked: Quickshell.execDetached([FiliTheme.bin + "/fili-shell", "panel", "display"])
     }
     // Workspaces and applications per display: their own page
     PanelButton {

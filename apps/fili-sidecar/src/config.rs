@@ -24,6 +24,8 @@ pub struct Config {
     pub keyframe_interval: u32,
     /// Name of the niri output.
     pub output: String,
+    /// Show a copy of the focused screen instead of a screen of its own (`--mirror`).
+    pub mirror: bool,
 }
 
 impl Default for Config {
@@ -38,6 +40,7 @@ impl Default for Config {
             bitrate: 20000,
             keyframe_interval: 4,
             output: "SIDECAR-1".into(),
+            mirror: false,
         }
     }
 }
@@ -60,12 +63,13 @@ impl Config {
         }
     }
 
-    /// Applies `--size`, `--scale`, `--side`, `--port` from the command line.
+    /// Applies `--mirror`, `--size`, `--scale`, `--side`, `--port` from the command line.
     pub fn apply_args(&mut self, args: &[String]) -> Result<(), String> {
         let mut it = args.iter();
         while let Some(flag) = it.next() {
             let mut value = || it.next().cloned().ok_or_else(|| format!("{flag} needs a value"));
             match flag.as_str() {
+                "--mirror" => self.mirror = true,
                 "--size" => self.size = value()?,
                 "--scale" => self.scale = value()?.parse().map_err(|_| "bad --scale".to_string())?,
                 "--side" => self.side = value()?,

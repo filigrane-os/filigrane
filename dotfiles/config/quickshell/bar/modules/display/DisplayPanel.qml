@@ -2,7 +2,7 @@
 // (read by bar-stats, set by brightnessctl), dark or light appearance (fili-theme) and night light. Everything you set
 // once (layout of the outputs, resolution, refresh rate, scale, rotation, VRR, profile, accent colour) lives in the
 // Display page of fili-settings (SettingsDisplay), one click away from the foot of this panel. Extended display:
-// fili-sidecar turns a tablet or a laptop into a screen next to this one (QR code to scan, device, Disconnect).
+// fili-sidecar turns a tablet or a laptop into a screen next to this one, or shows it a copy of the screen (QR code to scan, device, Disconnect).
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
@@ -88,6 +88,16 @@ ColumnLayout {
             readSidecar.running = true;
         }
     }
+    // Extend or mirror: the running mode, else the one the next start takes
+    property bool mirrorNext: false
+    readonly property bool sidecarMirror: sidecar.on ? sidecar.mirror === true : mirrorNext
+    function setMirror(mirror) {
+        mirrorNext = mirror;
+        if (!sidecar.on)
+            return;
+        sidecar = Object.assign({}, sidecar, { mirror: mirror });
+        sidecarRun(mirror ? "on --mirror" : "on");
+    }
     function sidecarRun(verb) {
         sidecarShell("fili-sidecar " + verb, sidecarCmd + verb);
     }
@@ -160,7 +170,7 @@ ColumnLayout {
     }
 
     // Extended display: a tablet or a laptop on the same network, through its browser (fili-sidecar)
-    PanelSection { visible: view.sidecarAvailable; text: FiliI18n.tr("EXTENDED DISPLAY") }
+    PanelSection { visible: view.sidecarAvailable; text: FiliI18n.tr("TABLET OR LAPTOP") }
     RowLayout {
         visible: view.sidecarAvailable
         Layout.fillWidth: true
@@ -178,9 +188,16 @@ ColumnLayout {
             onToggled: {
                 const on = !view.sidecar.on;
                 view.sidecar = { on: on };
-                view.sidecarRun(on ? "on" : "off");
+                view.sidecarRun(!on ? "off" : view.mirrorNext ? "on --mirror" : "on");
             }
         }
+    }
+    PanelChips {
+        objectName: "sidecar-mode"
+        visible: view.sidecarAvailable
+        model: [{ label: FiliI18n.tr("Extend"), value: "extend" }, { label: FiliI18n.tr("Mirror"), value: "mirror" }]
+        current: view.sidecarMirror ? "mirror" : "extend"
+        onPicked: v => view.setMirror(v === "mirror")
     }
     Text {
         objectName: "sidecar-error"
@@ -201,7 +218,7 @@ ColumnLayout {
         glyph: "\uf17b"
         label: view.sidecar.android ? view.sidecar.android : FiliI18n.tr("Android device on USB")
         detail: FiliI18n.tr("Open on the device")
-        onClicked: view.sidecarRun("adb")
+        onClicked: view.sidecarRun(view.sidecarMirror ? "adb --mirror" : "adb")
     }
     // The firewall refuses the device: say it, and offer to open the port to the local network
     Text {

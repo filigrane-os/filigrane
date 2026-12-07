@@ -859,6 +859,10 @@ ShellRoot {
                 ok(FiliTheme.ran[0] === d.saveTool + " remove 'a.conf'", "fili-settings display: remove a profile", JSON.stringify(FiliTheme.ran));
                 d.readProfiles("");
                 ok(d.profileState === "" && d.profiles.length === 0, "fili-settings display: no status, no list");
+                d.setTablet("mirror");
+                const mirrored = FiliTheme.ran.indexOf("fili-sidecar on --mirror") >= 0 && d.tablet.on && d.tablet.mirror;
+                d.setTablet("off");
+                ok(mirrored && FiliTheme.ran.indexOf("fili-sidecar off") >= 0 && !d.tablet.on, "fili-settings display: tablet mirrored, then off", JSON.stringify(FiliTheme.ran));
                 // Map: screens named by their model, moved from the keyboard to a side of the others
                 ok(d.screenName({ name: "A-1", make: "Maker", model: "Panel" }) === "Panel" && d.screenName({ name: "A-1", make: "Maker", model: "Unknown" }) === "Maker" && d.screenName({ name: "A-1", make: "Unknown", model: null }) === "A-1", "fili-settings display: screen named by model, maker or connector");
                 d.pending = ({});
@@ -1063,10 +1067,12 @@ ShellRoot {
                 Niri.focusedId = null;
                 ok(tb.listWins.length > 0, "taskbar: the list stays open when it takes the focus itself");
                 tb.closeList();
-                // Strip of the workspaces: every workspace of the screen (empty ones too), click goes there, right click opens the menu
+                // Workspace numbers: every workspace of the screen (empty ones too), click goes there, right click opens the menu
                 Niri.focusedId = 1;
                 ok(t.find(tr, "taskbar-ws-71") !== null && t.find(tr, "taskbar-ws-73") !== null && t.find(tr, "taskbar-ws-74") === null,
-                    "taskbar strip: a button per workspace of the screen, the empty one too, none for another screen");
+                    "taskbar: a button per workspace of the screen, the empty one too, none for another screen");
+                ok(t.find(t.find(tr, "taskbar-group-71"), "taskbar-ws-71") !== null && t.find(t.find(tr, "taskbar-group-71"), "task-a71/foot") !== null && t.find(t.find(tr, "taskbar-group-71"), "taskbar-ws-72") === null,
+                    "taskbar: the number of a workspace sits with its own windows");
                 FiliTheme.ran = [];
                 tb.openMenu(t.find(tr, "taskbar-ws-72"), Niri.workspaces.find(w => w.id === 72));
                 const mt = tb.menuItems.map(i => i.text);
@@ -1119,10 +1125,10 @@ ShellRoot {
                 Niri.setWindows({ 11: mk(11, 71, "foot", 2), 13: mk(13, 71, "foot", 3), 14: mk(14, 72, "foot", 1), 15: mk(15, 72, "foot", 2) });
                 ok(TaskbarNumbers.numberOf(15) === 2 && TaskbarNumbers.windowOf(2) === 15, "taskbar numbers: a new window takes the freed number", JSON.stringify(TaskbarNumbers.map));
                 tb.level = 0;
-                ok(t.find(tr, "task-num-w13").text === "3." && t.find(tr, "task-num-w15").text === "2.", "taskbar: every window has its number", t.find(tr, "task-num-w13").text);
+                ok(t.find(tr, "task-num-w13").text === "3" && t.find(tr, "task-num-w15").text === "2", "taskbar: every window has its number", t.find(tr, "task-num-w13").text);
                 ok(t.find(tr, "task-num-w13").visible && t.find(tr, "task-num-w15").visible, "taskbar: the numbers are shown");
                 tb.level = 2;
-                ok(t.find(tr, "task-num-a71/foot").text === "1+1.", "taskbar: a merged icon shows the first number and the others", t.find(tr, "task-num-a71/foot").text);
+                ok(t.find(tr, "task-num-a71/foot").text === "1+1", "taskbar: a merged icon shows the first number and the others", t.find(tr, "task-num-a71/foot").text);
                 tb.level = 3;
                 TaskbarHint.begin();
                 ok(TaskbarHint.active && TaskbarHint.output === so, "taskbar hint: the mode starts on the display that has the focus", TaskbarHint.output);
@@ -1776,6 +1782,9 @@ ShellRoot {
                 FiliTheme.ran = [];
                 sw.toggled();
                 ok(FiliTheme.ran.indexOf("fili-sidecar on") >= 0, "fili-panel displays: the switch runs fili-sidecar on", JSON.stringify(FiliTheme.ran));
+                FiliPanel.loaded.setMirror(true);
+                ok(FiliTheme.ran.indexOf("fili-sidecar on --mirror") >= 0 && FiliPanel.loaded.sidecarMirror, "fili-panel displays: Mirror restarts it as a copy", JSON.stringify(FiliTheme.ran));
+                FiliPanel.loaded.setMirror(false);
             },
             // An Android device on USB: a button runs fili-sidecar adb, even while the display is off
             wait(() => t.shell('echo \'{"on":false,"android":"Pixel 7"}\' > "$XDG_RUNTIME_DIR/sidecar.json"'),

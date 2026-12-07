@@ -71,19 +71,32 @@ pub fn remove(name: &str) {
     }
 }
 
-/// Logical rectangle of the focused output (or the first other output).
-fn anchor_output(ours: &str) -> Result<(i64, i64, i64, i64), String> {
+/// Name and logical size of the screen to copy: the focused one.
+pub fn mirrored(ours: &str) -> Result<(String, (f64, f64)), String> {
+    let output = focused(ours)?;
+    let name = output["name"].as_str().ok_or("no screen to copy")?.to_string();
+    let size = |k: &str| output["logical"][k].as_f64().unwrap_or(0.0);
+    Ok((name, (size("width"), size("height"))))
+}
+
+/// The focused output (or the first other one that is on), never ours.
+fn focused(ours: &str) -> Result<serde_json::Value, String> {
     let focused = niri(&["-j", "focused-output"])
         .ok()
         .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
         .filter(|o| o["name"].as_str() != Some(ours));
-    let output = match focused {
-        Some(o) if !o["logical"].is_null() => o,
+    match focused {
+        Some(o) if !o["logical"].is_null() => Ok(o),
         _ => outputs()?
             .as_object()
             .and_then(|m| m.values().find(|o| o["name"].as_str() != Some(ours) && !o["logical"].is_null()).cloned())
-            .ok_or("no output to put the sidecar next to")?,
-    };
+            .ok_or_else(|| "no screen is on".to_string()),
+    }
+}
+
+/// Logical rectangle of the focused output.
+fn anchor_output(ours: &str) -> Result<(i64, i64, i64, i64), String> {
+    let output = focused(ours)?;
     let l = &output["logical"];
     let get = |k: &str| l[k].as_i64().unwrap_or(0);
     Ok((get("x"), get("y"), get("width"), get("height")))

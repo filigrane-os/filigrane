@@ -84,7 +84,7 @@ fili-sidecar off  -> the same, then exit
    positions land where sent. The virtual pointer moves the seat's only cursor, shared with the laptop's touchpad
    (as on macOS Sidecar). Mouse and pen are direct; touch: tap = click, long press 500 ms = right click, drag past
    10 px = left button held, two fingers = finger scroll with a stop event (kinetic scrolling).
-3. **Bar** (done 2026-12-06): section EXTENDED DISPLAY of the Display panel, shown when `fili-sidecar` is installed:
+3. **Bar** (done 2026-12-06): section TABLET OR LAPTOP (was EXTENDED DISPLAY) of the Display panel, shown when `fili-sidecar` is installed:
    switch (`on`/`off`, the error of `on` under it), QR code of the address while waiting (`qrcode` crate, SVG next
    to the state, a new file name per pairing code), the address without its code, then the device with Disconnect.
    `fili-sidecar disconnect` (SIGUSR1 to the daemon) changes the pairing code before dropping the session, so the
@@ -170,3 +170,10 @@ cable only opens the page. Lower latency is for the native receiver of step 5.
 - #3800 is not merged upstream: the fork carries it at each niri release (same daily CI and issue as the CRTC patch).
 - Pipes: a virtual output uses no CRTC, so the T2 MacBook's 3-pipe limit does not apply.
 - Safari's WebRTC H.264 profile: encode constrained baseline or constrained high, level matched to the size.
+
+## Mirroring (done 2026-12-07)
+
+`fili-sidecar on --mirror` (or `adb --mirror`) casts the focused screen instead of creating a virtual output; Extend or
+Mirror is chosen in the Display panel and in Settings > Display. Switching keeps the pairing code and the cable forward,
+so the device reconnects by itself. Tried with an Android phone (Chrome, port forwarded by adb, picture over Wi-Fi):
+2560x1600, about 3 % of a core for the daemon.
