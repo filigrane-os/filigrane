@@ -546,7 +546,8 @@ binds {
     Alt+Shift+Tab hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher prev"; }
     Mod+grave hotkey-overlay-title="Windows: switch within the application" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher next app"; }
     Mod+Shift+grave hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher prev app"; }
-    // Taskbar (Quai): every window has a number (shown in the bar). Hold Mod+Alt, type the number, release to go there
+    Mod+Alt+Tab hotkey-overlay-title="Windows: show their numbers" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar hint"; }
+    // Taskbar (Quai): every window has a number (Mod+Alt+Tab shows them). Hold Mod+Alt, type the number, release to go there
     // (fili-shell taskbar N: a digit starts or continues the number; TaskbarHint reads the release)
     Mod+Alt+1 hotkey-overlay-title="Windows: go to by number (hold Mod+Alt, type it)" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 1"; }
     Mod+Alt+2 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 2"; }
