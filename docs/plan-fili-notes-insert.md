@@ -1,6 +1,6 @@
 # Carnet: inserting media and things from the other applications
 
-Asked on 2026-12-07, after the tables and the selection bar. Not started. Every insertion keeps a Markdown form that
+Asked on 2026-12-07, after the tables and the selection bar. Implemented on the `block-insert` branches (kit 0.29.0, Carnet 0.8.0), waiting for a live try before release. Every insertion keeps a Markdown form that
 Obsidian reads; nothing is sent anywhere by inserting.
 
 ## Where things are
