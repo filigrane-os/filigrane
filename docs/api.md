@@ -12,7 +12,7 @@ it does not know and refuses a larger `v` than it understands.
 | [Context](#context-what-an-application-shows) | `$XDG_RUNTIME_DIR/fili/context/<pid>.json` | each application | `fili-context`, `fili-api apps`, the assistant |
 | [Control](#control-what-an-application-can-be-asked-to-do) | `shell/ctl/<app_id>.json` (catalog) and the application's socket | the package of the application | `fili-api`, the menu fallbacks, the assistant |
 | [Incidents](#incidents-what-went-wrong) | `~/.local/state/filigrane/incidents/<id>.json` | each application | `fili-incident`, handlers |
-| [Handlers](#incident-handlers) | `shell/incident/<name>.toml` | an optional package (`fili-ai`) | `fili-incident` |
+| [Handlers](#incident-handlers) | `shell/incident/<name>.toml` | an installed package (`fili-ai`) | `fili-incident` |
 | [Contacts](#contacts-the-people-an-application-knows) | `shell/contacts/<name>.toml` (provider) and its command | each application that knows people | the address book (Rolodex), `fili-api contacts` |
 | [Printing](#printing-a-document-on-paper) | `$XDG_RUNTIME_DIR/filigrane/print/` and `fili-print FILE...` | each application that prints | Épreuve's Print panel, `lp` |
 | [Share](#share-the-applications-files-can-be-handed-to) | `shell/share/<program>.toml` (declaration) | each application that receives files | `fili-share`, the Share sheet |
