@@ -169,3 +169,31 @@ Sixth step (2026-12-06), local on fili-notes branch `view-chart` (0.4.0), waitin
 and chart: one column per status (or select) value, a card per note, drag a card to another column to write the value in the
 note, click to open; property chosen from the button on top, kept in the state of use, nothing written in the `.base` file.
 Left: tables edited as blocks, composing in Facteur with FiliBlockEditor, IMAP notes (P3).
+
+Seventh step (2026-12-07), tables edited as blocks, local and not published:
+- Kit `fili-ui`, worktree `~/Projects/fili-ui-tables`, branch `block-tables` (0.25.0, commits 892c67e, ef68b18, not
+  pushed): `FiliBlockTable.qml` (grid; select cells by drag or keys; merge, split, backgrounds, align, move, sort,
+  insert and delete rows and columns, copy and paste as tabs; menu by right click and on the row and column handles),
+  "Table" in the `/` menu and the right-click menu of `FiliBlockEditor`, `src/markdown/doc.rs` keeps the table's comment
+  with it, tests in `tests/tst_block_table.qml` (113 kit tests pass).
+- Carnet `~/Projects/fili-notes`, branch `block-tables` (0.5.0, commits d7140f5, 0a288cc): "Insert Table" action (menu,
+  `ctl` catalogue, French, tour, window test). `Cargo.toml` points at `path = "../fili-ui-tables"` (not committed, with
+  `Cargo.lock`): switch to the kit tag before release.
+- Fili Layout library 0.1.0 (`filigrane-os/fili-layout`, branch `lib`, PR #2, CI green, not merged on purpose: merging
+  tags v0.1.0): parse, styles, byte-preserving rewrite (`with_block_items`), `fili-layout check|json|html`.
+
+Left, in order:
+1. Tables move to the Fili Layout format: a leading `<!-- fili: cols=… merge=A2:C2 fill.yellow=A2,B2 -->` on the line
+   above the table (SPEC.md, "Keys of a table") instead of the trailing `<!-- fili-table merge=… yellow=… -->`; header is
+   row 1; keep other keys of that annotation untouched (unknown keys and styles kept). Change `parse`/`serialize` of
+   `FiliBlockTable.qml`, the block grouping of `doc.rs` (the annotation line belongs to the table block), the kit tests,
+   and the Carnet window test (its expected file content still has the trailing comment). Either in QML/`doc.rs` directly
+   or by using the `fili-layout` crate from the kit's Rust (the crate has no Qt, `default-features = false` drops comrak
+   and serde_json); the crate route is preferred if `doc.rs` already parses blocks in Rust.
+2. `make check` in the kit and in Carnet (long: run in the background), then Thomas tests Carnet live (`make dev`).
+3. Publish: merge fili-layout PR #2 (tags v0.1.0) if the kit uses the crate (else when convenient), kit 0.25.0 (push
+   `block-tables`, PR, CI tags), Carnet 0.5.0 on the kit tag, pin in the distribution (`apps/fili-notes/upstream`,
+   `libs/fili-ui/upstream`), README version/CPU/RAM.
+4. Later in Fili Layout: `inline`, C interface, front matter rewriting; then screen rendering of block keys in the
+   editor (spans, width, margin, padding, fill, border, float, pin, regions) as listed in SPEC.md, "Implementation".
+Also left: composing in Facteur with FiliBlockEditor, IMAP notes (P3).
