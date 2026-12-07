@@ -197,16 +197,4 @@ Also left: composing in Facteur with FiliBlockEditor, IMAP notes (P3).
 
 ## Next step: inserting media and things from the other applications
 
-Asked on 2026-12-07, after 0.7.0. Every insertion keeps a Markdown form Obsidian reads.
-
-1. Media: "/" menu entries Web Link, Image, Audio, Video, File; paste of an image or an address; files copied into the
-   attachments folder of the vault and written `![[name.ext]]`; images shown, audio and video as a card opening Baladeur
-   or Cinema (no playback in the note: software rendering).
-2. Applications:
-   - Agenda event: a link with its day and id; opens Agenda on the day (`fili-cal --goto`), selecting the event itself
-     needs a change in Agenda.
-   - Rolodex contact: the existing `[@Name](mailto:…|tel:…)` mention opens the card (`fili-contact lookup`, `--show`);
-     insert an e-mail, phone or postal address of a person.
-   - Conversations: a link to a conversation (`fili-im open`).
-   - Épreuve: a PDF, or one of its pages (`![[doc.pdf#page=3]]`).
-   - Cassette recordings: the audio card above. Facteur mails (`message:` links) and Casier files already work.
+Full plan: [plan-fili-notes-insert.md](plan-fili-notes-insert.md).
