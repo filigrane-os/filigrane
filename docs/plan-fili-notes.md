@@ -49,9 +49,9 @@ What it brings over a plain notes app:
 
 ## Rule that reconciles Notion and Obsidian
 
-A block exists only if it has a Markdown form that Obsidian reads. No columns, no canvas, no private format. One
-exception, for tables: merged cells and cell backgrounds go in an HTML comment under the table; other readers show the
-plain table.
+A block exists only if it has a Markdown form that Obsidian reads. No columns, no canvas, no private format. Presentation
+(widths, margins, backgrounds, merged table cells, floats) goes in Fili Layout annotations (`docs/fili-layout.md`),
+invisible to other readers.
 
 Blocks: paragraph, heading 1-3, bullet list item, numbered item, checkbox, quote, callout, code (language), divider,
 image/embed, table (later). Inline: bold, italic, strike, code, link, `[[wikilink]]`, `#tag`.

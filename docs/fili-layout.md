@@ -1,0 +1,229 @@
+# Fili Layout: presentation annotations for Markdown
+
+Status: draft 1 (2026-12-07), not implemented yet. To be reviewed before the first implementation.
+
+A Markdown document of Filigrane (a note of Carnet, a mail composed in Facteur, later a page of a layout application)
+carries its **content** in plain Markdown and its **presentation** in annotations that every other Markdown reader
+ignores. Removing every annotation loses no text: the document is only plainer.
+
+This file is the contract between the applications: what may be written, how a reader attaches it, what a reader that
+does not understand something must do. One reference implementation (Rust, no interface) reads it; one rendering in the
+kit `fili-ui` shows it; every application uses those two rather than its own reading.
+
+## Principles
+
+1. **Markdown first.** CommonMark, GitHub tables and Obsidian's conventions (`[[links]]`, `![[embeds]]`, callouts,
+   `==highlight==`, block ids `^id`, front matter). When Markdown or Obsidian has a native form for something, it is used and no
+   annotation is written: an image width is `![[photo.jpg|300]]`, not `width=300`.
+2. **Invisible elsewhere.** An annotation is an HTML comment or a front matter key: GitHub, Obsidian, Pandoc and any
+   CommonMark reader show the document without it.
+3. **Next to what it dresses.** A block's annotation sits on the line above it, so it moves with the block when the block
+   is cut and pasted in another editor. Nothing addresses a block from a distance ("the third paragraph").
+4. **A closed vocabulary, not CSS.** Few keys, named values (sizes, theme hues), no pixels, no hex colours, no selectors.
+   A key is added only when the screen and the paper can both honour it.
+5. **Kept when not understood.** An application that edits a document keeps every annotation it does not know, byte for
+   byte, attached to the same block. An unknown key or value is ignored for display, never dropped on save.
+6. **Additive.** A later version only adds keys and values. A change that would break readers takes another prefix
+   (`fili2:`), never a new meaning for an old key.
+
+## Where annotations go
+
+### Page: the front matter
+
+Settings of the whole document go under one key, `fili`, of the YAML front matter:
+
+```markdown
+---
+title: Quarterly report
+fili:
+  width: wide
+  page: a4
+  margin: l
+---
+```
+
+Obsidian shows `fili` as one property; other keys of the front matter are not Fili's and keep their meaning.
+
+### Block: a comment on the line above
+
+```markdown
+<!-- fili: float=right width=40% margin=0,0,m,m -->
+![[photo.jpg]]
+```
+
+- The comment starts with `<!-- fili:` and ends with `-->` on the same line.
+- It applies to the **next block** of the document: the next line that is not blank and not another annotation. Blank
+  lines between the comment and its block are allowed (another editor may add them); a writer puts none.
+- Several annotations in a row merge, left to right, the later key winning.
+- An annotation with no block after it (end of the document, end of a region) is kept and does nothing.
+- An annotation inside a list item or a quote applies to the block it precedes inside that container; it is indented or
+  prefixed (`> `) like that block.
+
+A block is what a CommonMark reader calls one: a paragraph, a heading, a list (an annotation above the first item
+applies to the whole list; above a later item, to that item), a quote or callout, a code block, a table, a divider, an
+image or embed alone on its line.
+
+### Region: several blocks together
+
+```markdown
+<!-- fili: begin columns=2 gap=l -->
+First column text.
+
+<!-- fili: break=column -->
+Second column text.
+<!-- fili: end -->
+```
+
+`begin` opens a region with the keys that follow it, `end` closes the innermost one. Regions nest. A reader that meets an
+`end` with no `begin` ignores it; a `begin` with no `end` runs to the end of the document. Outside Fili, the blocks of a
+region are just shown one after another.
+
+### Inline
+
+None in this version. Inline presentation uses Markdown (`**`, `_`, `~~`, `==`, links). A later version may add spans;
+it will not use HTML tags in the text.
+
+## Syntax
+
+```
+annotation = "<!--" ws "fili:" ws [ "begin" ws | "end" ] { pair ws } "-->"
+pair       = key "=" value
+key        = name { "." name }                     e.g. margin, margin.top, fill.yellow, x-fili-mail.quote
+name       = letter { letter | digit | "-" }
+value      = item { "," item }
+item       = token | '"' { char except '"' | '\"' } '"'
+token      = 1*( char except space, ",", '"', "=", and "-->" )
+```
+
+Keys are lowercase. Keys of a single application are prefixed `x-<program>.` (`x-fili-notes.collapsed=true`) and read
+only by it. A writer writes keys in the order of the vocabulary below, one space apart, then the extension keys.
+
+## Vocabulary
+
+### Sizes
+
+Spacing is named, relative to the body text size, so it means the same on a screen, on paper and at any zoom:
+
+| Name | `none` | `xs` | `s` | `m` | `l` | `xl` |
+|---|---|---|---|---|---|---|
+| Size | 0 | 0.25 em | 0.5 em | 1 em | 1.5 em | 2.5 em |
+
+### Colours
+
+The theme's hues by name: `gray`, `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `magenta`, plus `none`. The
+renderer picks the shade for the theme (dark, light, print), as `FiliChip` does.
+
+### Keys of a block or a region
+
+| Key | Values | Screen | Paper |
+|---|---|---|---|
+| `width` | `text` (default), `wide`, `full`, or `N%` of the text column | yes | yes |
+| `align` | `left`, `center`, `right`: where a narrower block sits | yes | yes |
+| `text` | `left`, `center`, `right`, `justify`: its lines | yes | yes |
+| `float` | `left`, `right`, `none`: the blocks after it run beside it | beside, see below | true wrap |
+| `margin` | 1, 2 or 4 sizes (all; vertical,horizontal; top,right,bottom,left) | yes | yes |
+| `margin.top` … `.left` | one size | yes | yes |
+| `padding` | as `margin`, inside the fill and border | yes | yes |
+| `fill` | a colour | yes | yes |
+| `border` | `none`, `thin`, `thick`, optionally `,`colour | yes | yes |
+| `radius` | `none`, `s`, `m` | yes | yes |
+| `pin` | `top`, `bottom`: stays visible while the document scrolls | yes | ignored |
+| `show` | `all` (default), `screen`, `print` | yes | yes |
+| `break` | `page`, `column`: starts on a new page or column | a rule | yes |
+| `keep` | `next` (same page as the next block), `whole` (not split) | ignored | yes |
+
+`float` on a screen: the blocks after a floating one are narrowed while they are beside it; a long paragraph stays narrow
+to its end instead of flowing back under the image. Paper output wraps the text truly.
+
+### Keys of a region only
+
+| Key | Values |
+|---|---|
+| `columns` | 1 to 4 (screens narrower than the columns stack them) |
+| `gap` | a size between columns |
+
+### Keys of a table
+
+Cells are named like a spreadsheet's: column letter, row number, the header being row 1 (`A1` is the first header cell,
+`B3` the second cell of the second body row). A range is `A2:C2`.
+
+| Key | Values |
+|---|---|
+| `cols` | widths of the columns, `N%` or `auto` each: `cols=40%,auto,auto` |
+| `merge` | ranges merged into one cell: `merge=A2:C2,D3:D5`. The text lives in the first cell; the others are empty in the Markdown |
+| `fill.<colour>` | cells or ranges with that background: `fill.yellow=A2:B2,C4` |
+
+A reference outside the table (the table lost rows in another editor) is ignored and dropped at the next save of the
+table by a Fili application. Rows and columns moved inside Fili carry their merges and fills with them.
+
+### Keys of the page (front matter `fili`)
+
+| Key | Values |
+|---|---|
+| `width` | `text` (default), `wide`, `full` |
+| `page` | `a4`, `a5`, `letter`, `legal` (paper only) |
+| `orientation` | `portrait`, `landscape` |
+| `margin` | 1, 2 or 4 of `s`, `m`, `l`, `xl` (paper margins) |
+| `header`, `footer` | a short text; `{page}`, `{pages}`, `{title}`, `{date}` are replaced |
+| `columns`, `gap` | as for a region, for the whole document |
+
+## Readers and writers
+
+Three levels; an application says which one it reaches in its documentation.
+
+1. **Keep**: edits Markdown without losing annotations (every Fili application that writes Markdown).
+2. **Screen**: shows the keys marked "screen" (Carnet, Facteur's composer).
+3. **Paper**: shows the keys marked "paper" (printing and PDF export, later the layout application).
+
+A writer:
+
+- writes an annotation only when something differs from the default, and removes it when it becomes empty;
+- never writes HTML in the content to obtain a presentation;
+- leaves the text of the blocks alone when only the presentation changes.
+
+A reader:
+
+- ignores keys and values it does not know, and a malformed annotation (it stays in the document as a comment);
+- clamps what it cannot honour (a `columns=4` on a narrow screen, a `float` in a table cell) without failing.
+
+## Example
+
+```markdown
+---
+title: Garden
+fili:
+  width: wide
+---
+
+# Garden
+
+<!-- fili: float=right width=35% margin=0,0,m,l radius=s -->
+![[pear-tree.jpg]]
+
+The pear tree was planted in March. It needs water every second day until June.
+
+<!-- fili: fill=yellow padding=m radius=s -->
+> [!note] Remember
+> Prune after the harvest.
+
+<!-- fili: cols=50%,auto merge=A4:B4 fill.green=A2:B2 -->
+| Plant          | Water  |
+| -------------- | ------ |
+| Pear           | 2 days |
+| Fig            | 4 days |
+| Rest in winter |        |
+```
+
+GitHub or Obsidian show the same note with the image above the paragraph, a plain callout and a plain table.
+
+## Implementation
+
+- Reading: a module of the kit `fili-ui` (`src/markdown/`, next to the block parser), giving each block its annotation as
+  a map of keys, and the page settings; round trip byte for byte for an unchanged document (as the block parser already
+  is). A command `fili-layout check FILE` reports malformed annotations and references outside a table.
+- Screen: `FiliBlockEditor` and `FiliBlockRow` honour the screen keys; tables first (merges, fills, widths), then width,
+  margin, padding, fill, border and float of any block, then `pin` and regions.
+- Paper: later, with the printing plan; a composition engine (Typst is the candidate, to be weighed) rather than the
+  editor's column of blocks.
+- Carnet's tables, not yet published, move from their trailing `<!-- fili-table … -->` comment to this format before
+  their first release.
