@@ -7,11 +7,13 @@
 // info TOPIC JSON                                         card requested on the standard input (`info network|traffic|power|monitor|mods`, see
 //                                                         info.rs and traffic.rs)
 // any line written in PIPE (fili-shell client, scripts), copied as is
+// An application killed for lack of memory is read from the system log (oom.rs) and reported with fili-incident.
 // Kernel events (netlink uevent) for the charger, airplane mode and network interfaces: nothing is polled
 // for them. Ends when the bar closes the output or dies.
 mod i18n;
 mod info;
 mod mods;
+mod oom;
 mod traffic;
 
 use i18n::{num, tr, trf, unit};
@@ -853,6 +855,7 @@ fn main() {
     let mut disk_watch = DiskWatch::default();
     let mut net = Net::default();
     let mut watch = Watch::new();
+    let mut memory_kills = oom::Watch::new();
     watch.ac();
     watch.indicators(true);
     stat("display", &info::display());
@@ -878,7 +881,10 @@ fn main() {
                 1 => temp.step(),
                 2 => disk(&mut disk_watch),
                 3 => net.step(),
-                _ => watch.step(),
+                _ => {
+                    watch.step();
+                    memory_kills.step();
+                }
             }
             *due = now + every[i];
         }

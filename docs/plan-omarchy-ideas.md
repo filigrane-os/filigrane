@@ -1,7 +1,7 @@
 # Plan: ideas taken from Omarchy
 
 Written 2026-12-07 from the Omarchy [4.5](https://omarchy.org/news/2026/11/omarchy-4-5) and
-[4.6](https://omarchy.org/news/2026/12/omarchy-4-6) announcements. Nothing below is started. Each step is independent.
+[4.6](https://omarchy.org/news/2026/12/omarchy-4-6) announcements. Steps 1 and 2 are done. Each step is independent.
 
 ## Done from the same source
 
@@ -12,7 +12,7 @@ Already in Filigrane before: captive Wi-Fi portal, battery health and cycles, di
 
 ## To do, in order
 
-### 1. Quiet notifications while a window is fullscreen
+### 1. Quiet notifications while a window is fullscreen (done)
 
 - Today: "do not disturb" is manual (`dnd` in `dotfiles/config/quickshell/FiliNotification.qml`).
 - First check how to detect it: `niri msg -j windows` (niri 26.04) has no fullscreen field. Look at `layout` (window size
@@ -23,7 +23,7 @@ Already in Filigrane before: captive Wi-Fi portal, battery health and cycles, di
 - No polling and no new daemon: follow the niri event stream the shell already uses, if it does.
 - Check: a test next to the notification tests, `tests/fili-shell/run.sh`, then a live try.
 
-### 2. Say when an application is killed for lack of memory
+### 2. Say when an application is killed for lack of memory (done)
 
 - Today: nothing found.
 - First check how Void reports it without systemd (kernel log permissions, `/proc/vmstat` `oom_kill` counter, cgroup

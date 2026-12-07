@@ -209,6 +209,10 @@ if want 'fili-region|fili-lang|SettingsRegion|FiliI18n'; then
 # The fili-region command and what fili-lang writes for the applications (language and region formats)
 "$ROOT/tests/fili-shell/check-fili-region.sh" || exit 1
 fi
+if want '^apps/(bar-stats|fili-incident)/|check-oom'; then
+# Applications killed for lack of memory: log reader of bar-stats, incident and notification
+"$ROOT/tests/fili-shell/check-oom.sh" || exit 1
+fi
 if want '^apps/bar-stats/|check-bar-stats-units|quickshell/i18n/'; then
 # Sizes and rates of bar-stats in the units of the region (octets in a French region), one unit per throughput card
 "$ROOT/tests/fili-shell/check-bar-stats-units.sh" || exit 1

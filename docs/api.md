@@ -104,6 +104,10 @@ an unknown key is refused, `when` is a number and `signature` 16 hexadecimal dig
 removed; nothing leaves the machine without the user's say. This works **without an assistant**: the notification offers
 *Copy* (the error, to the clipboard), *Report…* and *Ignore*.
 
+An application closed for lack of memory is an incident too (`kind` `oom`): `bar-stats` reads the kill of `earlyoom` or
+of the kernel in the system log and runs `fili-incident oom APP MIB`. It is not a bug of the application, so it is never
+offered as a GitHub report.
+
 ### Incident handlers
 
 A package that can *treat* an incident (the assistant) registers a handler, `shell/incident/<name>.toml` (or
