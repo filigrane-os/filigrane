@@ -80,7 +80,7 @@ no flexbox/grid and that the action is in the menu. Live test by the user, then 
 | Carnet (fili-notes) | the open note (title on top, properties left out like the export) | `markdown::export::print_page` |
 | Facteur (fili-mail) | the selected message: header block (From, To, Cc, Date, Subject), body HTML as the reader shows it (sanitised, remote pictures blocked unless allowed for this sender, `cid:` pictures embedded) or plain text in a `pre`; attachments listed by name | HTML built in Rust; later: whole thread |
 | Agenda (fili-cal) | the visible day/week as an agenda list, the month as a table grid | HTML table, no grid CSS |
-| Casier (fili-file) | the selected PDF, pictures, text files | `print_file` per file (the panel takes several files later) |
+| Casier (fili-file) | the selected PDF, pictures, text files | the whole selection as one job (`fili-print FILE...`) |
 | PhotoCraft | the flattened picture, fit to the page | PNG export then `print_file` |
 | Épreuve | the current document, through the panel (step 1) | |
 | Rolodex | a card or the list, when the application exists | |
