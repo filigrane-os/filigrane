@@ -1,6 +1,6 @@
 # Fili Layout: presentation annotations for Markdown
 
-Status: draft 2 (2026-12-07), not implemented yet. To be reviewed before the first implementation.
+Status: draft 3 (2026-12-07), not implemented yet. To be reviewed before the first implementation.
 
 A Markdown document of Filigrane (a note of Carnet, a mail composed in Facteur, later a page of a layout application)
 carries its **content** in plain Markdown and its **presentation** in annotations that every other Markdown reader
@@ -97,9 +97,10 @@ The harvest is <!--fili: color=red-->late this year<!--/fili--> and the figs are
 ## Syntax
 
 ```
-annotation = "<!--" ws "fili:" ws [ "begin" ws | "end" ] { pair ws } "-->"
-span-open  = "<!--fili:" ws { pair ws } "-->"
+annotation = "<!--" ws "fili:" ws [ "begin" ws | "end" ] { ( style | pair ) ws } "-->"
+span-open  = "<!--fili:" ws { ( style | pair ) ws } "-->"
 span-close = "<!--/fili-->"
+style      = "." name                              a named style: .late, .boxed
 pair       = key "=" value
 key        = name { "." name }                     e.g. margin, margin.top, fill.yellow, fill.#ffcc00, x-fili-mail.quote
 name       = ( letter | "#" ) { letter | digit | "-" }
@@ -110,6 +111,49 @@ token      = 1*( char except space, ",", '"', "=", and "-->" )
 
 Keys are lowercase. Keys of a single application are prefixed `x-<program>.` (`x-fili-notes.collapsed=true`) and read
 only by it. A writer writes keys in the order of the vocabulary below, one space apart, then the extension keys.
+
+## Styles
+
+A style is a name for a set of keys, so that the source says `.late` instead of repeating `color=red weight=bold` at
+every place, and changing the style once changes every place (the styles of a word processor):
+
+```markdown
+The apple tree is <!--fili: .late-->behind<!--/fili--> this year.
+
+<!-- fili: .boxed -->
+> [!note] Remember
+```
+
+- **Use**: `.name` among the keys of an annotation or a span; several styles apply left to right
+  (`.boxed .wide`), and keys written beside them win (`.late size=l`).
+- **Definition**: under `fili.define` in a front matter, a style being a map of keys of the vocabulary; `base` names one
+  other style it starts from (one level: a base has no base of its own).
+
+  ```yaml
+  fili:
+    styles: "[[Styles]]"
+    define:
+      late: { color: red, weight: bold }
+      boxed: { fill: yellow, padding: m, radius: s }
+      warning: { base: boxed, fill: "#ffd6cc" }
+  ```
+
+- **Shared style sheet**: `fili.styles` links one or more notes (an Obsidian link, so it follows the vault when it moves)
+  whose own `fili.define` is read. A style sheet is an ordinary note: its body may show and explain the styles.
+- **Order**, the first one that defines a key winning: the keys written on the element, its styles (the document's
+  `fili.define`, then the style sheets in their order, then the built-in styles), the defaults.
+- **Built-in styles**, always known, defined by the renderer for the theme: `important`, `muted`, `boxed`, `quiet`
+  (no margins), `caption`. A document or a style sheet may redefine them.
+- **Missing style**: ignored; the text shows as if the style were not there. Content never depends on a style.
+- **Names**: lowercase letters, digits and `-`, starting with a letter; `x-<program>-…` for styles an application keeps
+  for itself.
+- **Not CSS**: no selectors, no cascade between elements, no style applying by itself to every heading or table. A style
+  only acts where `.name` is written (block, region, table, span), with the keys allowed there.
+- **Self-contained copy**: a document that uses a shared style sheet loses those looks when copied alone elsewhere (its
+  text is untouched). `fili-layout inline FILE` copies the styles it uses into its own `fili.define`.
+- **Interfaces** offer the styles first (a "Style" menu listing the styles known to the document, and "New Style from
+  Selection"); direct keys stay possible for a one-off.
+- **HTML export**: a style becomes a CSS class (`fili-late`), its keys the rules of that class.
 
 ## Vocabulary
 
@@ -188,6 +232,8 @@ table by a Fili application. Rows and columns moved inside Fili carry their merg
 | `margin` | 1, 2 or 4 of `s`, `m`, `l`, `xl` (paper margins) |
 | `header`, `footer` | a short text; `{page}`, `{pages}`, `{title}`, `{date}` are replaced |
 | `columns`, `gap` | as for a region, for the whole document |
+| `styles` | links to style sheets (see Styles) |
+| `define` | the styles of this document (see Styles) |
 
 ## Readers and writers
 
@@ -215,6 +261,8 @@ A reader:
 title: Garden
 fili:
   width: wide
+  define:
+    late: { color: red, weight: bold }
 ---
 
 # Garden
@@ -222,9 +270,9 @@ fili:
 <!-- fili: float=right width=35% margin=0,0,m,l radius=s -->
 ![[pear-tree.jpg]]
 
-The pear tree was planted in March. It needs water every second day until June.
+The pear tree was planted <!--fili: .late-->late<!--/fili-->, in March. It needs water every second day until June.
 
-<!-- fili: fill=yellow padding=m radius=s -->
+<!-- fili: .boxed -->
 > [!note] Remember
 > Prune after the harvest.
 
@@ -236,7 +284,7 @@ The pear tree was planted in March. It needs water every second day until June.
 | Rest in winter |        |
 ```
 
-GitHub or Obsidian show the same note with the image above the paragraph, a plain callout and a plain table.
+GitHub or Obsidian show the same note with the image above the paragraph, a plain word, a plain callout and a plain table.
 
 ## Implementation
 
