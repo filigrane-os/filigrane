@@ -11,7 +11,7 @@ It is not a Void fork: the distribution stays downstream of Void (same mirrors, 
 | Layers | distribution (root) → hardware (`hardware/<machine>`) → personal (`users/<login>`, never in the ISO) |
 | xbps repository (`build-repo.sh`) | `fili-<app>`: one package per tool in `apps/`, already built, no cargo needed (version from `Cargo.toml`, revision `_N` = commits touching `apps/<app>`, so every change to a tool is an update; dependencies in `apps/<app>/package.env`). `fili-apps`: meta-package depending on all of them. `fili-<list>`: one meta-package per `packages/<list>.txt` |
 | `fili-niri` (`niri/`) | niri with the Filigrane patch, replacing Void's `niri` until niri fixes [#2691](https://github.com/niri-wm/niri/issues/2691): rebuilt every day from Void's template by `.github/workflows/niri.yml`, with alerts (see `niri/README.md`) |
-| ISO (`build-iso.sh`) | Void console live system (`void-mklive`) with the xbps repository, a generic copy of the git repository and the `fili-install` installer |
+| ISO (`build-iso.sh`) | Live system (`void-mklive`): the Filigrane desktop itself (default, `ISO_KIND=desktop`) or a Void console (`ISO_KIND=console`), with the xbps repository, a generic copy of the git repository and the `fili-install` installer |
 
 Philosophy (see `AGENTS.md`): the OS leaves RAM and CPU to the browser, agents and containers. Native Void packages come first, with no unnecessary daemon, no Electron, JVM or resident Node. Home-made tools are Rust binaries. `budget` measures how well this rule is kept.
 
@@ -20,19 +20,26 @@ Philosophy (see `AGENTS.md`): the OS leaves RAM and CPU to the browser, agents a
 ```
 distro/build-repo.sh              # no root: distro/out/repo (unsigned packages)
 distro/build-repo.sh --app fili-file   # a single tool, no meta-packages (cargo cache kept in FILI_TARGET_DIR)
-sudo distro/build-iso.sh          # root (void-mklive mounts and chroots): distro/out/fili-live-x86_64-<date>.iso
+sudo distro/build-iso.sh          # root (void-mklive mounts and chroots): distro/out/fili-live-desktop-x86_64-<date>.iso
+sudo ISO_KIND=console distro/build-iso.sh   # console only, smaller
 ```
 
-In CI (`.github/workflows/distro.yml`, branch `distro` or manual run): built in a privileged Void container, then the ISO is booted in QEMU up to the login prompt and kept for 7 days as an artifact.
+Instead of building the repository, the published one can be downloaded into `distro/out/repo` (`gh release download repo -D distro/out/repo`).
+
+In CI (`.github/workflows/distro.yml`, on `main` or a manual run with the kind of ISO): the published repository is downloaded (or built with `build_repo`), the ISO is built in a privileged Void container, then booted in QEMU. The desktop ISO must reach the niri session: a probe of `SERIAL=1` builds reports it on the serial port, and a screenshot (`screen.png`) is kept with the ISO for 7 days as an artifact.
+
+## The desktop live system
+
+`distro/live/postsetup.sh` runs inside the image (`mklive.sh -x`): it creates the live user (`anon`) and runs `bootstrap.sh` in a chroot with `IMAGE=1`, which configures the image exactly like an installed machine (services, autologin into niri, dotfiles, fili-shell, applications) without installing packages or touching the build machine (no sysctl, no firewall load). The packages are the meta-packages of a physical machine (`fili-base`, `fili-desktop`, `fili-baremetal`, the free Intel and AMD GPU drivers), `fili-niri`, `fili-apps`, Chromium and the shell tools of `dev.txt` (no compilers). Microcode and NVIDIA drivers need the nonfree repository and are left to the installation. Nothing is saved: the session lives in RAM. The password of `anon` and `root` is `voidlinux` (void-mklive), `sudo` asks for none.
 
 ## Installing from the ISO
 
-Boot the ISO (the `anon` session opens automatically), connect the network, then run `fili-install`. The installer asks for the disk, the user and the machine name, then runs `install-void.sh`, which erases the whole disk and asks you to type its path to confirm. Then `bootstrap.sh --user-layer none` runs in the chroot and installs `fili-apps` from the embedded repository.
+Boot the ISO (the `anon` session opens automatically, into niri for the desktop ISO), connect the network (the network menu of the bar, or a cable), then open **Install Filigrane** in the launcher, or run `fili-install`. The installer asks for the disk, the user and the machine name, then runs `install-void.sh`, which erases the whole disk and asks you to type its path to confirm. Then `bootstrap.sh --user-layer none` runs in the chroot and installs `fili-apps` from the embedded repository.
 
 ## Limits of the prototype
 
 - **Network required**: only the distribution's own packages are on the ISO; the ~650 Void packages are downloaded during installation.
-- **Console live system**: no niri session to try before installing.
+- **Desktop live system untested on real hardware**: CI only boots it in QEMU (virtio GPU, software rendering).
 - **No published repository**: the repository is neither hosted nor signed (it would need an `XBPS_PRIVKEY` CI secret and hosting, for example GitHub Pages). Updates therefore go through `git pull` then `./bootstrap.sh`, not yet through `xbps-install -Su`.
 - **Unused meta-packages**: `bootstrap.sh` still installs the lists one by one. The `fili-*` meta-packages are ready for the day the repository is published.
 - **Repository copy without git history**: to follow updates, clone `DISTRO_GIT` instead.

@@ -6,7 +6,7 @@ There are three ways in:
 
 | Starting point | Method |
 |---|---|
-| Filigrane live ISO | `fili-install` (see [distro/README.md](../distro/README.md)) |
+| Filigrane live ISO | try the desktop, then **Install Filigrane** in the launcher or `fili-install` (see [distro/README.md](../distro/README.md)) |
 | Void Linux live ISO | `install-void.sh` |
 | Void Linux already installed | `bootstrap.sh` |
 
