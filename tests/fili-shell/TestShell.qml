@@ -844,6 +844,8 @@ ShellRoot {
                 // Profiles: state of the connected screens, update after an applied change, removal
                 d.readProfiles('{"state":"changed","profiles":[{"file":"a.conf","screens":["T A-1","T B-1"],"current":true}]}');
                 ok(d.profileState === "changed" && d.profiles.length === 1, "fili-settings display: profile state read", d.profileState);
+                const mm = d.miniature([{ x: -1000, y: 0, w: 1000, h: 500 }, { x: 0, y: 0, w: 1000, h: 500 }], 400, 50);
+                ok(mm.w === 200 && mm.h === 50 && mm.rects[0].x === 0 && mm.rects[1].x === 100 && mm.rects[1].w === 100, "fili-settings display: saved layout scaled to its box", JSON.stringify(mm));
                 FiliTheme.ran = [];
                 d.updateProfile();
                 ok(FiliTheme.ran[0] === d.saveTool + " update", "fili-settings display: an applied change updates the profile", JSON.stringify(FiliTheme.ran));

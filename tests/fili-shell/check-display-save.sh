@@ -14,7 +14,7 @@ outputs() {
     cat >"$tmp/outputs.json" <<J
 {"A-1": {"name": "A-1", "make": "Maker", "model": "Panel", "serial": "S1", "current_mode": 0,
   "modes": [{"width": 1920, "height": 1080, "refresh_rate": 60000}],
-  "logical": {"x": 0, "y": 0, "scale": $1, "transform": "Normal"}}}
+  "logical": {"x": 0, "y": 0, "width": 1920, "height": 1080, "scale": $1, "transform": "Normal"}}}
 J
 }
 run() { HOME="$tmp/home" PATH="$tmp/bin:$PATH" python3 -I "$tool" "$@"; }
@@ -41,6 +41,14 @@ printf 'profile desk {\n    output "Maker Panel S1" position 0,0\n}\n' >"$tmp/ho
 run >/dev/null
 expect "$(field 'd["state"] + " " + d["manual"]')" "manual 10-desk.conf" "hand-written profile read first"
 expect "$(field '[p["manual"] for p in d["profiles"]]')" "[True, False]" "hand-written file marked"
+expect "$(field '[(l["name"], [(s["label"], s["x"], s["w"], s["h"]) for s in l["screens"]]) for l in d["profiles"][0]["layouts"]]')" \
+    "[('desk', [('Panel', 0, 1920, 1080)])]" "layout of a line without a mode"
+expect "$(field '[(l["name"], [(s["serial"], s["w"], s["h"]) for s in l["screens"]]) for l in d["profiles"][1]["layouts"]]')" \
+    "[('', [('S1', $(field 'd["profiles"][1]["layouts"][0]["screens"][0]["w"]'), $(field 'd["profiles"][1]["layouts"][0]["screens"][0]["h"]'))])]" "layout of a saved profile"
+printf 'profile desk {\n    output eDP-9 disable\n    output "A B SERIAL12345" mode 2560x1440@60 position 100,0 scale 2 transform 90\n}\n' >"$tmp/home/.config/kanshi/profiles.d/05-turned.conf"
+expect "$(field '[(s["serial"], s["x"], s["w"], s["h"]) for s in d["profiles"][0]["layouts"][0]["screens"]]')" \
+    "[('12345', 100, 720, 1280)]" "mode, scale, rotation and a disabled screen"
+rm "$tmp/home/.config/kanshi/profiles.d/05-turned.conf"
 run remove 10-desk.conf 2>/dev/null && { echo "check-display-save: removed a hand-written file" >&2; exit 1; }
 printf 'profile other {\n    output eDP-9 disable\n}\n' >"$tmp/home/.config/kanshi/profiles.d/10-desk.conf"
 expect "$(field 'd["state"]')" saved "a hand-written profile for other screens"

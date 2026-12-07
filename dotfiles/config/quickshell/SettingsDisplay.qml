@@ -11,7 +11,7 @@
 // drives shows a message (turn another one off first). "Save" writes the kanshi
 // profile (display-save), re-applied whenever a display is plugged in. The page says whether the connected screens have
 // one; an existing profile follows what is applied and kept, a new set of screens is only saved by the button. Saved
-// profiles are listed and can be moved to the trash; a file written by hand is only listed, and the page says when it is
+// profiles are listed, each with a drawing of its layout, and can be moved to the trash; a file written by hand is only listed, and the page says when it is
 // the one that applies to these screens. Workspaces and applications per display have
 // their own page (SettingsWorkspaces). Brightness, appearance and night light stay in
 // the fili-panel (DisplayPanel): they are frequent, instant and reversible.
@@ -311,6 +311,16 @@ ColumnLayout {
         const r = rect(o);
         move(o, side === "left" ? q.x - r.w : side === "right" ? q.x + q.w : q.x,
             side === "up" ? q.y - r.h : side === "down" ? q.y + q.h : q.y);
+    }
+    // A saved layout scaled to fit a box: the rectangles to draw, and the size they take
+    function miniature(screens, maxW, maxH) {
+        if (!screens.length)
+            return { w: 0, h: 0, rects: [] };
+        const x = Math.min(...screens.map(s => s.x)), y = Math.min(...screens.map(s => s.y));
+        const w = Math.max(...screens.map(s => s.x + s.w)) - x, h = Math.max(...screens.map(s => s.y + s.h)) - y;
+        const k = Math.min(maxW / w, maxH / h);
+        return { w: w * k, h: h * k, rects: screens.map(s => ({ label: s.label, serial: s.serial,
+            x: (s.x - x) * k, y: (s.y - y) * k, w: s.w * k, h: s.h * k })) };
     }
     // Stages a position (nothing moves until Apply)
     function move(o, x, y) {
@@ -719,23 +729,93 @@ ColumnLayout {
     }
     Repeater {
         model: view.profiles
-        RowLayout {
+        ColumnLayout {
             id: saved
             required property var modelData
             Layout.fillWidth: true
-            spacing: FiliTheme.space2
-            Text {
+            spacing: FiliTheme.space1
+            RowLayout {
                 Layout.fillWidth: true
-                elide: Text.ElideRight
-                text: (saved.modelData.manual ? saved.modelData.file : saved.modelData.screens.join(" + ")) + (saved.modelData.current ? " · " + FiliI18n.tr("connected now") : "")
-                color: saved.modelData.current ? FiliTheme.brume : FiliTheme.brume2
-                font { family: FiliTheme.font; pixelSize: FiliTheme.size }
+                spacing: FiliTheme.space2
+                Text {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    text: (saved.modelData.manual ? saved.modelData.file : saved.modelData.screens.join(" + ")) + (saved.modelData.current ? " · " + FiliI18n.tr("connected now") : "")
+                    color: saved.modelData.current ? FiliTheme.brume : FiliTheme.brume2
+                    font { family: FiliTheme.font; pixelSize: FiliTheme.size }
+                }
+                PanelChips {
+                    visible: !saved.modelData.manual
+                    Layout.fillWidth: false
+                    model: [{ label: FiliI18n.tr("Remove"), value: saved.modelData.file }]
+                    onPicked: v => view.removeProfile(v)
+                }
             }
-            PanelChips {
-                visible: !saved.modelData.manual
-                Layout.fillWidth: false
-                model: [{ label: FiliI18n.tr("Remove"), value: saved.modelData.file }]
-                onPicked: v => view.removeProfile(v)
+            // One drawing per profile of the file (a hand-written one may hold several, then each is named)
+            Flow {
+                id: drawings
+                Layout.fillWidth: true
+                spacing: FiliTheme.space3
+                Repeater {
+                    model: saved.modelData.layouts ?? []
+                    Column {
+                        id: drawing
+                        required property var modelData
+                        readonly property var map: view.miniature(modelData.screens, drawings.width, 64)
+                        spacing: FiliTheme.space1
+                        Item {
+                            width: drawing.map.w
+                            height: drawing.map.h
+                            Repeater {
+                                model: drawing.map.rects
+                                Rectangle {
+                                    id: mini
+                                    required property var modelData
+                                    objectName: "profile-screen"
+                                    x: modelData.x
+                                    y: modelData.y
+                                    width: modelData.w
+                                    height: modelData.h
+                                    radius: FiliTheme.radius
+                                    color: "transparent"
+                                    border.color: FiliTheme.ardoise
+                                    border.width: FiliTheme.borderWidth
+                                    clip: true
+                                    Column {
+                                        anchors.centerIn: parent
+                                        width: parent.width - FiliTheme.space1
+                                        Text {
+                                            width: parent.width
+                                            horizontalAlignment: Text.AlignHCenter
+                                            elide: Text.ElideRight
+                                            text: mini.modelData.label
+                                            color: FiliTheme.brume2
+                                            font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+                                        }
+                                        // Identical models are told apart by the end of their serial number
+                                        Text {
+                                            visible: text !== "" && mini.height >= 2 * implicitHeight + FiliTheme.space1
+                                            width: parent.width
+                                            horizontalAlignment: Text.AlignHCenter
+                                            elide: Text.ElideRight
+                                            text: mini.modelData.serial ?? ""
+                                            color: FiliTheme.ardoise
+                                            font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text {
+                            visible: text !== ""
+                            width: Math.max(drawing.map.w, 1)
+                            elide: Text.ElideRight
+                            text: drawing.modelData.name
+                            color: FiliTheme.ardoise
+                            font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+                        }
+                    }
+                }
             }
         }
     }

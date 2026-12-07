@@ -8,7 +8,8 @@ the displays panel (Mod+P), then display-save (Mod+Ctrl+P).
 
 update       only rewrite the profile of these screens when there is one and it differs (silent)
 status       JSON for the settings page: {"state": "saved" | "changed" | "unsaved" | "manual", "manual": FILE,
-             "profiles": [{"file", "screens", "current", "manual"}]}
+             "profiles": [{"file", "screens", "current", "manual", "layouts": [{"name", "screens": [{"label",
+             "serial", "x", "y", "w", "h"}]}]}]} (layouts: where each profile puts its screens, to draw it)
 remove FILE  move a profile written by this tool to the trash
 
 A file of profiles.d written by hand is never changed or removed. kanshi takes the first profile that matches, in the
@@ -115,6 +116,33 @@ def matches(block, outputs):
     return not left
 
 
+def layout(block, outputs):
+    """Where a profile puts its screens, in logical pixels; disabled ones are left out."""
+    placed = []
+    for quoted, bare, rest in re.findall(r'(?m)^\s*output\s+(?:"([^"]+)"|(\S+))(.*)$', block):
+        crit = quoted or bare
+        if re.search(r"\bdisable\b", rest):
+            continue
+        words = crit.split(" ")
+        found = next((o for o in outputs if crit in (criteria(o), o["name"]) and o["logical"]), None)
+        mode = re.search(r"\bmode\s+(?:--custom\s+)?(\d+)x(\d+)", rest)
+        scale = re.search(r"\bscale\s+([\d.]+)", rest)
+        if mode:
+            factor = float(scale[1]) if scale else 1.0
+            w, h = (round(int(v) / (factor or 1.0)) for v in mode.groups())
+            if re.search(r"\btransform\s+(?:flipped-)?(90|270)\b", rest):
+                w, h = h, w
+        else:
+            # No mode: the size it has now if it is plugged in, else a common one
+            w, h = (found["logical"]["width"], found["logical"]["height"]) if found else (1920, 1080)
+        at = re.search(r"\bposition\s+(-?\d+),(-?\d+)", rest)
+        x, y = (int(at[1]), int(at[2])) if at else (max((p["x"] + p["w"] for p in placed), default=0), 0)
+        serial = words[-1] if len(words) > 2 and words[-1] != "Unknown" else ""
+        model = words[-2] if len(words) > 2 and words[-2] != "Unknown" else screen_label(crit)
+        placed.append({"label": model, "serial": serial[-5:], "x": x, "y": y, "w": w, "h": h})
+    return placed
+
+
 def saved_files():
     for name in sorted(os.listdir(DIR)) if os.path.isdir(DIR) else []:
         text = read(os.path.join(DIR, name)) if name.endswith(".conf") else None
@@ -130,8 +158,11 @@ def status():
     for name, text in saved_files():
         hand = not generated(name, text)
         screens = re.findall(r'(?m)^\s*output "([^"]+)"', text)
-        profiles.append({"file": name, "screens": [screen_label(c) for c in screens], "current": name == mine, "manual": hand})
-        blocks = re.findall(r"(?ms)^\s*profile\b[^{]*\{(.*?)^\s*\}", text)
+        named = re.findall(r'(?ms)^\s*profile\b[ \t]*"?([^"{\n]*?)"?[ \t]*\{(.*?)^\s*\}', text)
+        blocks = [b for _, b in named]
+        profiles.append({"file": name, "screens": [screen_label(c) for c in screens], "current": name == mine, "manual": hand,
+                         # A generated name only repeats the screens
+                         "layouts": [{"name": n if hand else "", "screens": layout(b, outputs)} for n, b in named]})
         # Only a file that kanshi reads before ours wins over it
         if hand and not manual and (saved is None or name <= mine) and any(matches(b, outputs) for b in blocks):
             manual = name
