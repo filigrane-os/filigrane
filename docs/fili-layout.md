@@ -1,6 +1,6 @@
 # Fili Layout: presentation annotations for Markdown
 
-Status: draft 1 (2026-12-07), not implemented yet. To be reviewed before the first implementation.
+Status: draft 2 (2026-12-07), not implemented yet. To be reviewed before the first implementation.
 
 A Markdown document of Filigrane (a note of Carnet, a mail composed in Facteur, later a page of a layout application)
 carries its **content** in plain Markdown and its **presentation** in annotations that every other Markdown reader
@@ -19,7 +19,7 @@ kit `fili-ui` shows it; every application uses those two rather than its own rea
    CommonMark reader show the document without it.
 3. **Next to what it dresses.** A block's annotation sits on the line above it, so it moves with the block when the block
    is cut and pasted in another editor. Nothing addresses a block from a distance ("the third paragraph").
-4. **A closed vocabulary, not CSS.** Few keys, named values (sizes, theme hues), no pixels, no hex colours, no selectors.
+4. **A closed vocabulary, not CSS.** Few keys, named values (sizes, theme hues or exact colours), no pixels, no selectors.
    A key is added only when the screen and the paper can both honour it.
 5. **Kept when not understood.** An application that edits a document keeps every annotation it does not know, byte for
    byte, attached to the same block. An unknown key or value is ignored for display, never dropped on save.
@@ -80,16 +80,29 @@ region are just shown one after another.
 
 ### Inline
 
-None in this version. Inline presentation uses Markdown (`**`, `_`, `~~`, `==`, links). A later version may add spans;
-it will not use HTML tags in the text.
+Bold, italic, strike, code, highlight and links stay Markdown (`**`, `_`, `~~`, `` ` ``, `==`, `[]()`). Colour, and
+anything Markdown cannot say, wraps the text between two inline comments:
+
+```markdown
+The harvest is <!--fili: color=red-->late this year<!--/fili--> and the figs are <!--fili: fill=yellow-->ready<!--/fili-->.
+```
+
+- `<!--fili: …-->` opens a span, `<!--/fili-->` closes the innermost one; spans nest, and stay inside one block (an
+  unclosed span ends with its block).
+- Keys of a span: `color` (text), `fill` (background), `font` (`serif`, `sans`, `mono`), `size` (`xs` to `xl`, see
+  Sizes), `weight` (`light`, `normal`, `medium`, `bold`), `x-<program>.…`.
+- Other readers hide the comments and show the text as it is. A writer never cuts a Markdown mark in two with a span
+  (`**a <!--fili: color=red-->b**<!--/fili-->` is not written: the span closes before `**`).
 
 ## Syntax
 
 ```
 annotation = "<!--" ws "fili:" ws [ "begin" ws | "end" ] { pair ws } "-->"
+span-open  = "<!--fili:" ws { pair ws } "-->"
+span-close = "<!--/fili-->"
 pair       = key "=" value
-key        = name { "." name }                     e.g. margin, margin.top, fill.yellow, x-fili-mail.quote
-name       = letter { letter | digit | "-" }
+key        = name { "." name }                     e.g. margin, margin.top, fill.yellow, fill.#ffcc00, x-fili-mail.quote
+name       = ( letter | "#" ) { letter | digit | "-" }
 value      = item { "," item }
 item       = token | '"' { char except '"' | '\"' } '"'
 token      = 1*( char except space, ",", '"', "=", and "-->" )
@@ -110,8 +123,15 @@ Spacing is named, relative to the body text size, so it means the same on a scre
 
 ### Colours
 
-The theme's hues by name: `gray`, `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `magenta`, plus `none`. The
-renderer picks the shade for the theme (dark, light, print), as `FiliChip` does.
+A colour is either:
+
+- a **hue** of the theme by name: `gray`, `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `magenta`; the renderer
+  picks the shade for the theme (dark, light, print), as `FiliChip` does, so it stays readable everywhere;
+- an **exact colour** `#rrggbb` (or `#rrggbbaa`), shown as written in every theme;
+- `none`.
+
+Interfaces offer the hues first and an exact colour after them. A renderer may raise the contrast of an exact text colour
+that would be unreadable on the background (it never changes what is written).
 
 ### Keys of a block or a region
 
@@ -131,9 +151,11 @@ renderer picks the shade for the theme (dark, light, print), as `FiliChip` does.
 | `show` | `all` (default), `screen`, `print` | yes | yes |
 | `break` | `page`, `column`: starts on a new page or column | a rule | yes |
 | `keep` | `next` (same page as the next block), `whole` (not split) | ignored | yes |
+| `clear` | `left`, `right`, `both`: starts below the floats of that side | yes | yes |
 
-`float` on a screen: the blocks after a floating one are narrowed while they are beside it; a long paragraph stays narrow
-to its end instead of flowing back under the image. Paper output wraps the text truly.
+`float` works as on the web, on a screen as on paper: the floating block sits on its side, the lines of the blocks
+after it run beside it and, once past its bottom, go back to the full width, in the middle of a paragraph if need be.
+`float=none` on a block (or `clear` on a later one: `clear=left|right|both`) makes it start below the floats.
 
 ### Keys of a region only
 
@@ -151,7 +173,7 @@ Cells are named like a spreadsheet's: column letter, row number, the header bein
 |---|---|
 | `cols` | widths of the columns, `N%` or `auto` each: `cols=40%,auto,auto` |
 | `merge` | ranges merged into one cell: `merge=A2:C2,D3:D5`. The text lives in the first cell; the others are empty in the Markdown |
-| `fill.<colour>` | cells or ranges with that background: `fill.yellow=A2:B2,C4` |
+| `fill.<colour>` | cells or ranges with that background: `fill.yellow=A2:B2,C4`, `fill.#ffcc00=D2` |
 
 A reference outside the table (the table lost rows in another editor) is ignored and dropped at the next save of the
 table by a Fili application. Rows and columns moved inside Fili carry their merges and fills with them.
@@ -218,11 +240,14 @@ GitHub or Obsidian show the same note with the image above the paragraph, a plai
 
 ## Implementation
 
-- Reading: a module of the kit `fili-ui` (`src/markdown/`, next to the block parser), giving each block its annotation as
-  a map of keys, and the page settings; round trip byte for byte for an unchanged document (as the block parser already
-  is). A command `fili-layout check FILE` reports malformed annotations and references outside a table.
-- Screen: `FiliBlockEditor` and `FiliBlockRow` honour the screen keys; tables first (merges, fills, widths), then width,
-  margin, padding, fill, border and float of any block, then `pin` and regions.
+- Reading and writing: a library of its own, `fili-layout` (Rust, no interface, no Qt), usable by any program: blocks with
+  their annotations and spans, page settings, round trip byte for byte for an unchanged document. It comes with a command
+  (`fili-layout check FILE` for malformed annotations and references outside a table, `fili-layout html FILE` for an
+  HTML page with its CSS, `fili-layout json FILE` for the parsed document) and a C interface for programs not in Rust.
+  This specification lives in its repository.
+- Screen: the kit `fili-ui` uses the library and its editor (`FiliBlockEditor`, `FiliBlockRow`) honours the screen keys;
+  tables first (merges, fills, widths), then spans, then width, margin, padding, fill, border, then float (each line of
+  the blocks beside a float laid out to the free width, with Qt's per-line layout), then `pin` and regions.
 - Paper: later, with the printing plan; a composition engine (Typst is the candidate, to be weighed) rather than the
   editor's column of blocks.
 - Carnet's tables, not yet published, move from their trailing `<!-- fili-table … -->` comment to this format before
