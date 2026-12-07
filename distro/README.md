@@ -36,6 +36,10 @@ In CI (`.github/workflows/distro.yml`, on `main` or a manual run with the kind o
 
 Boot the ISO (the `anon` session opens automatically, into niri for the desktop ISO), connect the network (the network menu of the bar, or a cable), then open **Install Filigrane** in the launcher, or run `fili-install`. The installer asks for the disk, the user and the machine name, then runs `install-void.sh`, which erases the whole disk and asks you to type its path to confirm. Then `bootstrap.sh --user-layer none` runs in the chroot and installs `fili-apps` from the embedded repository.
 
+## Trying it in a virtual machine
+
+`scripts/try-iso.sh --fetch` downloads the ISO of the last successful CI run, `scripts/try-iso.sh` boots it in QEMU with a window (UEFI, 4 GiB, a 30 GB virtual disk seen as `/dev/vda` by the installer), and `scripts/try-iso.sh --disk` boots the installed system. `--fresh` starts again from an empty disk. Needs `qemu-system-amd64`, `edk2-ovmf` and the `kvm` group.
+
 ## Limits of the prototype
 
 - **Network required**: only the distribution's own packages are on the ISO; the ~650 Void packages are downloaded during installation.
