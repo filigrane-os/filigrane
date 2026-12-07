@@ -90,9 +90,15 @@ Not concerned: Aéroport, Baladeur, Cassette, Cinema, Conversations (a conversat
 ## Order and releases
 
 1. Épreuve panel + HTML layout: done, fili-preview v1.6.0 (2026-12-06).
-2. `fili-print` + section of `docs/api.md`: done; kit helper and stylesheet (kit release): to do.
-3. Carnet, then Facteur, then Agenda, Casier, PhotoCraft (one release each, live test first, pins bumped by the PRs
-   « Pin <app> to <tag> »).
+2. `fili-print` + section of `docs/api.md`: done; kit helper and stylesheet: done, fili-ui v0.23.0 (2026-12-06).
+3. Applications (pins bumped by the PRs « Pin <app> to <tag> »; the last three were released without a live test, at
+   the user's request):
+   - Carnet v0.3.0: done (2026-12-06), tested live.
+   - Facteur v1.16.0: done (2026-12-07): the open message (header, body, attachments listed); whole thread not yet.
+   - Agenda v0.5.0: done (2026-12-07): the view shown (month table or agenda list).
+   - Casier v1.27.0: done (2026-12-07): the selected files, one panel each, 8 at most, folders skipped.
+   - PhotoCraft: to do. It has no tag, package or pin yet and depends on the kit by a local path; wire printing when
+     its first version is published.
 
 ## Risks
 
