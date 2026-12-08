@@ -1375,6 +1375,37 @@ ShellRoot {
                 FiliSettings.close();
             },
             // fili-settings Bar: modules of the manifests, switch, move up / down and to the other side by fili-bar
+            // Settings > Notifications: per application, shown or not and which sound
+            () => {
+                FiliSound.read('[sound]\ndefault = "bell"\n[apps."Facteur"]\nsound = "drop"\n[apps."Bavard"]\nenabled = false\n');
+                ok(FiliSound.soundOf("Facteur") === "drop" && FiliSound.soundOf("Other") === "bell" && FiliSound.soundOf("niri") === "none"
+                    && !FiliSound.enabledFor("Bavard") && FiliSound.enabledFor("Facteur"), "notifications.toml: default sound, sound and switch per application", FiliSound.toml());
+                const written = FiliSound.toml();
+                FiliSound.read(written);
+                ok(FiliSound.toml() === written, "notifications.toml: written as read", written);
+                FiliSound.seen = [];
+                FiliSound.saw("Facteur");
+                FiliSound.saw("Bavard");
+                FiliSound.saw("Facteur");
+                FiliSound.listed("bell.wav\ndrop.wav\n@\nmine.ogg\nnotes.txt\n");
+                ok(FiliSound.seen.join() === "Bavard,Facteur" && FiliSound.sounds.map(s => s.value).join() === "notification,bell,drop,mine.ogg",
+                    "notifications: applications remembered, sounds of the distribution and of the user", JSON.stringify(FiliSound.sounds));
+                ok(FiliSettings.pages.length * FiliSettings.rowHeight <= 560 - 2 * FiliTheme.space3, "fili-settings: every page fits in the list", FiliSettings.pages.length);
+                FiliSettings.show("notifications");
+            },
+            () => {
+                const d = FiliSettings.loaded;
+                const pick = t.find(d, "sound-of-Facteur"), sw = t.find(d, "enable-Bavard");
+                ok(pick !== null && sw !== null && pick.current === "drop" && !sw.checked, "fili-settings notifications: one line per application", pick ? pick.current : "null");
+                FiliTheme.ran = [];
+                pick.pick(pick.model.findIndex(m => m.value === "mine.ogg"));
+                sw.press();
+                ok(FiliSound.soundOf("Facteur") === "mine.ogg" && FiliSound.enabledFor("Bavard") && FiliTheme.ran.join() === "sound mine.ogg",
+                    "fili-settings notifications: choosing a sound plays it, the switch turns the application on", JSON.stringify(FiliTheme.ran));
+                FiliSound.read("");
+                FiliSound.seen = [];
+                FiliSettings.close();
+            },
             () => {
                 FiliSettings.show("bar");
                 const d = FiliSettings.loaded;

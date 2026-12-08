@@ -1,8 +1,12 @@
 pragma Singleton
 // fili-sound: sounds of the fili-shell (notification: brand/sound/notification.wav; charger: freedesktop theme; pw-play): new notification (FiliNotification) and
 // charger plugged in (kernel events on power_supply, read by bar-stats: nothing polls).
-// Each one is turned on and off in the fili-notification-center; setting kept in ~/.local/state/fili-sound/ (one
-// file per sound, "off" = muted; absent = on).
+// Each one is turned on and off in the fili-notification-center and in Settings > Notifications; setting kept in
+// ~/.local/state/fili-sound/ (one file per sound, "off" = muted; absent = on).
+// Per application (Settings > Notifications): shown or not, and its sound, in ~/.config/filigrane/notifications.toml:
+//   [sound]            default = "notification"
+//   [apps."Name"]      enabled = false, sound = "bell" | "none" | a file of ~/.config/filigrane/sounds
+// The applications that have sent a notification are remembered in ~/.local/state/filigrane/notifications/apps.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -17,20 +21,115 @@ Singleton {
     readonly property string brandDir: Quickshell.env("HOME") + "/.local/share/filigrane/sound"
     readonly property string themeDir: "/usr/share/sounds/freedesktop/stereo/"
 
-    // Brand sound (brand/sound, linked into ~/.local/share/filigrane/sound) or, failing that, from the freedesktop theme
+    readonly property string config: Quickshell.env("HOME") + "/.config/filigrane/notifications.toml"
+    readonly property string userDir: Quickshell.env("HOME") + "/.config/filigrane/sounds"
+    readonly property string seenFile: Quickshell.env("HOME") + "/.local/state/filigrane/notifications/apps"
+    property string defaultSound: "notification"
+    // name -> { enabled, sound } ("" = the default sound)
+    property var apps: ({})
+    // Applications that have sent a notification, sorted
+    property var seen: []
+    // The sounds to choose from: [{ value, label }], listed when the settings page opens
+    property var sounds: []
+
+    // A name as written in the file and in the list
+    function appKey(app) {
+        return String(app || "").replace(/["\\\n\r]/g, "").trim();
+    }
+    function enabledFor(app) {
+        return apps[appKey(app)]?.enabled !== false;
+    }
+    // The sound chosen for the application, "" when it has none of its own
+    function chosenFor(app) {
+        return apps[appKey(app)]?.sound || "";
+    }
+    function soundOf(app) {
+        return chosenFor(app) || (silentApps.indexOf(app) >= 0 ? "none" : defaultSound);
+    }
+    function saw(app) {
+        const k = appKey(app);
+        if (!k || seen.indexOf(k) >= 0)
+            return;
+        seen = seen.concat([k]).sort((a, b) => a.localeCompare(b));
+        if (!FiliTheme.testing)
+            Quickshell.execDetached(["sh", "-c", 'mkdir -p "${1%/*}" && f=$1 && shift && printf "%s\\n" "$@" > "$f"', "sh", seenFile].concat(seen));
+    }
+    function setApp(app, key, value) {
+        const all = Object.assign({}, apps), k = appKey(app);
+        all[k] = Object.assign({ enabled: true, sound: "" }, all[k]);
+        all[k][key] = value;
+        apps = all;
+        save();
+    }
+    function setDefault(name) {
+        defaultSound = name;
+        save();
+    }
+    function toml() {
+        let out = "# Written by Settings > Notifications\n[sound]\ndefault = \"" + defaultSound + "\"\n";
+        for (const k of Object.keys(apps).sort()) {
+            const a = apps[k];
+            if (a.enabled !== false && !a.sound)
+                continue;
+            out += "\n[apps.\"" + k + "\"]\n";
+            if (a.enabled === false)
+                out += "enabled = false\n";
+            if (a.sound)
+                out += "sound = \"" + a.sound + "\"\n";
+        }
+        return out;
+    }
+    function read(text) {
+        const p = FiliTheme.parseToml(text), all = {};
+        for (const sec in p) {
+            const m = /^apps\."(.*)"$/.exec(sec);
+            if (m)
+                all[m[1]] = { enabled: p[sec].enabled !== "false", sound: p[sec].sound || "" };
+        }
+        apps = all;
+        defaultSound = p.sound?.default || "notification";
+    }
+    function save() {
+        if (!FiliTheme.testing)
+            Quickshell.execDetached(["sh", "-c", 'mkdir -p "${1%/*}" && printf "%s" "$2" > "$1"', "sh", config, toml()]);
+    }
+    // "double-knock" -> "Double knock"; a file of the user keeps its name without the extension
+    function label(id) {
+        if (id === "notification")
+            return "Filigrane";
+        const own = id.lastIndexOf(".");
+        if (own > 0)
+            return id.slice(0, own);
+        return FiliI18n.tr(id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, " "));
+    }
+    // Files of `ls`: distribution ids without extension, then the files of the user
+    function listed(text) {
+        const parts = text.split("@\n");
+        const dist = parts[0].split("\n").filter(f => f.endsWith(".wav")).map(f => f.slice(0, -4));
+        const own = (parts[1] || "").split("\n").filter(f => /\.(wav|ogg|oga|flac|mp3|opus)$/i.test(f));
+        sounds = ["notification"].concat(dist, own).map(id => ({ value: id, label: label(id) }));
+    }
+    function refresh() {
+        if (!FiliTheme.testing)
+            lister.running = true;
+    }
+
+    // A file of the user, an alert or a brand sound (brand/sound, linked into ~/.local/share/filigrane/sound) or,
+    // failing that, one of the freedesktop theme. Bounded: a stuck audio device must not pile up players.
     function play(name) {
         if (FiliTheme.testing)
             FiliTheme.ran = FiliTheme.ran.concat(["sound " + name]);
         else
-            Quickshell.execDetached(["sh", "-c", 'f="$1/$2.wav"; [ -r "$f" ] || f="$3$2.oga"; exec pw-play "$f"', "sh", brandDir, name, themeDir]);
+            Quickshell.execDetached(["sh", "-c", 'for f in "$4/$2" "$1/alerts/$2.wav" "$1/$2.wav" "$3$2.oga"; do [ -f "$f" ] && exec timeout 15 pw-play "$f"; done', "sh", brandDir, name, themeDir, userDir]);
     }
-    // Applications whose notifications stay silent (niri: "Screenshot captured", of no interest)
+    // Applications silent unless a sound is chosen for them (niri: "Screenshot captured", of no interest)
     readonly property var silentApps: ["niri"]
     // A new notification: one sound, not one per notification of a burst
     function notified(app) {
-        if (!notify || quiet.running || silentApps.indexOf(app) >= 0)
+        const sound = soundOf(app);
+        if (!notify || quiet.running || sound === "none")
             return;
-        play("notification");
+        play(sound);
         quiet.start();
     }
     function set(which, on) {
@@ -52,6 +151,26 @@ Singleton {
     Timer {
         id: quiet
         interval: 1000
+    }
+
+    Process {
+        id: lister
+        command: ["sh", "-c", 'ls -1 "$1/alerts" 2>/dev/null; echo @; ls -1 "$2" 2>/dev/null', "sh", snd.brandDir, snd.userDir]
+        stdout: StdioCollector {
+            onStreamFinished: snd.listed(text)
+        }
+    }
+    FileView {
+        path: FiliTheme.testing ? "" : snd.config
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: snd.read(text())
+    }
+    FileView {
+        path: FiliTheme.testing ? "" : snd.seenFile
+        printErrors: false
+        onLoaded: snd.seen = text().split("\n").filter(a => a)
     }
 
     // Settings read at start, without a process (missing file: on)

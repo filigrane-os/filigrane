@@ -266,11 +266,17 @@ Singleton {
         persistenceSupported: true
         onNotification: n => {
             n.tracked = true;
+            FiliSound.saw(n.appName);
+            // Turned off in Settings > Notifications: no bubble, no sound, nothing kept
+            if (!FiliSound.enabledFor(n.appName)) {
+                n.expire();
+                return;
+            }
             if (notifs.dnd || (notifs.quietFullscreen && n.urgency !== NotificationUrgency.Critical && Niri.fullscreen())) {
                 notifs.close(n, "expire");
                 return;
             }
-            if (n.urgency !== NotificationUrgency.Low)
+            if (n.urgency !== NotificationUrgency.Low && !n.hints?.["suppress-sound"])
                 FiliSound.notified(n.appName);
             // Identical repeat (same sender, summary and body): replaces the older one and counts up
             const old = notifs.popups.find(p => p.n.appName === n.appName && p.n.summary === n.summary && p.n.body === n.body);
