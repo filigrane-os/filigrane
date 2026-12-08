@@ -8,7 +8,7 @@
 # Without ISO: the newest one in $FILI_VM_DIR (downloaded by --fetch) or distro/out (built by distro/build-iso.sh).
 # --fresh: new empty virtual disk and UEFI variables. VM files: $FILI_VM_DIR (default ~/.local/share/filigrane/vm).
 # Needs: qemu-system-amd64, qemu-img, edk2-ovmf, the kvm group (else very slow), gh for --fetch.
-# Settings: FILI_VM_RAM (MiB, default 4096), FILI_VM_CPUS (default 2), FILI_VM_DISK (default 30G).
+# Settings: FILI_VM_RAM (MiB, default 4096), FILI_VM_CPUS (default 2), FILI_VM_DISK (default 30G), FILI_VM_GL (1: 3D).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -83,11 +83,16 @@ if [ "$mode" = iso ]; then
     boot=(-drive "file=$iso,media=cdrom,readonly=on" -boot order=d)
 fi
 
-# virtio-vga without 3D: the guest renders in software, like a machine without a GPU driver. The disk is a virtio
-# disk (/dev/vda in the guest), the network is user-mode NAT (no setup on the host).
+gpu=(-vga none -device virtio-vga-gl -display "gtk,gl=on")
+[ "${FILI_VM_GL:-1}" = 0 ] && gpu=(-vga virtio -display "gtk,gl=off")
+# virtio-vga-gl: a virtual GPU with 3D (virgl, rendered by the host GPU); niri cannot drive a virtio GPU without 3D
+# ("no allocator available"), FILI_VM_GL=0 tries it anyway. The disk is a virtio
+# disk (/dev/vda in the guest), the network is user-mode NAT (no setup on the host). The QEMU monitor listens on
+# $VM/monitor.sock, to inspect the VM from the host: screendump (capture) and sendkey (typing), e.g. with socat.
 exec qemu-system-x86_64 "${accel[@]}" -machine q35 -m "$RAM" -smp "$CPUS" \
+    -monitor "unix:$VM/monitor.sock,server,nowait" \
     -drive "if=pflash,format=raw,readonly=on,file=$OVMF_DIR/OVMF_CODE.4m.fd" \
     -drive "if=pflash,format=raw,file=$vars" \
     -drive "file=$disk,if=virtio,format=qcow2" "${boot[@]}" \
-    -vga virtio -display gtk,gl=off -device qemu-xhci -device usb-tablet \
+    "${gpu[@]}" -device qemu-xhci -device usb-tablet \
     -nic user,model=virtio-net-pci -name "$DISTRO_TITLE"
