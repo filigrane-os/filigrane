@@ -258,6 +258,14 @@ ShellRoot {
                 expectClick("ai", L, "fili-ai-session focus");
                 t.find(t.bar.contentItem, "ai").hover.meta = false;
                 expectMenu("ai", "fili-ai pick", false);
+                const aiMod = t.find(t.bar.contentItem, "ai");
+                const bare = aiMod.implicitWidth;
+                aiMod.apply({ text: "x", stack: [["5h", "34%", false], ["7d", "12%", false]] });
+                const lines = t.find(aiMod, "stack");
+                lines.forceLayout();
+                lines.parent.forceLayout();
+                ok(lines.visible && lines.implicitHeight <= FiliTheme.barHeight && aiMod.implicitWidth > bare, "fili-bar script module: two stacked lines fit in the bar", lines.implicitHeight + " " + aiMod.implicitWidth);
+                aiMod.apply(aiMod.value);
                 expectMenu("recorder", "fili-recorder", true);
                 expectMenu("baladeur", "fili-music", true);
                 // Global theme (~/.config/filigrane/theme.toml): the mode takes precedence over [theme], invalid value ignored, # inside quotes
@@ -543,6 +551,11 @@ ShellRoot {
                    && busy.tooltip.rows.some(r => r[0] === "5-hour limit" && r[1].startsWith("34 %") && Math.abs(r[2].value - 0.344) < 1e-6 && Math.abs(r[2].mark - 0.8) < 0.01), "BarState: AI agent working, card (title, context, limits and gauges)", JSON.stringify(busy));
                 const ask = probeAgent.aiFor({ sessions: [{ id: "a", state: "waiting", attention: true, window: 7, message: "Bash?" }] }, null, {});
                 ok(ask.text.endsWith(" ASK") && ask["class"] === "waiting" && ask.tooltip.rows.some(r => r[1] === "Bash?"), "BarState: AI agent waiting (ASK)", JSON.stringify(ask));
+                // From the version of Lia that shows the plan limits next to the icon (none in the older pinned ones)
+                if (probeAgent.aiStack) {
+                    const plan = probeAgent.aiStack({ five_hour: { used_percentage: 93.4, resets_at: 2000 }, seven_day: { used_percentage: 12, resets_at: 500 } }, 1000);
+                    ok(JSON.stringify(plan) === JSON.stringify([["5h", "93%", true], ["7d", "0%", false]]), "BarState: AI agent, both plan limits next to the icon (warning at 90, window over = 0)", JSON.stringify(plan));
+                }
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "waiting", attention: true, window: 7 }] }, 7, {})["class"] === "idle", "BarState: AI agent looked at, no longer highlighted");
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "done", attention: true, window: 7 }, { id: "b", state: "idle" }] }, null, {}).text.endsWith(" DONE"), "BarState: AI agent, turn finished (DONE)");
             },
