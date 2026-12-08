@@ -21,6 +21,8 @@ Singleton {
     property var choices: ({})
     // Device keys of the outputs seen at the previous check
     property var known: null
+    // Node names of the outputs and inputs whose port is unplugged (jack): the sound panel does not list them
+    property var unplugged: []
     readonly property bool open: candidate !== null
     readonly property string stateFile: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/filigrane/audio-switch.json"
 
@@ -93,25 +95,28 @@ Singleton {
     }
     Process {
         id: ports
-        command: ["pactl", "-f", "json", "list", "sinks"]
+        command: ["sh", "-c", "printf '{\"sinks\":'; pactl -f json list sinks; printf ',\"sources\":'; pactl -f json list sources; printf '}'"]
         stdout: StdioCollector {
             onStreamFinished: {
-                let list = [];
+                let all = {};
                 try {
-                    list = JSON.parse(text);
+                    all = JSON.parse(text);
                 } catch (e) {}
-                const present = {};
-                for (const s of list) {
-                    const port = (s.ports ?? []).find(p => p.name === s.active_port);
-                    if (port && port.availability === "not available")
-                        continue;
-                    const n = sw.sinks.find(n => n.name === s.name);
-                    if (n)
-                        present[sw.key(n)] = n;
-                }
-                sw.found(present);
+                sw.readPorts(all.sinks ?? [], all.sources ?? []);
             }
         }
+    }
+    // Device lists of pactl (JSON): what is unplugged, then which outputs are present
+    function readPorts(outputs, inputs) {
+        const off = d => (d.ports ?? []).find(p => p.name === d.active_port)?.availability === "not available";
+        unplugged = outputs.concat(inputs).filter(off).map(d => d.name);
+        const present = {};
+        for (const s of outputs) {
+            const n = off(s) ? null : sinks.find(n => n.name === s.name);
+            if (n)
+                present[key(n)] = n;
+        }
+        found(present);
     }
     Process {
         id: events
@@ -119,7 +124,7 @@ Singleton {
         command: ["pactl", "subscribe"]
         stdout: SplitParser {
             onRead: line => {
-                if (/'(change|new)' on (card|sink) /.test(line))
+                if (/'(change|new)' on (card|sink|source) /.test(line))
                     settle.restart();
             }
         }

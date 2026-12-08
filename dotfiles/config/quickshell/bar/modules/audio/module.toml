@@ -5,3 +5,4 @@ side = "right"
 order = 60
 compact_at = 4
 group = "sound"
+uses = ["FiliAudioSwitch"]

@@ -2293,6 +2293,17 @@ ShellRoot {
                 FiliAudioSwitch.answer(false);
                 ok(!FiliAudioSwitch.open && FiliAudioSwitch.choices["AA"] === "keep", "fili-audio-switch: without the checkbox nothing changes");
             },
+            // Unplugged jack (pactl ports): not listed by the sound panel, unless in use
+            () => {
+                const dev = (name, availability) => ({ name: name, active_port: "p", ports: [{ name: "p", availability: availability }] });
+                FiliAudioSwitch.readPorts([dev("jack.out", "not available"), { name: "dsp", ports: [] }], [dev("jack.in", "not available"), dev("mic", "availability unknown")]);
+                ok(JSON.stringify(FiliAudioSwitch.unplugged) === '["jack.out","jack.in"]', "audio: unplugged outputs and inputs read from the ports", JSON.stringify(FiliAudioSwitch.unplugged));
+                FiliPanel.view = "audio";
+                const view = FiliPanel.loaded;
+                ok(!view.listed({ id: 1, name: "jack.in" }, { id: 2 }) && view.listed({ id: 2, name: "mic" }, { id: 2 }) && view.listed({ id: 1, name: "jack.in" }, { id: 1 }), "fili-panel audio: unplugged device hidden unless in use");
+                FiliPanel.close();
+                FiliAudioSwitch.unplugged = [];
+            },
             // FiliI18n: tests in English (LANG=C.UTF-8, run.sh); French catalog loaded by hand
             () => {
                 ok(FiliI18n.lang === "en" && FiliI18n.tr("Workspace %1", 3) === "Workspace 3" && FiliI18n.num(1.5, 1) === "1.5", "FiliI18n: English without a catalogue, %1 replaced", FiliI18n.lang);
