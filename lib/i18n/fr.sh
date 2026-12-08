@@ -180,9 +180,6 @@ _t_lookup() {
     'bluez-obex not installed') _t_fmt='bluez-obex non installé' ;;
     'no Bluetooth adapter') _t_fmt='aucun adaptateur Bluetooth' ;;
     'not installed (./bootstrap.sh)') _t_fmt='non installé (./bootstrap.sh)' ;;
-    'Facteur not installed') _t_fmt='Facteur non installé' ;;
-    'Conversations not installed') _t_fmt='Conversations non installé' ;;
-    'Conversations is not running') _t_fmt='Conversations n’est pas lancé' ;;
     'unknown protocol') _t_fmt='protocole inconnu' ;;
     '%s unavailable: %s') _t_fmt='%s indisponible: %s' ;;
     'Send to %s') _t_fmt='Envoyer à %s' ;;
@@ -612,7 +609,10 @@ _t_lookup() {
     'Usage: fili-internal-panel [apply|watch]') _t_fmt='Usage: fili-internal-panel [apply|watch]' ;;
     'Usage: fili-login add NAME COMMAND') _t_fmt='Usage: fili-login add NAME COMMAND' ;;
     'Usage: fili-login edit ID NAME COMMAND') _t_fmt='Usage: fili-login edit ID NAME COMMAND' ;;
-    'Windows: go to by number (hold Mod+Alt, type it)') _t_fmt='Fenêtres: aller à une fenêtre par son numéro (maintenir Mod+Alt, la taper)' ;;
+    'Windows: go to by number (hold Mod+Shift, type it)') _t_fmt='Fenêtres: aller à une fenêtre par son numéro (maintenir Mod+Maj, le taper)' ;;
+    'Power: panel') _t_fmt='Alimentation: panneau' ;;
+    'Power button: system panel on a press, power off on a long press') _t_fmt='Bouton d’alimentation: panneau système à l’appui, extinction à l’appui long' ;;
+    'elogind not reloaded: effective at the next boot') _t_fmt='elogind non rechargé: effectif au prochain démarrage' ;;
     'fili-bar link-system failed') _t_fmt='fili-bar link-system a échoué' ;;
     'install-data of %s failed') _t_fmt='install-data de %s a échoué' ;;
     'SKIP: the assistant (fili-ai package) is not installed, no agent to install') _t_fmt='SKIP: l'\''assistant (paquet fili-ai) n'\''est pas installé, pas d'\''agent à installer' ;;

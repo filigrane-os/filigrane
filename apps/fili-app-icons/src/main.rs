@@ -195,14 +195,24 @@ struct Swatches {
 }
 
 /// Theme colours that give the neutral and the accent colours of an icon
-const NEUTRALS: &[&str] = &[
-    "background", "background_deep", "surface", "surface_hover", "surface_active", "border", "muted", "text_secondary",
-    "text",
-];
+const NEUTRALS: &[&str] =
+    &["background", "background_deep", "surface", "surface_hover", "surface_active", "border", "muted", "text_secondary", "text"];
 /// Theme colours that give the coloured part of an icon; each also comes darker and lighter
 const HUES: &[&str] = &[
-    "accent", "accent_bright", "warning", "danger", "success", "secondary", "info", "red", "orange", "yellow", "green",
-    "cyan", "blue", "magenta",
+    "accent",
+    "accent_bright",
+    "warning",
+    "danger",
+    "success",
+    "secondary",
+    "info",
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "cyan",
+    "blue",
+    "magenta",
 ];
 
 fn oklab([r, g, b]: Rgb) -> [f32; 3] {
@@ -402,8 +412,15 @@ mod tests {
     #[test]
     fn a_pixel_takes_the_closest_colour_of_the_theme() {
         let p: Palette = [
-            ("background", "#101010"), ("text", "#f0f0f0"), ("red", "#c85050"), ("orange", "#c88c50"),
-            ("yellow", "#c8b450"), ("green", "#50b450"), ("cyan", "#50b4b4"), ("blue", "#5050c8"), ("magenta", "#b450b4"),
+            ("background", "#101010"),
+            ("text", "#f0f0f0"),
+            ("red", "#c85050"),
+            ("orange", "#c88c50"),
+            ("yellow", "#c8b450"),
+            ("green", "#50b450"),
+            ("cyan", "#50b4b4"),
+            ("blue", "#5050c8"),
+            ("magenta", "#b450b4"),
         ]
         .map(|(k, v)| (k.to_string(), v.to_string()))
         .into();
