@@ -138,7 +138,6 @@ _t_lookup() {
     'Night light %s K (click: turn off)') _t_fmt='Veilleuse %s K (clic: couper)' ;;
     'Automatic night light, on at sunset (click: turn off)') _t_fmt='Veilleuse automatique, allumée au coucher du soleil (clic: couper)' ;;
     'Night light off (click: force 4500 K)') _t_fmt='Veilleuse coupée (clic: forcer 4500 K)' ;;
-    'Recording (click: stop)') _t_fmt='Enregistrement en cours (clic: arrêter)' ;;
     'Auto lock on (click: keep awake)') _t_fmt='Verrouillage auto actif (clic: garder éveillé)' ;;
     'Kept awake: no auto lock (click: turn back on)') _t_fmt='Gardé éveillé: pas de verrouillage auto (clic: réactiver)' ;;
     'Low battery') _t_fmt='Batterie faible' ;;
@@ -156,9 +155,6 @@ _t_lookup() {
     '%s updates available (click: update)') _t_fmt='%s mises à jour disponibles (clic: mettre à jour)' ;;
     'Backup') _t_fmt='Sauvegarde' ;;
     'Already running') _t_fmt='Déjà en cours' ;;
-    'Recording') _t_fmt='Enregistrement' ;;
-    'Done: ~/Videos') _t_fmt='Terminé: ~/Videos' ;;
-    'Started (click the indicator to stop)') _t_fmt='Démarré (clic sur l'\''indicateur pour arrêter)' ;;
     'Auto lock') _t_fmt='Verrouillage auto' ;;
     'On (lock: %s, screen off: %s, sleep: %s)') _t_fmt='Activé (verrouillage: %s, écran éteint: %s, veille: %s)' ;;
     'never') _t_fmt='jamais' ;;
@@ -373,6 +369,7 @@ _t_lookup() {
     'Results › ') _t_fmt='Résultats › ' ;;
     'Screen') _t_fmt='Écran' ;;
     'Screen recording') _t_fmt='Enregistrement d'\''écran' ;;
+    'Could not start: open Cassette') _t_fmt='Démarrage impossible: ouvrez Cassette' ;;
     'Search and install') _t_fmt='Chercher et installer' ;;
     'Shortcuts ›') _t_fmt='Raccourcis ›' ;;
     'Shortcuts › ') _t_fmt='Raccourcis › ' ;;

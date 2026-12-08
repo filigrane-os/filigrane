@@ -26,12 +26,6 @@ case "$1" in
         else
             printf '{"text":"\\uf186","class":"idle","tooltip":"%s"}\n' "$(t 'Night light off (click: force 4500 K)')"
         fi ;;
-    rec)
-        if pgrep -x wf-recorder >/dev/null; then
-            printf '{"text":"\\uf111","class":"active","tooltip":"%s"}\n' "$(t 'Recording (click: stop)')"
-        else
-            printf '{"text":""}\n'
-        fi ;;
     idle)
         # Caffeine (like Omarchy "Stay Awake"): yellow cup = screen never locked or turned off
         if pgrep -x swayidle >/dev/null; then

@@ -122,7 +122,7 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 | Facteur | 1.20.0 | ~231 MB | | 101 MB | 0.4 % | a message with two attachments open; plus its daemon |
 | Aéroport | 3.17.0 | ~71 MB | 33 MB | | ~0.1 % | offscreen, one tab; session daemon not included |
 | Conversations | 0.13.0 | ~211 MB | ~108 MB | 83 MB | close to none (under 1 s of CPU to open) | daemon and two connectors (~62 MB) stay resident for notifications |
-| Cassette | 0.9.0 | ~72 MB | 43 MB | 37 MB | < 0.1 % | offscreen, not recording |
+| Cassette | 0.10.0 | ~153 MB | 59 MB | 41 MB | ~0.2 % | on screen (OpenGL), not recording; 110 MB PSS and ~3 % while watching a 720p video |
 | Cinema | 0.6.0 | ~106 MB | 59 MB | 47 MB | none measurable | offscreen, no video |
 | Baladeur | 0.8.0 | ~88 MB | 59 MB | 52 MB | none measurable | offscreen, not playing |
 | Rolodex | 0.2.0 | ~80 MB | 50 MB | 44 MB | < 0.1 % | offscreen, empty profile |

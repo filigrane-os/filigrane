@@ -126,9 +126,8 @@ scripts/check-shell-menu.py                                                     
 | Aéroport `fili-term` | none | `fili-term.json` 7 KB | yes | no (in the app) | none | yes |
 | Casier `fili-file` | none | `fili-file.json` 6 KB | yes | no (in the app) | `check-fili-file-menu.py` | yes |
 
-- **Cassette**: the simplest after Baladeur, and the only other app without a Makefile. The `status` module of the bar hosts a
-  recording indicator (`bar-status rec`, `bar-toggle rec`, shell scripts) that stays here: a generic indicator host that knows
-  Cassette. Out of scope; a later step could let applications contribute indicators. Aliases: `cassette` (`package.env`).
+- **Cassette**: the simplest after Baladeur, and the only other app without a Makefile. Screen recording from the
+  Capture menu is Cassette's (`fili-recorder toggle --screen screen`). Aliases: `cassette` (`package.env`).
   The module calls `fili-recorder toggle`, `fili-recorder folder`: nothing else to carry. Tests to follow in
   `TestShell.qml`: `expectClick("recorder", M, "fili-recorder toggle")` and `expectMenu("recorder", "fili-recorder", true)`
   (they pass once the bench loads the shipped module).

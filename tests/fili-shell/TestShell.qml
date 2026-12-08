@@ -221,7 +221,6 @@ ShellRoot {
             () => {
                 expectClick("logo", L, "/menu");
                 expectClick("logo", R, "fili-terminal");
-                expectClick("rec", L, "bar-toggle rec");
                 expectClick("recorder", M, "fili-recorder toggle");
                 expectClick("air", L, "bar-toggle air");
                 expectClick("update", L, "bar-update run");
@@ -2328,13 +2327,13 @@ ShellRoot {
             wait(() => {}, () => t.find(t.bar.contentItem, "network") !== null && t.find(t.bar.contentItem, "appmenu") !== null, 5000),
             () => ok(FiliPanel.ring().length === 11 && FiliPanel.ring().indexOf("status") < 0, "fili-bar: default modules back, panels registered again (status panel only while an indicator is active)", FiliPanel.ring().join()),
             () => {
-                const r = t.find(t.bar.contentItem, "rec");
+                const r = t.find(t.bar.contentItem, "remote");
                 ok(r && r.display === "both" && r.trayMode === "never" && r.inDrawer, "fili-bar: default display/tray (both, never)", r ? r.display + "/" + r.trayMode : "absent");
                 BarLayout.parsed = FiliTheme.parseToml('[modules.status]\ndisplay = "icon"\ntray = "always"\n[modules.bogus]\ndisplay = "x"\n');
             },
-            wait(() => {}, () => t.find(t.bar.contentItem, "rec")?.display === "icon", 3000),
+            wait(() => {}, () => t.find(t.bar.contentItem, "remote")?.display === "icon", 3000),
             () => {
-                const r = t.find(t.bar.contentItem, "rec");
+                const r = t.find(t.bar.contentItem, "remote");
                 ok(r && r.display === "icon" && r.trayMode === "always" && !r.inDrawer, "fili-bar: display and tray of a module followed by its items (drawer = not in the bar)", r ? r.display + "/" + r.trayMode + "/" + r.inDrawer : "absent");
                 // Either in the bar or in the drawer panel: only the modules that take no place in the bar are listed
                 const resting = BarLayout.resting().map(x => x.name);
@@ -2400,8 +2399,8 @@ ShellRoot {
             () => {
                 const st = t.find(t.bar.contentItem, "status");
                 ok(st && !st.visible, "bar status: nothing active, no icon");
-                const rec = t.find(t.bar.contentItem, "rec"), air = t.find(t.bar.contentItem, "air");
-                rec.apply({ text: String.fromCodePoint(0xf111) + " REC", "class": "recording" });
+                const upd = t.find(t.bar.contentItem, "update"), air = t.find(t.bar.contentItem, "air");
+                upd.apply({ text: String.fromCodePoint(0xf019) + " 3", "class": "" });
                 air.apply({ text: String.fromCodePoint(0xf072), "class": "" });
             },
             // bar-stats (real binary, isolated fifo) may send its own "air" state over the applied one: apply again while waiting
@@ -2414,15 +2413,15 @@ ShellRoot {
             () => {
                 const st = t.find(t.bar.contentItem, "status");
                 ok(FiliPanel.ring().indexOf("status") >= 0, "bar status: panel in the keyboard ring while an indicator is active");
-                ok(st.visible && FiliTheme.value(st.text) === "2" && st.cls === "rec", "bar status: two indicators = one icon with the count, the recording first", st.text + "/" + st.cls);
+                ok(st.visible && st.text === String.fromCodePoint(0xf072) + " 2" && st.cls === "air", "bar status: two indicators = one icon with the count, airplane mode before updates", [st.visible, JSON.stringify(st.text), FiliTheme.value(st.text), st.cls].join("/"));
                 act("status", L);
                 ok(FiliPanel.view === "status", "bar status: click -> status panel", FiliPanel.view);
-                const rows = t.findAll(FiliPanel.loaded, "status-rec").concat(t.findAll(FiliPanel.loaded, "status-air"));
+                const rows = t.findAll(FiliPanel.loaded, "status-air").concat(t.findAll(FiliPanel.loaded, "status-update"));
                 ok(rows.length === 2, "fili-panel status: a row per active indicator", rows.length);
                 FiliTheme.ran = [];
                 rows[0].press(L);
-                ok(FiliTheme.ran.join("\n").indexOf("bar-toggle rec") >= 0 && FiliPanel.view === "", "fili-panel status: click on a row runs its action and closes the panel", JSON.stringify(FiliTheme.ran));
-                t.find(t.bar.contentItem, "rec").apply({ text: "" });
+                ok(FiliTheme.ran.join("\n").indexOf("bar-toggle air") >= 0 && FiliPanel.view === "", "fili-panel status: click on a row runs its action and closes the panel", JSON.stringify(FiliTheme.ran));
+                t.find(t.bar.contentItem, "update").apply({ text: "" });
                 t.find(t.bar.contentItem, "air").apply({ text: "" });
             },
             // Edge of the bar: [bar] edge, a column on the left and the right

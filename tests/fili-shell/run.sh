@@ -250,9 +250,8 @@ if want 'hardware/mac-t2/(setup.sh|t2-trackpad-reset|dotfiles/config/menu)|check
 # T2 Mac: trackpad reset (resume hook and menu entry)
 "$ROOT/tests/fili-shell/check-t2-trackpad-reset.sh" || exit 1
 fi
-if want 'bin/bar-toggle|check-bar-toggle-rec'; then
-# Screen recording: the end notification opens the file in Cinema
-"$ROOT/tests/fili-shell/check-bar-toggle-rec.sh" || exit 1
+if want 'bin/menu|check-menu-screen-recording'; then
+"$ROOT/tests/fili-shell/check-menu-screen-recording.sh" || exit 1
 fi
 if want 'bin/bar-status|check-bar-status-battery'; then
 # Low battery alert: one alert, closed when the charger is plugged in
