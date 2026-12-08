@@ -5,6 +5,9 @@
 # Where the recordings go
 # dir = "~/Music/Recordings"
 
+# Where the screen recordings (MP4) go
+# video_dir = "~/Videos/Recordings"
+
 # Format of the recordings: "opus" (default, about 29 MB an hour, best for voice), "mp3" (about 43 MB, plays everywhere) or
 # "wav" (lossless, about 690 MB). The choice made in the window wins over this line.
 # format = "opus"

@@ -53,6 +53,9 @@ bluetui
 # Bar indicators: night light and screen recording
 wlsunset
 wf-recorder
+# Screen recording in Cassette: area selection, and image + sound put together (about 8 MB, no daemon)
+slurp
+ffmpeg6
 
 # Auto lock and screen off when idle (38 KB, toggle in the bar)
 swayidle
