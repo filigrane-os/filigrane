@@ -4,6 +4,7 @@
 #
 #   fili-restricted check [--refresh]   prints "PKG INSTALLED -> AVAILABLE" for each outdated package
 #   fili-restricted update              updates the void-packages clone, rebuilds and installs the outdated ones
+#                                       (FILI_RESTRICTED_INSTALL replaces `sudo xbps-install -yu`: fili-update)
 #
 # The available version is read from the template of void-packages master (one small HTTP request per package,
 # cached 6 hours in ~/.cache/filigrane/restricted/). Not installed packages are bootstrap.sh's job.
@@ -74,7 +75,7 @@ update() {
             repos="$repos --repository=$d"
         done
         # shellcheck disable=SC2086
-        sudo xbps-install -yu $repos "$p" || { say 'Installing %s failed' "$p" >&2; rc=1; continue; }
+        ${FILI_RESTRICTED_INSTALL:-sudo xbps-install -yu} $repos "$p" || { say 'Installing %s failed' "$p" >&2; rc=1; continue; }
         rm -f "$CACHE/$p"
     done
     return $rc

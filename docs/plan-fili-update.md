@@ -1,7 +1,8 @@
 # Plan: Arrivage (fili-update), the updates of Filigrane
 
 Status: v1 scope accepted on 2026-12-08. P1 done the same day (`~/Projects/fili-update`, local only, not published):
-`fili-update check [--refresh] [--json]`.
+`fili-update check [--refresh] [--json]`. P2 done too (`apply`, `status`, root helper), tested with fake programs
+only: no real upgrade yet, nothing installed system-wide.
 
 ## What it is
 
