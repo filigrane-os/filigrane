@@ -126,7 +126,7 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 | Cinema | 0.6.0 | ~106 MB | 59 MB | 47 MB | none measurable | offscreen, no video |
 | Baladeur | 0.8.0 | ~88 MB | 59 MB | 52 MB | none measurable | offscreen, not playing |
 | Rolodex | 0.2.0 | ~80 MB | 50 MB | 44 MB | < 0.1 % | offscreen, empty profile |
-| Lia | 0.5.0 | ~161 MB | ~67 MB | 52 MB | < 1 % | drawer open; its daemon ~1 MB |
+| Lia | 0.6.0 | ~161 MB | ~68 MB | 50 MB | < 1 % | drawer open; its daemon ~1 MB |
 | Aiguillage | | | | | | not measured yet |
 
 ## The AI
