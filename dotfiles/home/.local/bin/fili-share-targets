@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""The applications files can be shared with (docs/api.md, "Share"). Reference of the format; fili-share runs it.
+
+An application that can receive files declares it, shell/share/<program>.toml; nothing about it is written in fili-share,
+in the Share sheet of the kit or in the application that shares.
+
+    fili-share-targets list                    JSON of the destinations installed here
+    fili-share-targets peers ID                JSON [{id, name}] of what to choose from
+    fili-share-targets send ID PEER FILE...    hands the files over ("-": no peer)
+    fili-share-targets check FILE...           validates declaration files
+
+Declaration (a key that is not listed is an error):
+  name      the name shown to the user (the alias of the application), 1-40 characters
+  send      the command, run without a shell, split on spaces. A word `%F` becomes the files, one argument each; `%f`
+            repeats for each file, with the option before it (`--attach %f`); `%peer` is the chosen id
+  peers     optional, a command that prints a JSON array to choose from (conversations, notebooks): `id` and `name` (or
+            `title`); rows with `"archived": true` are left out. Needed when `send` has `%peer`
+  hint      optional, one sentence shown under the destination; `hint_<language>` translates it
+  accepts   optional, the file extensions it takes (["png", "pdf"]); omitted: any file
+
+An application destination never sends anything by itself: it opens with the files, the user finishes there.
+The file is named after the program (`fili-mail.toml`). ~/.config/filigrane/share/ wins over a shipped file of the same name.
+"""
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+
+NAME = re.compile(r"^[a-z][a-z0-9-]*$")
+RESERVED = ("airdrop", "bluetooth", "localsend")
+MAX_PEERS = 200
+
+
+def line(v, hi):
+    return isinstance(v, str) and 0 < len(v.strip()) and len(v) <= hi and "\n" not in v
+
+
+def lint(c, stem):
+    p = [f"unknown key {k}" for k in c if k not in ("name", "send", "peers", "hint", "accepts") and not re.match(r"^hint_[a-z]+$", k)]
+    p += [f"missing {k}" for k in ("name", "send") if k not in c]
+    if p:
+        return p
+    if not NAME.match(stem) or stem in RESERVED:
+        p.append("the file name: the program, lowercase letters, digits and hyphens")
+    if not line(c["name"], 40):
+        p.append("name: 1-40 characters on one line")
+    for k in ("send", "peers"):
+        if k in c and not line(c[k], 200):
+            p.append(f"{k}: 1-200 characters on one line")
+    if p:
+        return p
+    words = c["send"].split()
+    if ("%F" in words) == ("%f" in words) or words[0].startswith("%"):
+        p.append("send: a program, then either %F or %f")
+    if ("%peer" in words) != ("peers" in c):
+        p.append("%peer and peers go together")
+    p += [f"{k}: 1-200 characters on one line" for k in c if k.startswith("hint") and not line(c[k], 200)]
+    accepts = c.get("accepts", [])
+    if not isinstance(accepts, list) or not all(isinstance(e, str) and re.match(r"^[a-z0-9]+$", e) for e in accepts):
+        p.append("accepts: a list of lowercase extensions without the dot")
+    return p
+
+
+def folders():
+    env, home = os.environ.get, os.path.expanduser("~")
+    yield pathlib.Path(env("XDG_CONFIG_HOME") or f"{home}/.config") / "filigrane/share"
+    data = [env("XDG_DATA_HOME") or f"{home}/.local/share"] + (env("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    for d in data:
+        if d:
+            yield pathlib.Path(d) / "filigrane/shell/share"
+
+
+def targets():
+    """The valid declarations whose program is installed, the first file of a name winning."""
+    found = {}
+    for folder in folders():
+        for f in sorted(folder.glob("*.toml")):
+            if f.stem in found:
+                continue
+            try:
+                c = tomllib.loads(f.read_text())
+                problems = lint(c, f.stem)
+            except (OSError, UnicodeError, tomllib.TOMLDecodeError) as e:
+                problems = [str(e)]
+            if problems:
+                print(f"fili-share-targets: {f}: {problems[0]}", file=sys.stderr)
+            found[f.stem] = None if problems or not shutil.which(c["send"].split()[0]) else c
+    return {k: v for k, v in sorted(found.items()) if v}
+
+
+def language():
+    env = os.environ.get
+    lang = env("FILI_LANG")
+    if not lang:
+        state = env("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+        try:
+            lang = pathlib.Path(state, "filigrane/locale").read_text().strip()
+        except OSError:
+            pass
+    lang = lang or env("LC_ALL") or env("LC_MESSAGES") or env("LANG") or "en"
+    return re.split(r"[_.@]", lang)[0]
+
+
+def listing():
+    lang = language()
+    return [{"id": k, "label": c["name"], "available": True, "why": "", "direct": "peers" not in c, "draft": True,
+             "hint": c.get(f"hint_{lang}") or c.get("hint", ""), "accepts": c.get("accepts", [])} for k, c in targets().items()]
+
+
+def peers(command):
+    try:
+        out = subprocess.run(command.split(), capture_output=True, timeout=10, check=True).stdout
+        rows = json.loads(out)
+        return [{"id": str(r["id"]), "name": str(r.get("name") or r.get("title") or r["id"])}
+                for r in rows if not r.get("archived")][:MAX_PEERS]
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def argv(send, peer, files):
+    out = []
+    for word in send.split():
+        if word == "%F":
+            out += files
+        elif word == "%f":
+            option = [out.pop()] if len(out) > 1 and out[-1].startswith("-") else []
+            for f in files:
+                out += option + [f]
+        else:
+            out.append(peer if word == "%peer" else word)
+    return out
+
+
+def main(args):
+    if args == ["list"]:
+        print(json.dumps(listing(), ensure_ascii=False))
+        return 0
+    if args[:1] == ["check"] and args[1:]:
+        status = 0
+        for f in map(pathlib.Path, args[1:]):
+            try:
+                problems = lint(tomllib.loads(f.read_text()), f.stem)
+            except (OSError, UnicodeError, tomllib.TOMLDecodeError) as e:
+                problems = [str(e)]
+            print("\n".join(f"x {f}: {p}" for p in problems) or f"ok {f}")
+            status |= bool(problems)
+        return status
+    if len(args) == 2 and args[0] == "peers":
+        c = targets().get(args[1])
+        print(json.dumps(peers(c["peers"]) if c and "peers" in c else [], ensure_ascii=False))
+        return 0
+    if len(args) > 3 and args[0] == "send":
+        c, peer, files = targets().get(args[1]), args[2], args[3:]
+        accepts = c.get("accepts") if c else None
+        if not c or (accepts and any(pathlib.Path(f).suffix[1:].lower() not in accepts for f in files)):
+            return 1
+        # A peer id never becomes an option of the program
+        if "peers" in c and peer.startswith("-"):
+            return 1
+        command = argv(c["send"], peer, files)
+        os.execvp(command[0], command)
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

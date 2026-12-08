@@ -1,5 +1,5 @@
 // fili-panel status: one row per active indicator (BarState.statusRows); the ones that have an action (stop the
-// recording, leave airplane mode, update) run it on click
+// leave airplane mode, update) run it on click
 import QtQuick
 import QtQuick.Layouts
 import qs.bar

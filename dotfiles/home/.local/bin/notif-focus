@@ -23,7 +23,7 @@ win="$(niri msg -j windows | jq -r --arg a "$app" --arg e "$entry" --arg h "$hos
           else any($c[]; . as $x | ($i != "" and ($i | contains($x) or ($x | contains($i)))) or ($t | contains($x))) end))
     | first | .id // empty')"
 if [ -n "$win" ]; then
-    niri msg action focus-window --id "$win"
+    "$(dirname "$0")/fili-window" restore "$win"
 elif [ -n "$url" ]; then
     setsid -f "$HOME/.local/bin/webapp" "$url" >/dev/null 2>&1
 fi

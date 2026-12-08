@@ -56,5 +56,9 @@ out="$(FAKE_NET=off "$BIN" check --refresh)"
 grep -q '^git fetch' "$T/log" && grep -q '^xbps-src pkg pkg-a$' "$T/log" && ! grep -q 'xbps-src pkg pkg-b' "$T/log" \
     && grep -q "^sudo xbps-install -yu --repository=$T/vp/hostdir/binpkgs/master/nonfree pkg-a$" "$T/log" \
     && check "fili-restricted: update rebuilds and installs the outdated package" ok || check "fili-restricted: update rebuilds and installs" no
+: > "$T/log"
+FILI_RESTRICTED_INSTALL="sudo /helper local" "$BIN" update >/dev/null
+grep -q "^sudo /helper local --repository=$T/vp/hostdir/binpkgs/master/nonfree pkg-a$" "$T/log" \
+    && check "fili-restricted: the install command can be replaced" ok || check "fili-restricted: the install command can be replaced" no
 "$BIN" bogus 2>/dev/null; [ $? = 2 ] && check "fili-restricted: unknown command refused" ok || check "fili-restricted: unknown command refused" no
 exit $fail

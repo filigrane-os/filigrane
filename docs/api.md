@@ -12,8 +12,10 @@ it does not know and refuses a larger `v` than it understands.
 | [Context](#context-what-an-application-shows) | `$XDG_RUNTIME_DIR/fili/context/<pid>.json` | each application | `fili-context`, `fili-api apps`, the assistant |
 | [Control](#control-what-an-application-can-be-asked-to-do) | `shell/ctl/<app_id>.json` (catalog) and the application's socket | the package of the application | `fili-api`, the menu fallbacks, the assistant |
 | [Incidents](#incidents-what-went-wrong) | `~/.local/state/filigrane/incidents/<id>.json` | each application | `fili-incident`, handlers |
-| [Handlers](#incident-handlers) | `shell/incident/<name>.toml` | an optional package (`fili-ai`) | `fili-incident` |
+| [Handlers](#incident-handlers) | `shell/incident/<name>.toml` | an installed package (`fili-ai`) | `fili-incident` |
 | [Contacts](#contacts-the-people-an-application-knows) | `shell/contacts/<name>.toml` (provider) and its command | each application that knows people | the address book (Rolodex), `fili-api contacts` |
+| [Printing](#printing-a-document-on-paper) | `$XDG_RUNTIME_DIR/filigrane/print/` and `fili-print FILE...` | each application that prints | Épreuve's Print panel, `lp` |
+| [Share](#share-the-applications-files-can-be-handed-to) | `shell/share/<program>.toml` (declaration) | each application that receives files | `fili-share`, the Share sheet |
 | [Events](#events-something-happened) | `$XDG_RUNTIME_DIR/fili/events/` | anyone (`fili-event emit`) | anyone (`fili-event watch`) |
 | [Assistant state](#the-assistant) | `$XDG_RUNTIME_DIR/fili/ai/ui.json` | the assistant's interface | the shell (`AiState.qml`) |
 | [Logs](#logs) | `~/.local/state/filigrane/logs/<app>.log` | each application | the Debug panel, `fili-incident` |
@@ -102,6 +104,10 @@ an unknown key is refused, `when` is a number and `signature` 16 hexadecimal dig
 removed; nothing leaves the machine without the user's say. This works **without an assistant**: the notification offers
 *Copy* (the error, to the clipboard), *Report…* and *Ignore*.
 
+An application closed for lack of memory is an incident too (`kind` `oom`): `bar-stats` reads the kill of `earlyoom` or
+of the kernel in the system log and runs `fili-incident oom APP MIB`. It is not a bug of the application, so it is never
+offered as a GitHub report.
+
 ### Incident handlers
 
 A package that can *treat* an incident (the assistant) registers a handler, `shell/incident/<name>.toml` (or
@@ -152,6 +158,24 @@ The book also keeps the birthdays of its people as a calendar, `~/.local/share/f
 
 After an edit or a refresh it emits the event `contacts.changed`, so that open windows reload the names they show.
 
+## Printing: a document on paper
+
+An application does not draw a print dialog nor talk to CUPS: it writes what it prints as a file and runs
+`fili-print [--title TITLE] [--app APP_ID] [--keep] FILE...` without waiting for it. Several files are one job (one panel, one
+choice of printer, the files one after the other on the paper; the title defaults to the first name and « +N »).
+
+- FILE: an HTML page with a print stylesheet (laid out on the chosen paper by MuPDF: CSS 2, no flexbox nor grid; `@page`
+  and `@media print` honoured; local pictures only), a PDF, a picture or a text file. Written in
+  `$XDG_RUNTIME_DIR/filigrane/print/`, it is removed once printed or cancelled unless `--keep`; a file elsewhere (a
+  document of the user) is never removed (and one such file keeps the whole job).
+- With Épreuve: `fili-preview print --title TITLE --app APP_ID [--remove] FILE...` opens its Print panel (printer, copies,
+  pages, paper, orientation, two-sided, colour, preview, Save as PDF), in the open window (`ctl print JSON`) or a window
+  started for the job. The user prints from it; the last choices are kept per `APP_ID`.
+- Without Épreuve: a PDF, picture or text goes to the default printer with `lp`; HTML is refused. Without CUPS: a
+  notification says so. Filigrane works without both.
+- Exit status: 0 once the panel (or `lp`) has the job, 1 when nothing can print it, 2 on a usage error. The outcome is told
+  by the panel and its notifications. No daemon.
+
 ## Events: something happened
 
 `fili-event emit NAME [JSON]` writes `$XDG_RUNTIME_DIR/fili/events/<time>-<name>.json` (`{"v":1,"name","when","data"}`),
@@ -184,6 +208,24 @@ required; `fili-api-lint ai-ui FILE` defines the format. The terminal sessions o
 
 `~/.local/state/filigrane/logs/<app>.log`, one line per record, time first (`HH:MM:SS.mmm LEVEL target: message`). The Debug
 panel of each application shows it, and the incident file keeps the last lines.
+
+## Share: the applications files can be handed to
+
+"Share…" offers devices (Bluetooth, LocalSend, AirDrop) and the applications that **declare they receive files**,
+`shell/share/<program>.toml` (or `~/.config/filigrane/share/<program>.toml` for your own, which wins):
+
+```toml
+name = "Conversations"                        # the alias of the application
+send = "fili-im open %peer --file %f"         # run without a shell, split on spaces
+peers = "fili-im chats --json --limit 40"     # optional: a JSON array of {id, name or title} to choose from
+hint = "Choose a conversation."               # optional, one sentence; hint_fr translates it
+accepts = ["png", "jpg"]                      # optional: the extensions it takes, any file when omitted
+```
+
+`%F` becomes the files, `%f` repeats for each of them with the option before it (`--attach %f`), `%peer` is the chosen id.
+An application never sends by itself: it opens with the files and the user finishes there. A third-party program that takes
+files on its command line needs this file only, no code. `fili-share-targets` (`dotfiles/home/.local/bin/`, rules in its
+header) defines and checks the format; neither `fili-share` nor the Share sheet names any application.
 
 ## Checking
 

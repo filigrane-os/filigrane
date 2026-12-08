@@ -264,4 +264,10 @@ ColumnLayout {
             onClicked: view.sendTo(modelData)
         }
     }
+    PanelRestart {
+        service: "bluetooth"
+        label: FiliI18n.tr("Restart Bluetooth")
+        unit: "bluetoothd"
+        hint: FiliI18n.tr("No device found or pairing fails? Connected devices reconnect on their own.")
+    }
 }

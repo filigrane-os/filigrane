@@ -23,7 +23,7 @@ check "set refuses an application that cannot take the category" '! "$FD" set fi
 check "set refuses an unknown category" '! "$FD" set nope fm.desktop 2> /dev/null'
 check "set refuses an id that is not a desktop id" '! "$FD" set files fm 2> /dev/null'
 check "list shows every category with its current application" \
-    '"$FD" list | grep -q "^files	.*	casier.desktop$" && [ "$("$FD" list | wc -l)" = 8 ]'
+    '"$FD" list | grep -q "^files	.*	casier.desktop$" && [ "$("$FD" list | wc -l)" = 9 ]'
 MA="$XDG_CONFIG_HOME/mimeapps.list"
 check "set writes a single line per type, in [Default Applications]" '[ "$(grep -c "^inode/directory=" "$MA")" = 1 ] && [ "$(grep -c "^\[Default Applications\]" "$MA")" = 1 ]'
 printf '[Added Associations]\ninode/directory=fm.desktop;\n\n[Default Applications]\nx-scheme-handler/mailto=other.desktop;\ninode/directory=fm.desktop;\n\n[Removed Associations]\nfoo/bar=a.desktop;\n' > "$MA"
@@ -59,4 +59,14 @@ sleep 1
 check "edit starts the first editor that handles the type, on all the files" '[ "$(tr "\n" " " < "$T/launched")" = "--edit $T/a.png $T/b.png " ]'
 "$FD" editor-rm pix.desktop
 check "editor-rm forgets an editor and keeps the others" '[ "$("$FD" editors | cut -f1)" = "$id" ]'
+# Plain text and Markdown are separate: a Markdown-only application never takes the plain text files (settings files)
+app notes Notes "text/markdown;"
+app ed Ed "text/plain;text/markdown;"
+"$FD" set text ed.desktop && "$FD" set markdown notes.desktop
+check "a Markdown application takes Markdown only, plain text keeps its editor" '[ "$("$FD" get text)" = ed.desktop ] && [ "$("$FD" get markdown)" = notes.desktop ]'
+check "a Markdown-only application is not offered for plain text" '! "$FD" candidates text | grep -q "^notes.desktop" && ! "$FD" set text notes.desktop 2> /dev/null'
+DM="$ROOT/dotfiles/config/mimeapps.list"
+check "the distribution opens video with Cinema (fili-video), not mpv" '! grep -q "^video/.*=mpv.desktop" "$DM" && grep -q "^video/mp4=fili-video.desktop" "$DM"'
+check "the distribution opens Markdown with Carnet (fili-notes)" 'grep -q "^text/markdown=fili-notes.desktop" "$DM"'
+check "the distribution opens music with Baladeur (fili-music)" 'grep -q "^audio/mpeg=fili-music.desktop" "$DM" && grep -q "^audio/flac=fili-music.desktop" "$DM" && grep -q "^audio/mp4=fili-music.desktop" "$DM"'
 exit $fail

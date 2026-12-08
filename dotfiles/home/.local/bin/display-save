@@ -1,10 +1,19 @@
 #!/usr/bin/env python3
 """Saves the current screen layout as a kanshi profile.
 
-Usage: display-save
+Usage: display-save [update | status | remove FILE]
 Reads `niri msg --json outputs` and writes ~/.config/kanshi/profiles.d/<screens>.conf.
 Saving the same set of screens again replaces the profile. Workflow: adjust with
 the displays panel (Mod+P), then display-save (Mod+Ctrl+P).
+
+update       only rewrite the profile of these screens when there is one and it differs (silent)
+status       JSON for the settings page: {"state": "saved" | "changed" | "unsaved" | "manual", "manual": FILE,
+             "profiles": [{"file", "screens", "current", "manual", "layouts": [{"name", "screens": [{"label",
+             "serial", "x", "y", "w", "h"}]}]}]} (layouts: where each profile puts its screens, to draw it)
+remove FILE  move a profile written by this tool to the trash
+
+A file of profiles.d written by hand is never changed or removed. kanshi takes the first profile that matches, in the
+order of the file names: when such a file comes first, status says "manual" and names it.
 """
 import json
 import os
@@ -49,7 +58,8 @@ def output_line(o):
     )
 
 
-def main():
+def current():
+    """The profile file of the connected screens, and what it should hold now."""
     raw = subprocess.run(["niri", "msg", "--json", "outputs"], capture_output=True, text=True)
     if raw.returncode != 0:
         sys.exit(t('niri msg failed: %s', raw.stderr.strip()))
@@ -58,13 +68,133 @@ def main():
         sys.exit(t('no display found'))
     ident = "+".join(criteria(o) for o in outputs)
     slug = re.sub(r"[^A-Za-z0-9]+", "-", ident).strip("-")[:120]
-    os.makedirs(DIR, exist_ok=True)
-    path = os.path.join(DIR, f"{slug}.conf")
     body = f'profile "{slug}" {{\n' + "\n".join(output_line(o) for o in outputs) + "\n}\n"
+    return os.path.join(DIR, f"{slug}.conf"), body, outputs
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def screen_label(crit):
+    # "make model serial" without the serial and the unknown parts; a connector name as it is
+    words = crit.split(" ")
+    if len(words) > 1:
+        words = words[:-1]
+    return " ".join(w for w in words if w != "Unknown") or crit
+
+
+def reload_kanshi():
+    subprocess.run(["pkill", "-HUP", "-x", "kanshi"], check=False)
+
+
+def write(path, body):
+    os.makedirs(DIR, exist_ok=True)
     with open(path, "w") as f:
         f.write(body)
-    subprocess.run(["pkill", "-HUP", "-x", "kanshi"], check=False)  # recharge la config
-    notify(t('Profile saved: %s display(s)', len(outputs)))
+    reload_kanshi()
+
+
+def generated(name, text):
+    # What this tool writes: one profile, named like its file
+    return re.findall(r"(?m)^\s*profile\s+(\S+)", text) == [f'"{name[:-5]}"']
+
+
+def matches(block, outputs):
+    # Every line of a profile takes a screen of its own (by "make model serial" or connector), and none is left
+    left = list(outputs)
+    wanted = [a or b for a, b in re.findall(r'(?m)^\s*output\s+(?:"([^"]+)"|(\S+))', block)]
+    for w in wanted:
+        found = next((o for o in left if w in (criteria(o), o["name"])), None)
+        if found is None:
+            return False
+        left.remove(found)
+    return not left
+
+
+def layout(block, outputs):
+    """Where a profile puts its screens, in logical pixels; disabled ones are left out."""
+    placed = []
+    for quoted, bare, rest in re.findall(r'(?m)^\s*output\s+(?:"([^"]+)"|(\S+))(.*)$', block):
+        crit = quoted or bare
+        if re.search(r"\bdisable\b", rest):
+            continue
+        words = crit.split(" ")
+        found = next((o for o in outputs if crit in (criteria(o), o["name"]) and o["logical"]), None)
+        mode = re.search(r"\bmode\s+(?:--custom\s+)?(\d+)x(\d+)", rest)
+        scale = re.search(r"\bscale\s+([\d.]+)", rest)
+        if mode:
+            factor = float(scale[1]) if scale else 1.0
+            w, h = (round(int(v) / (factor or 1.0)) for v in mode.groups())
+            if re.search(r"\btransform\s+(?:flipped-)?(90|270)\b", rest):
+                w, h = h, w
+        else:
+            # No mode: the size it has now if it is plugged in, else a common one
+            w, h = (found["logical"]["width"], found["logical"]["height"]) if found else (1920, 1080)
+        at = re.search(r"\bposition\s+(-?\d+),(-?\d+)", rest)
+        x, y = (int(at[1]), int(at[2])) if at else (max((p["x"] + p["w"] for p in placed), default=0), 0)
+        serial = words[-1] if len(words) > 2 and words[-1] != "Unknown" else ""
+        model = words[-2] if len(words) > 2 and words[-2] != "Unknown" else screen_label(crit)
+        placed.append({"label": model, "serial": serial[-5:], "x": x, "y": y, "w": w, "h": h})
+    return placed
+
+
+def saved_files():
+    for name in sorted(os.listdir(DIR)) if os.path.isdir(DIR) else []:
+        text = read(os.path.join(DIR, name)) if name.endswith(".conf") else None
+        if text and re.search(r"(?m)^\s*profile\b", text):
+            yield name, text
+
+
+def status():
+    path, body, outputs = current()
+    mine = os.path.basename(path)
+    saved = read(path)
+    profiles, manual = [], ""
+    for name, text in saved_files():
+        hand = not generated(name, text)
+        screens = re.findall(r'(?m)^\s*output "([^"]+)"', text)
+        named = re.findall(r'(?ms)^\s*profile\b[ \t]*"?([^"{\n]*?)"?[ \t]*\{(.*?)^\s*\}', text)
+        blocks = [b for _, b in named]
+        profiles.append({"file": name, "screens": [screen_label(c) for c in screens], "current": name == mine, "manual": hand,
+                         # A generated name only repeats the screens
+                         "layouts": [{"name": n if hand else "", "screens": layout(b, outputs)} for n, b in named]})
+        # Only a file that kanshi reads before ours wins over it
+        if hand and not manual and (saved is None or name <= mine) and any(matches(b, outputs) for b in blocks):
+            manual = name
+    state = "manual" if manual else "unsaved" if saved is None else "saved" if saved == body else "changed"
+    print(json.dumps({"state": state, "manual": manual, "profiles": profiles}))
+
+
+def remove(name):
+    path = os.path.join(DIR, name)
+    if os.path.basename(name) != name or not name.endswith(".conf") or not generated(name, read(path) or ""):
+        sys.exit(t('no such profile: %s', name))
+    if subprocess.run(["gio", "trash", path], check=False).returncode != 0:
+        sys.exit(1)
+    reload_kanshi()
+
+
+def main():
+    args = sys.argv[1:]
+    if args == ["status"]:
+        status()
+    elif args == ["update"]:
+        path, body, _ = current()
+        if read(path) not in (None, body):
+            write(path, body)
+    elif len(args) == 2 and args[0] == "remove":
+        remove(args[1])
+    elif not args:
+        path, body, outputs = current()
+        write(path, body)
+        notify(t('Profile saved: %s display(s)', len(outputs)))
+    else:
+        sys.exit("usage: display-save [update | status | remove FILE]")
 
 
 main()

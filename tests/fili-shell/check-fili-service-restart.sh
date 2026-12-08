@@ -1,0 +1,21 @@
+#!/bin/bash
+# fili-service-restart: the right runit service restarted, result notified, sudo refusal falls back to pkexec (fakes)
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+S="$ROOT/dotfiles/home/.local/bin/fili-service-restart"
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+fail=0
+check() { if eval "$2"; then echo "ok - fili-service-restart: $1"; else echo "not ok - fili-service-restart: $1"; fail=1; fi; }
+mkdir -p "$T/bin"
+printf '#!/bin/sh\necho "sudo $*" >> "%s/log"\n[ -z "$FAKE_SUDO_FAIL" ]\n' "$T" > "$T/bin/sudo"
+printf '#!/bin/sh\necho "pkexec $*" >> "%s/log"\n[ -z "$FAKE_PKEXEC_FAIL" ]\n' "$T" > "$T/bin/pkexec"
+printf '#!/bin/sh\necho "notify $*" >> "%s/log"\n' "$T" > "$T/bin/notify-send"
+chmod +x "$T"/bin/*
+run() { : > "$T/log"; PATH="$T/bin:$PATH" "$S" "$@" >/dev/null 2>&1; }
+
+run wifi; check "wifi restarts iwd" "grep -q 'sudo -n sv restart iwd' $T/log"
+run bluetooth; check "bluetooth restarts bluetoothd" "grep -q 'sudo -n sv restart bluetoothd' $T/log"
+FAKE_SUDO_FAIL=1 run wifi; check "sudo refused: pkexec" "grep -q 'pkexec sv restart iwd' $T/log"
+FAKE_SUDO_FAIL=1 FAKE_PKEXEC_FAIL=1 run wifi; rc=$?
+check "both refused: critical notification" "grep -q 'notify.* -u critical' $T/log"
+run nonsense; check "unknown target refused" "[ $? -eq 2 ] || ! grep -q sv $T/log"
+exit $fail

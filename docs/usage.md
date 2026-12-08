@@ -51,10 +51,11 @@ Built into niri, no extra software. Saved in `~/Screenshots` and copied to the c
 
 | Keys | Capture |
 |---|---|
-| `Mod+Shift+4` | Area |
-| `Mod+Shift+3` | Screen |
-| `Mod+Shift+Ctrl+4` | Window |
-| `Mod+Shift+5` | Capture interface |
+| `Mod+Alt+4` | Area |
+| `Mod+Alt+3` | Screen |
+| `Mod+Alt+Ctrl+4` | Window |
+| `Mod+Alt+5` | Capture interface |
+| `Mod+Alt+6` | Area, then mark it up |
 | `Print`, `Ctrl+Print`, `Alt+Print` | Area, screen, window |
 
 ## Shell and tools

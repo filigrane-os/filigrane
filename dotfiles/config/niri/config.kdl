@@ -7,6 +7,10 @@
 // Find the full list of options on the wiki:
 // https://niri-wm.github.io/niri/Configuration:-Input
 input {
+    // The power button is not handled by niri itself (it would suspend): see the XF86PowerOff bind below, and
+    // system/elogind/10-power-key.conf for the long press
+    disable-power-key-handling
+
     // Mod = Super = Command (niri's default on a TTY)
     keyboard {
         xkb {
@@ -492,7 +496,7 @@ binds {
     Mod+Shift+J hotkey-overlay-title="Join the video meeting (fili-cal join)" { spawn "fili-cal" "join"; }
     Mod+Shift+N hotkey-overlay-title="Capture a thought (fili-notes capture)" { spawn "fili-notes" "capture"; }
     Mod+Ctrl+Y hotkey-overlay-title="Ask Lia about this application (fili-ai here)" { spawn-sh "fili-ai here"; }
-    Mod+Shift+Y hotkey-overlay-title="AI agent in a terminal (fili-ai)" { spawn "bash" "-lc" "exec ~/.local/bin/fili-ai key"; }
+    Mod+Shift+Y hotkey-overlay-title="AI agent in a terminal (fili-ai)" { spawn "bash" "-lc" "exec fili-ai key"; }
     Mod+E hotkey-overlay-title="Casier" { spawn-sh "/usr/bin/fili-file"; }
     Mod+P hotkey-overlay-title="Displays: panel" { spawn-sh "$HOME/.local/bin/fili-shell panel display"; }
     // Bar panels from the keyboard: ←/→ neighboring panel, ↑/↓ item, Enter act, Escape close (FiliPanel.qml)
@@ -525,6 +529,9 @@ binds {
     XF86AudioMute        allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
     XF86AudioMicMute     allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
 
+    // Power button: the system panel (lock, sleep, log out, reboot, power off)
+    XF86PowerOff hotkey-overlay-title="Power: panel" { spawn-sh "$HOME/.local/bin/fili-shell panel power"; }
+
     // Example media keys mapping using playerctl.
     // This will work with any MPRIS-enabled media player.
     XF86AudioPlay        allow-when-locked=true { spawn-sh "playerctl play-pause"; }
@@ -546,20 +553,20 @@ binds {
     Alt+Shift+Tab hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher prev"; }
     Mod+grave hotkey-overlay-title="Windows: switch within the application" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher next app"; }
     Mod+Shift+grave hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher prev app"; }
-    // Taskbar (Quai): every window has a number (shown in the bar). Hold Mod+Alt, type the number, release to go there
+    // Taskbar (Quai): every window has a number (shown while Mod+Shift is held). Hold Mod+Shift, type the number, release to go there
     // (fili-shell taskbar N: a digit starts or continues the number; TaskbarHint reads the release)
-    Mod+Alt+1 hotkey-overlay-title="Windows: go to by number (hold Mod+Alt, type it)" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 1"; }
-    Mod+Alt+2 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 2"; }
-    Mod+Alt+3 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 3"; }
-    Mod+Alt+4 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 4"; }
-    Mod+Alt+5 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 5"; }
-    Mod+Alt+6 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 6"; }
-    Mod+Alt+7 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 7"; }
-    Mod+Alt+8 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 8"; }
-    Mod+Alt+9 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 9"; }
-    Mod+Alt+0 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 0"; }
+    Mod+Shift+1 hotkey-overlay-title="Windows: go to by number (hold Mod+Shift, type it)" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 1"; }
+    Mod+Shift+2 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 2"; }
+    Mod+Shift+3 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 3"; }
+    Mod+Shift+4 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 4"; }
+    Mod+Shift+5 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 5"; }
+    Mod+Shift+6 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 6"; }
+    Mod+Shift+7 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 7"; }
+    Mod+Shift+8 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 8"; }
+    Mod+Shift+9 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 9"; }
+    Mod+Shift+0 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 0"; }
     // The same on the numeric keypad (any layout, NumLock on); other layouts whose number row types symbols (bépo) bind
-    // Mod+Alt+<symbol> in their layer
+    // Mod+Shift+<symbol> in their layer (the keypad keeps Mod+Alt: Shift turns its digits into arrows)
     Mod+Alt+KP_0 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 0"; }
     Mod+Alt+KP_1 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 1"; }
     Mod+Alt+KP_2 hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell taskbar 2"; }
@@ -598,8 +605,8 @@ binds {
     Mod+Q repeat=false { close-window; }
 
     Mod+Left  { focus-column-left; }
-    Mod+Down  { focus-window-or-workspace-down; }
-    Mod+Up    { focus-window-or-workspace-up; }
+    Mod+Down  hotkey-overlay-title=null { spawn "fili-workspace" "down" "window"; }
+    Mod+Up    hotkey-overlay-title=null { spawn "fili-workspace" "up" "window"; }
     Mod+Right { focus-column-right; }
 
     Mod+Ctrl+Left  { move-column-left; }
@@ -642,10 +649,10 @@ binds {
     // Mod+Shift+Ctrl+Left  { move-workspace-to-monitor-left; }
     // ...
 
-    Mod+Page_Down      { focus-workspace-down; }
-    Mod+Page_Up        { focus-workspace-up; }
-    Mod+U              { focus-workspace-down; }
-    Mod+I              { focus-workspace-up; }
+    Mod+Page_Down      hotkey-overlay-title=null { spawn "fili-workspace" "down"; }
+    Mod+Page_Up        hotkey-overlay-title=null { spawn "fili-workspace" "up"; }
+    Mod+U              hotkey-overlay-title=null { spawn "fili-workspace" "down"; }
+    Mod+I              hotkey-overlay-title=null { spawn "fili-workspace" "up"; }
     Mod+Ctrl+Page_Down { move-column-to-workspace-down; }
     Mod+Ctrl+Page_Up   { move-column-to-workspace-up; }
     Mod+Ctrl+U         { move-column-to-workspace-down; }
@@ -666,8 +673,8 @@ binds {
     // To avoid scrolling through workspaces really fast, you can use
     // the cooldown-ms property. The bind will be rate-limited to this value.
     // You can set a cooldown on any bind, but it's most useful for the wheel.
-    Mod+WheelScrollDown      cooldown-ms=150 { focus-workspace-down; }
-    Mod+WheelScrollUp        cooldown-ms=150 { focus-workspace-up; }
+    Mod+WheelScrollDown      cooldown-ms=150 hotkey-overlay-title=null { spawn "fili-workspace" "down"; }
+    Mod+WheelScrollUp        cooldown-ms=150 hotkey-overlay-title=null { spawn "fili-workspace" "up"; }
     Mod+Ctrl+WheelScrollDown cooldown-ms=150 { move-column-to-workspace-down; }
     Mod+Ctrl+WheelScrollUp   cooldown-ms=150 { move-column-to-workspace-up; }
 
@@ -753,6 +760,9 @@ binds {
     // This bind corresponds to normal window maximizing,
     // e.g. by double-clicking on the titlebar.
     Mod+M { maximize-window-to-edges; }
+    // Put the focused window aside (fili-window); the taskbar brings it back
+    Mod+Shift+M { spawn "fili-window" "minimize"; }
+    Mod+Ctrl+M { spawn "fili-window" "restore"; }
 
     // Expand the focused column to space not taken up by other fully visible columns.
     // Makes the column "fill the rest of the space".
@@ -800,18 +810,18 @@ binds {
     Mod+Alt+Space allow-when-locked=true hotkey-overlay-title="Keyboard: next layout" { spawn "niri" "msg" "action" "switch-layout" "next"; }
 
     // Screenshots (niri's built-in tool, 0 MB). Saved in ~/Screenshots (local, outside any cloud-synced folder) and copied to the clipboard.
-    // Alternatives without a Print key (Mac keyboards): Mod+Shift+3 screen, 4 area, 5 interface.
-    // macOS shortcuts (Mod = Cmd): 3 screen, 4 area, 5 capture interface (area/screen/window), Ctrl+4 window
-    Mod+Shift+3 { screenshot-screen; }
-    Mod+Shift+4 { screenshot; }
-    Mod+Shift+5 { screenshot; }
-    Mod+Shift+Ctrl+4 { screenshot-window; }
+    // Alternatives without a Print key (Mac keyboards): Mod+Alt+3 screen, 4 area, 5 interface.
+    // The macOS numbers (Mod+Shift+number goes to a window): 3 screen, 4 area, 5 capture interface (area/screen/window), Ctrl+4 window
+    Mod+Alt+3 { screenshot-screen; }
+    Mod+Alt+4 { screenshot; }
+    Mod+Alt+5 { screenshot; }
+    Mod+Alt+Ctrl+4 { screenshot-window; }
     Print { screenshot; }
     Ctrl+Print { screenshot-screen; }
     Alt+Print { screenshot-window; }
     // Screenshot then markup: niri's area tool, then the picture opens in Épreuve (arrows, text, blur; Ctrl+C copies it back,
     // Ctrl+S saves it in the screenshot folder)
-    Mod+Shift+6 hotkey-overlay-title="Screenshot and mark it up" { spawn "fili-preview" "--shot"; }
+    Mod+Alt+6 hotkey-overlay-title="Screenshot and mark it up" { spawn "fili-preview" "--shot"; }
     Shift+Print hotkey-overlay-title="Screenshot and mark it up" { spawn "fili-preview" "--shot"; }
 
     // Applications such as remote-desktop clients and software KVM switches may
@@ -865,3 +875,7 @@ include optional=true "local.kdl"
 // Numbered workspaces (Settings > Workspaces): the bindings to workspace N by index, repeated by name so they reach
 // workspace "N" on its own display; last, so that it also overrides the bindings of local.kdl. Generated by fili-app-output
 include optional=true "workspace-binds.kdl"
+
+// Where minimized windows wait (fili-window): a named workspace survives being empty. The taskbar shows it apart.
+// Last, after the numbered workspaces of workspace-binds.kdl, so that their indexes do not move.
+workspace "minimized"

@@ -1,13 +1,18 @@
 pragma Singleton
 // fili-notification: notification server (replaces mako), bubbles at the top right under the fili-bar, 4 at most,
 // duration by urgency (the one requested by the app is ignored), Do Not Disturb (bubbles hidden).
+// While the focused window is fullscreen, only critical ones get a bubble (the others go to the history); setting
+// kept in ~/.local/state/fili-notification/fullscreen ("off" = bubbles as usual; absent = on).
 // fili-notification-center: history of the last 30 (click on the bell of the fili-bar, `fili-shell notification center`).
 // Left click on a bubble: default action then focus on the window of the app (notif-focus); cross or right click: close.
+// A notification with the hint x-fili-panel=NAME (and x-fili-panel-arg) sits under the fili-bar module of that panel,
+// and a click (or its "reply" action) opens the panel on the argument instead of the application.
 // The other actions of the notification (notify-send -A id=Text) are buttons under the text, four at most, the
 // first highlighted (fili-ai-ask: Allow / Deny, or the options of a question); a bubble with buttons stays 60 s, or the requested delay (notify-send -t), to leave time to answer.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
 import Quickshell.Services.Notifications
@@ -17,6 +22,18 @@ import qs.controls
 Singleton {
     id: notifs
     property bool dnd: false
+    property bool quietFullscreen: true
+    readonly property string stateDir: Quickshell.env("HOME") + "/.local/state/fili-notification"
+    function setQuietFullscreen(on) {
+        quietFullscreen = on;
+        if (!FiliTheme.testing)
+            Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && echo "$2" > "$1/fullscreen"', "sh", stateDir, on ? "on" : "off"]);
+    }
+    FileView {
+        path: FiliTheme.testing ? "" : notifs.stateDir + "/fullscreen"
+        printErrors: false
+        onLoaded: notifs.quietFullscreen = text().trim() !== "off"
+    }
     // Bubbles displayed: { n: Notification, key }
     property var popups: []
     // History (copies, most recent first): { app, icon, summary, body, time }
@@ -29,10 +46,44 @@ Singleton {
     // Sender stacks: app name -> true when its stack is spread out
     property var expanded: ({})
 
-    // Popups grouped by sender, newest group first, newest popup first: { app, items: [popup] }
-    function groups() {
+    // fili-bar panel a notification belongs to ("" when it names none, or one the bar does not have)
+    function panelOf(n) {
+        const p = String(n.hints?.["x-fili-panel"] ?? "");
+        return p !== "" && p in FiliPanel.sources ? p : "";
+    }
+    // Where the bubbles of a panel hang: { panel, x, y, screen }, null while no module can hold them
+    property var anchor: null
+    function place() {
+        const p = popups.slice().reverse().find(p => panelOf(p.n));
+        const name = p ? panelOf(p.n) : "";
+        // The panel itself is open there: its bubbles go to the corner rather than over it
+        const at = name && FiliPanel.view !== name ? FiliPanel.spot(name) : null;
+        anchor = at?.module?.item.visible ? { panel: name, x: at.x, y: at.y, screen: at.screen } : null;
+    }
+    // The module may only appear with the message (an unread counter): wait for the bar to lay out
+    Timer {
+        id: placer
+        interval: 150
+        onTriggered: notifs.place()
+    }
+    onPopupsChanged: placer.restart()
+    Connections {
+        target: FiliPanel
+        function onViewChanged() {
+            placer.restart();
+        }
+    }
+
+    // Popups grouped by sender, newest group first, newest popup first: { app, items: [popup] }.
+    // under: true = those hanging from the bar module, false = those of the corner, undefined = all
+    function groups(under) {
         const out = [], idx = {};
         for (const p of popups.slice().reverse()) {
+            const panel = panelOf(p.n);
+            const hangs = panel !== "" && anchor?.panel === panel;
+            // Not placed yet: neither, so that it does not flash in the corner first
+            if (under !== undefined && (hangs !== under || (!under && panel !== "" && placer.running)))
+                continue;
             const a = p.n.appName;
             if (idx[a] === undefined) {
                 idx[a] = out.length;
@@ -85,6 +136,10 @@ Singleton {
     }
     // Answer to an action: the app is told (ActionInvoked), the bubble closes
     function answer(n, identifier) {
+        if (identifier === "reply" && panelOf(n)) {
+            activate(n);
+            return;
+        }
         if (identifier === "copy-code") {
             const code = codeOf(n.summary, n.body);
             if (FiliTheme.testing)
@@ -180,6 +235,13 @@ Singleton {
         return i ? decodeURIComponent(i.slice(7)) : "";
     }
     function activate(n) {
+        const panel = panelOf(n);
+        if (panel) {
+            const what = String(n.hints?.["x-fili-panel-arg"] ?? "");
+            close(n, "dismiss");
+            FiliPanel.openFor(panel, what);
+            return;
+        }
         const shot = screenshotPath(n);
         if (shot) {
             // Opens with the default application of pictures
@@ -204,7 +266,7 @@ Singleton {
         persistenceSupported: true
         onNotification: n => {
             n.tracked = true;
-            if (notifs.dnd) {
+            if (notifs.dnd || (notifs.quietFullscreen && n.urgency !== NotificationUrgency.Critical && Niri.fullscreen())) {
                 notifs.close(n, "expire");
                 return;
             }
@@ -255,7 +317,7 @@ Singleton {
 
     // fili-notification: bulles
     PanelWindow {
-        visible: !notifs.dnd && notifs.popups.length > 0 && !FiliTheme.testing
+        visible: !notifs.dnd && notifs.groups(false).length > 0 && !FiliTheme.testing
         anchors { top: true; right: true }
         margins { top: 12; right: 12 }
         exclusionMode: ExclusionMode.Normal
@@ -271,7 +333,46 @@ Singleton {
             width: 360
             spacing: FiliTheme.space2
             Repeater {
-                model: notifs.groups().slice(0, 4)
+                model: notifs.groups(false).slice(0, 4)
+                Stack {
+                    required property var modelData
+                    g: modelData
+                    Layout.fillWidth: true
+                }
+            }
+        }
+    }
+
+    // Bubbles of a panel, under (or beside) its fili-bar module, placed like the panel itself
+    PanelWindow {
+        id: under
+        visible: !notifs.dnd && notifs.anchor !== null && !FiliTheme.testing
+        screen: notifs.anchor?.screen ?? null
+        readonly property string edge: FiliTheme.barEdge
+        readonly property bool vertical: edge === "left" || edge === "right"
+        anchors {
+            top: under.edge !== "bottom"
+            bottom: under.edge === "bottom"
+            left: under.edge !== "right"
+            right: under.edge === "right"
+        }
+        margins.top: under.vertical ? Math.max(8, Math.min((under.screen?.height ?? 0) - under.implicitHeight - 8, (notifs.anchor?.y ?? 0) - under.implicitHeight / 2)) : under.edge === "top" ? FiliTheme.barThickness + 6 : 0
+        margins.bottom: under.edge === "bottom" ? FiliTheme.barThickness + 6 : 0
+        margins.left: under.edge === "left" ? FiliTheme.barThickness + 6 : under.vertical ? 0 : Math.max(8, Math.min((under.screen?.width ?? 0) - under.implicitWidth - 8, (notifs.anchor?.x ?? 0) - under.implicitWidth / 2))
+        margins.right: under.edge === "right" ? FiliTheme.barThickness + 6 : 0
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "fili-notification"
+        implicitWidth: 340
+        implicitHeight: Math.max(1, hung.implicitHeight)
+        color: "transparent"
+
+        ColumnLayout {
+            id: hung
+            width: 340
+            spacing: FiliTheme.space2
+            Repeater {
+                model: notifs.groups(true).slice(0, 4)
                 Stack {
                     required property var modelData
                     g: modelData
@@ -743,15 +844,23 @@ Singleton {
                     implicitHeight: 1
                     color: FiliTheme.nuit4
                 }
-                // Three switches on one row: do not disturb, then the sounds (FiliSound)
-                RowLayout {
+                // Two rows of two switches: when to stay quiet, then the sounds (FiliSound)
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: FiliTheme.space2
+                    columns: 2
+                    columnSpacing: FiliTheme.space2
+                    rowSpacing: FiliTheme.space2
                     Toggle {
                         name: "center-dnd"
                         label: FiliI18n.tr("Silent")
                         checked: notifs.dnd
                         onToggled: notifs.dnd = !notifs.dnd
+                    }
+                    Toggle {
+                        name: "center-fullscreen"
+                        label: FiliI18n.tr("Silent in fullscreen")
+                        checked: notifs.quietFullscreen
+                        onToggled: notifs.setQuietFullscreen(!checked)
                     }
                     Toggle {
                         name: "sound-notify"

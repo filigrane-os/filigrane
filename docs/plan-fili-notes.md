@@ -49,7 +49,9 @@ What it brings over a plain notes app:
 
 ## Rule that reconciles Notion and Obsidian
 
-A block exists only if it has a Markdown form that Obsidian reads. No columns, no canvas, no private format.
+A block exists only if it has a Markdown form that Obsidian reads. No columns, no canvas, no private format. Presentation
+(widths, margins, backgrounds, merged table cells, floats) goes in Fili Layout annotations (`filigrane-os/fili-layout`, `SPEC.md`),
+invisible to other readers.
 
 Blocks: paragraph, heading 1-3, bullet list item, numbered item, checkbox, quote, callout, code (language), divider,
 image/embed, table (later). Inline: bold, italic, strike, code, link, `[[wikilink]]`, `#tag`.
@@ -132,5 +134,67 @@ Note" entry of the default bar menu.
 
 Feedback from use (2026-12-05), done locally on the same branches (kit 0.21.0, Carnet 0.2.0), waiting for the live test:
 folders (New Folder, Move to Folder), Turn Into on selected blocks, property types shown, multi-block delete and paste
-into a callout fixed, export (HTML, Markdown, text) and share. Still open, not decided: a table view of a folder (title
-and front matter properties as columns, no body column) as a later phase of its own.
+into a callout fixed, export (HTML, Markdown, text) and share. 
+Second round, same day: right click menu on text and blocks, Turn Into merges the selected blocks first, a property's type
+changes with a click, and a "Views" section of the sidebar (Thomas's choice): tables of the notes of all, a folder or a
+tag, saved as `.base` files (the subset of Obsidian Bases that is read: `file.inFolder`, `file.hasTag`, column order).
+Views, steps 1-5 done the same day (Thomas's go): dialog choosing folders (any), tags (any) and property filters (all),
+view edited; cells edited in place; a new note of a view is filed and filled as its filters ask; columns chosen and
+moved; sort kept in the file. A file holding anything Carnet does not write is read only. `.base` kept (not `.table`).
+Next: charts as another presentation of a view (not a `.graph` file; check what Obsidian does with an unknown view
+type), later a board by status. Not verified: that Obsidian reads the files written.
+
+Third feedback round (2026-12-06), local, waiting for the live test: right click menus on every sidebar row (folder
+rename, new view, open in Casier, to the trash; Trash: Empty, Delete Permanently), columns of a view moved by dragging
+and kept, "Filter" on a column adds a condition to a Notion-like bar above the table (operators: is, is not, contains,
+does not contain, starts with, ends with, empty, not empty), coloured values, and property types (text, number, select,
+multi-select, status, date, checkbox, URL, e-mail, phone, person, files) kept in `.carnet/properties.json` of the vault so
+the notes stay plain Markdown. Kit 0.22.0. Left out: relation, rollup, formula, button, ID, place, created time, created
+by, last edited by.
+
+Fourth feedback round (2026-12-06), local, waiting for the live test: a value must suit its type (a number has no letter, a date
+is a real day with an optional hour, e-mail, phone and URL are checked); the date of a property is an event of the calendar
+"Carnet" of Agenda (made, moved or removed with it, its note says which note and property); an e-mail or phone is searched
+in Rolodex while typed, with a button to make a contact of it (then to open it); a status starts with To do, In progress, Done.
+Options of a select are made from its picker ("Search or create…"), never listed beforehand.
+
+Fifth step (2026-12-06), tested live and published as Carnet 0.3.0 (kit 0.23.1, icon `bar-chart`); also the file dates as columns
+("Created At", "Updated At", `file.ctime` and `file.mtime`) and a table/chart switch in the header: a view can be shown as a
+chart (button "Chart"/"Table" in the header): bars counting the notes by one property (status or select first, any other
+from the button on top), kept in the state of use, nothing written in the `.base` file (so Obsidian is unaffected, and the
+foreign view type question goes away). Left: a board by status, tables edited as blocks, composing in Facteur with
+FiliBlockEditor, IMAP notes (P3).
+
+Sixth step (2026-12-06), local on fili-notes branch `view-chart` (0.4.0), waiting for the live test: a "Board" presentation next to table
+and chart: one column per status (or select) value, a card per note, drag a card to another column to write the value in the
+note, click to open; property chosen from the button on top, kept in the state of use, nothing written in the `.base` file.
+Left: tables edited as blocks, composing in Facteur with FiliBlockEditor, IMAP notes (P3).
+
+Seventh step (2026-12-07), tables edited as blocks, local and not published:
+- Kit `fili-ui`, worktree `~/Projects/fili-ui-tables`, branch `block-tables` (0.25.0, commits 892c67e, ef68b18, not
+  pushed): `FiliBlockTable.qml` (grid; select cells by drag or keys; merge, split, backgrounds, align, move, sort,
+  insert and delete rows and columns, copy and paste as tabs; menu by right click and on the row and column handles),
+  "Table" in the `/` menu and the right-click menu of `FiliBlockEditor`, `src/markdown/doc.rs` keeps the table's comment
+  with it, tests in `tests/tst_block_table.qml` (113 kit tests pass).
+- Carnet `~/Projects/fili-notes`, branch `block-tables` (0.5.0, commits d7140f5, 0a288cc): "Insert Table" action (menu,
+  `ctl` catalogue, French, tour, window test). `Cargo.toml` points at `path = "../fili-ui-tables"` (not committed, with
+  `Cargo.lock`): switch to the kit tag before release.
+- Fili Layout library 0.1.0 (`filigrane-os/fili-layout`, branch `lib`, PR #2, CI green, not merged on purpose: merging
+  tags v0.1.0): parse, styles, byte-preserving rewrite (`with_block_items`), `fili-layout check|json|html`.
+
+Tables moved to the Fili Layout format (2026-12-07, kit 3539e50, Carnet 659023f): a leading
+`<!-- fili: … merge=… fill.<colour>=… -->`, other keys kept, `cols` following its columns. Read and written by the kit's
+QML and `doc.rs` themselves, not by the crate (the QML tests run without Rust). `make check` of both passes.
+
+Left, in order:
+1. Thomas tests Carnet live (`make dev`, then `make run`).
+2. Publish: merge fili-layout PR #2 (tags v0.1.0) when convenient (the kit does not use the crate), kit 0.25.0 (push
+   `block-tables`, PR, CI tags), Carnet 0.5.0 on the kit tag, pin in the distribution (`apps/fili-notes/upstream`,
+   `libs/fili-ui/upstream`), README version/CPU/RAM.
+3. Later in Fili Layout: `inline`, C interface, front matter rewriting; then screen rendering of block keys in the
+   editor (spans, width, margin, padding, fill, border, float, pin, regions) as listed in SPEC.md, "Implementation".
+Also left: composing in Facteur with FiliBlockEditor, IMAP notes (P3).
+
+## Next step: inserting media and things from the other applications
+
+Full plan: [plan-fili-notes-insert.md](plan-fili-notes-insert.md).

@@ -122,6 +122,7 @@ ShellRoot {
 
     // Test shell command (fili-shell client, fili-net...), output and exit code collected
     property var shellOut: null
+    property var niriWas: []
     // Values kept between two steps (restarts of the bar-stats reader...)
     property var mark: ({})
     Process {
@@ -220,7 +221,6 @@ ShellRoot {
             () => {
                 expectClick("logo", L, "/menu");
                 expectClick("logo", R, "fili-terminal");
-                expectClick("rec", L, "bar-toggle rec");
                 expectClick("recorder", M, "fili-recorder toggle");
                 expectClick("air", L, "bar-toggle air");
                 expectClick("update", L, "bar-update run");
@@ -287,8 +287,8 @@ ShellRoot {
                 const was = FiliNotification.dnd;
                 act("notifications", L);
                 ok(FiliNotification.centerOpen, "fili-bar notifications, click -> fili-notification-center open");
-                const sw = ["center-dnd", "sound-notify", "sound-plug"].map(n => find(FiliNotification.centerContent, n));
-                ok(sw.every(s => s) && new Set(sw.map(s => s.parent.parent)).size === 1, "fili-notification-center: the three switches share one row");
+                const sw = ["center-dnd", "center-fullscreen", "sound-notify", "sound-plug"].map(n => find(FiliNotification.centerContent, n));
+                ok(sw.every(s => s) && new Set(sw.map(s => s.parent.parent)).size === 1, "fili-notification-center: the four switches share one grid");
                 act("notifications", L);
                 act("notifications", R);
                 ok(FiliNotification.dnd !== was, "fili-bar notifications, right click -> do not disturb");
@@ -374,7 +374,7 @@ ShellRoot {
             () => {
                 const labels = AppMenu.menus.map(m => m.label);
                 ok(labels.join(",") === "Terminal,Shell,Go,Help,Window", "appmenu: foot -> application, fallback menus, Window", labels.join(","));
-                ok(AppMenu.menus[0].children[0].label === "Ask Lia…" && AppMenu.menus[0].children[2].label === "Quit %1", "appmenu: application menu -> Ask Lia…, then Quit");
+                ok(AppMenu.menus[0].children[0].label === "Ask Lia…" && AppMenu.menus[0].children[1].label === "Add to Note…" && AppMenu.menus[0].children[3].label === "Quit %1", "appmenu: application menu -> Ask Lia…, Add to Note…, then Quit");
                 const title = t.find(t.bar.contentItem, "appmenu-1");
                 const host = t.find(t.bar.contentItem, "appmenu");
                 ok(title && host && host.visible && host.shown, "appmenu: menu titles in the fili-bar", host ? host.visible : "not found");
@@ -385,7 +385,7 @@ ShellRoot {
                 AppMenu.openAt(1, title, t.bar);
                 ok(AppMenu.open && AppMenu.levels.length === 1 && AppMenu.levels[0][0].label === "New terminal", "appmenu: click on a title -> menu open");
                 ok(AppMenu.levels[0][0].keys === "Super+Return", "appmenu: shortcut of a fallback entry = niri bind of the same command", AppMenu.levels[0][0].keys);
-                ok(AppMenu.menus[0].children[2].keys === "Super+Q", "appmenu: Quit -> shortcut of close-window", AppMenu.menus[0].children[2].keys);
+                ok(AppMenu.menus[0].children[3].keys === "Super+Q", "appmenu: Quit -> shortcut of close-window", AppMenu.menus[0].children[3].keys);
                 ok(AppMenu.menus[0].children[0].keys === "Super+Ctrl+Y", "appmenu: Ask Lia… -> shortcut of the niri bind of fili-ai here", AppMenu.menus[0].children[0].keys);
                 AppMenu.bindsLocal = localBinds;
                 const pb = AppMenu.parseBinds('binds {\n    // Mod+X { nope; }\n    Mod+Ctrl+W hotkey-overlay-title="a" { spawn-sh "$HOME/.local/bin/bar-tui impala"; }\n    Mod+V       { toggle-window-floating; }\n    Mod+1 { focus-workspace 1; }\n    Mod+B { spawn "foot" "-e" "btop"; }\n}\nlayout { Mod+Z { x; } }\n');
@@ -538,7 +538,7 @@ ShellRoot {
                 // AI agent (fili-ai-session): rest, working, question waiting, turn finished without being looked at
                 ok(probeAgent.aiFor({ sessions: [] }, null, {})["class"] === "off", "BarState: AI agent without a session");
                 const lim = { five_hour: { used_percentage: 34.4, resets_at: now + 3600 }, seven_day: { used_percentage: 12 }, seen: now };
-                const busy = probeAgent.aiFor({ sessions: [{ id: "a", state: "working", window: 7, ctx: 42.6, cost: 1.5, model: "Opus" }], limits: lim }, null, { 7: { title: "✳ Icône IA" } }, now);
+                const busy = probeAgent.aiFor({ sessions: [{ id: "a", state: "working", window: 7, title: "Icône IA", ctx: 42.6, cost: 1.5, model: "Opus" }], limits: lim }, null, { 7: { title: "✳ Icône IA" } }, now);
                 ok(busy["class"] === "working" && busy.tooltip.rows[0][0] === "Icône IA" && busy.tooltip.rows[0][1].indexOf("context 43 %") >= 0
                    && busy.tooltip.rows.some(r => r[0] === "5-hour limit" && r[1].startsWith("34 %") && Math.abs(r[2].value - 0.344) < 1e-6 && Math.abs(r[2].mark - 0.8) < 0.01), "BarState: AI agent working, card (title, context, limits and gauges)", JSON.stringify(busy));
                 const ask = probeAgent.aiFor({ sessions: [{ id: "a", state: "waiting", attention: true, window: 7, message: "Bash?" }] }, null, {});
@@ -643,6 +643,31 @@ ShellRoot {
             },
             wait(() => t.shell("notify-send -a test 'Deux' 'b'; notify-send -a test 'Trois' 'c'"), () => FiliNotification.popups.length === 2),
             wait(() => t.shell(t.bin + "/fili-shell notification dismiss-all"), () => FiliNotification.popups.length === 0),
+            // Fullscreen: no bubble except critical ones, the others go to the history
+            () => {
+                const s = Quickshell.screens[0];
+                t.niriWas = [Niri.workspaces, Niri.windows, Niri.focusedId, FiliNotification.history];
+                const full = h => {
+                    Niri.workspaces = [{ id: 1, idx: 1, output: s.name, is_active: true }];
+                    Niri.windows = { 7: { id: 7, workspace_id: 1, layout: { window_size: [s.width, h] } } };
+                    Niri.focusedId = 7;
+                    return Niri.fullscreen();
+                };
+                ok(!full(s.height - 40), "niri: a maximized window is not fullscreen");
+                ok(full(s.height), "niri: a window covering its screen is fullscreen");
+            },
+            wait(() => t.shell("notify-send -a test 'Muette' 'b'; notify-send -a test -u critical 'Urgente' 'c'"), () => FiliNotification.popups.some(p => p.n.summary === "Urgente")),
+            () => ok(FiliNotification.popups.length === 1 && FiliNotification.history.some(h => h.summary === "Muette"), "fili-notification fullscreen: only the critical one gets a bubble, the other goes to the history"),
+            () => {
+                FiliNotification.setQuietFullscreen(false);
+            },
+            wait(() => t.shell("notify-send -a test 'Visible' 'b'"), () => FiliNotification.popups.some(p => p.n.summary === "Visible")),
+            () => {
+                ok(true, "fili-notification fullscreen: the switch off brings the bubbles back");
+                FiliNotification.setQuietFullscreen(true);
+                FiliNotification.dismissAll();
+                [Niri.workspaces, Niri.windows, Niri.focusedId, FiliNotification.history] = t.niriWas;
+            },
             // niri screenshot: the file comes as a file:// URL (app_icon from niri, image-path from notify-send -i); a click opens it in Épreuve (fili-preview)
             wait(() => t.shell("notify-send -a niri -i 'file:///tmp/Shot%20it%27s.png' 'Screenshot captured' 'b'"), () => FiliNotification.popups.length === 1),
             () => {
@@ -692,6 +717,16 @@ ShellRoot {
                 FiliNotification.history = FiliNotification.history.slice(2);
             },
             () => ok(FiliNotification.history.length === 3, "fili-shell notification dismiss-all"),
+            // A notification naming a panel hangs under its module and opens it on its argument
+            wait(() => t.shell("notify-send -a test --hint=string:x-fili-panel:network --hint=string:x-fili-panel-arg:7 'Anchored' 'b'"), () => FiliNotification.anchor !== null),
+            () => ok(FiliNotification.anchor.panel === "network" && FiliNotification.groups(true).length === 1 && FiliNotification.groups(false).every(g => g.items.every(p => p.n.summary !== "Anchored")), "fili-notification hangs under the module of its panel", JSON.stringify(FiliNotification.anchor?.panel)),
+            () => {
+                FiliNotification.activate(FiliNotification.popups.find(p => p.n.summary === "Anchored").n);
+                ok(FiliPanel.view === "network" && FiliPanel.arg === "7" && !FiliNotification.popups.some(p => p.n.summary === "Anchored"), "fili-notification: a click opens the panel on the argument", FiliPanel.view + " " + FiliPanel.arg);
+                FiliPanel.close();
+                // The history is counted by the next checks
+                FiliNotification.history = FiliNotification.history.slice(1);
+            },
             wait(() => {
                 FiliNotification.dnd = true;
                 t.shell("notify-send -a test 'Silence' 'd'");
@@ -815,6 +850,37 @@ ShellRoot {
                 ok(FiliTheme.ran[0] === "niri msg output 'A-1' scale 1.5" && d.snap === null, "fili-settings display: scale without confirmation", JSON.stringify(FiliTheme.ran));
                 d.keep();
                 ok(d.snap === null, "fili-settings display: keep");
+                // Profiles: state of the connected screens, update after an applied change, removal
+                d.readProfiles('{"state":"changed","profiles":[{"file":"a.conf","screens":["T A-1","T B-1"],"current":true}]}');
+                ok(d.profileState === "changed" && d.profiles.length === 1, "fili-settings display: profile state read", d.profileState);
+                const mm = d.miniature([{ x: -1000, y: 0, w: 1000, h: 500 }, { x: 0, y: 0, w: 1000, h: 500 }], 400, 50);
+                ok(mm.w === 200 && mm.h === 50 && mm.rects[0].x === 0 && mm.rects[1].x === 100 && mm.rects[1].w === 100, "fili-settings display: saved layout scaled to its box", JSON.stringify(mm));
+                FiliTheme.ran = [];
+                d.updateProfile();
+                ok(FiliTheme.ran[0] === d.saveTool + " update", "fili-settings display: an applied change updates the profile", JSON.stringify(FiliTheme.ran));
+                d.setTransform(d.outputs[0], "90");
+                FiliTheme.ran = [];
+                d.updateProfile();
+                ok(FiliTheme.ran.length === 0, "fili-settings display: nothing saved while a change waits to be confirmed", JSON.stringify(FiliTheme.ran));
+                d.revert();
+                FiliTheme.ran = [];
+                d.removeProfile("a.conf");
+                ok(FiliTheme.ran[0] === d.saveTool + " remove 'a.conf'", "fili-settings display: remove a profile", JSON.stringify(FiliTheme.ran));
+                d.readProfiles("");
+                ok(d.profileState === "" && d.profiles.length === 0, "fili-settings display: no status, no list");
+                d.setTablet("mirror");
+                const mirrored = FiliTheme.ran.indexOf("fili-sidecar on --mirror") >= 0 && d.tablet.on && d.tablet.mirror;
+                d.setTablet("off");
+                ok(mirrored && FiliTheme.ran.indexOf("fili-sidecar off") >= 0 && !d.tablet.on, "fili-settings display: tablet mirrored, then off", JSON.stringify(FiliTheme.ran));
+                // Map: screens named by their model, moved from the keyboard to a side of the others
+                ok(d.screenName({ name: "A-1", make: "Maker", model: "Panel" }) === "Panel" && d.screenName({ name: "A-1", make: "Maker", model: "Unknown" }) === "Maker" && d.screenName({ name: "A-1", make: "Unknown", model: null }) === "A-1", "fili-settings display: screen named by model, maker or connector");
+                d.pending = ({});
+                d.placeSide(d.outputs[1], "left");
+                ok(d.pending["B-1"] && d.pending["B-1"].x === -1920 && d.pending["B-1"].y === 0, "fili-settings display: arrow left -> left of the others", JSON.stringify(d.pending));
+                d.placeSide(d.outputs[1], "down");
+                ok(d.pending["B-1"].x === 0 && d.pending["B-1"].y === d.outputs[0].logical.height, "fili-settings display: arrow down -> below", JSON.stringify(d.pending));
+                d.placeSide(d.outputs[1], "right");
+                ok(!d.pending["B-1"], "fili-settings display: back in place, nothing pending", JSON.stringify(d.pending));
                 // Connected without a niri output (no graphics pipe left): listed, and it can be turned on
                 d.undetected = ["A-1", "C-9"];
                 d.sel = "C-9";
@@ -929,11 +995,65 @@ ShellRoot {
                 ok(FiliTheme.ran[0] === "niri msg action focus-monitor '" + so + "' && niri msg action focus-workspace 1", "workspaces: click -> focus the display of the bar, then its workspace", JSON.stringify(FiliTheme.ran));
                 Niri.workspaces = [{ id: 94, idx: 1, output: so, is_active: true }, { id: 95, idx: 2, output: so, is_active: false }];
                 ok(t.find(wm, "ws-94").text === "1" && t.find(wm, "ws-95").text === "2", "workspaces: without numbering -> index of the display, empty one shown");
+                // One screen: the empty workspaces that are not shown go, the pinned ones too
+                const one = (id, idx, name, active) => ({ id: id, idx: idx, name: name, output: so, is_active: active });
+                const sent = (kind, id) => FiliTheme.ran.some(r => r.indexOf(kind) >= 0 && r.indexOf('"Id":' + id + "}") >= 0);
+                Niri.seeded = false;
+                Niri.pinnedMax = 3;
+                Niri.setWindows({ 1: { id: 1, workspace_id: 97, app_id: "foot", layout: {} }, 2: { id: 2, workspace_id: 99, app_id: "foot", layout: {} } });
+                FiliTheme.ran = [];
+                Niri.workspaces = [one(96, 1, "1", false), one(97, 2, "2", true), one(98, 3, "3", false), one(99, 4, null, false)];
+                ok(!sent("UnsetWorkspaceName", 96), "workspaces: one screen -> nothing removed before the windows are known", JSON.stringify(FiliTheme.ran));
+                FiliTheme.ran = [];
+                Niri.tempSent = ({});
+                Niri.seeded = true;
+                Niri.tempNumbering();
+                ok(sent("UnsetWorkspaceName", 96) && sent("UnsetWorkspaceName", 98) && !sent("UnsetWorkspaceName", 97),
+                    "workspaces: one screen -> the empty pinned ones are removed", JSON.stringify(FiliTheme.ran));
+                ok(FiliTheme.ran.some(r => r.indexOf('"SetWorkspaceName":{"name":"3","workspace":{"Id":99}}') >= 0),
+                    "workspaces: one screen -> a new one takes the next number after those in use", JSON.stringify(FiliTheme.ran));
+                FiliTheme.ran = [];
+                Niri.tempSent = ({});
+                Niri.minimizedFrom = [96];
+                ok(!sent("UnsetWorkspaceName", 96), "workspaces: one screen -> kept while a minimized window came from it", JSON.stringify(FiliTheme.ran));
+                Niri.minimizedFrom = [];
+                // No empty workspace stays on screen
+                const went = id => FiliTheme.ran.some(r => r.indexOf('"FocusWorkspace":{"reference":{"Id":' + id + "}") >= 0);
+                Niri.workspaces = [one(95, 1, "minimized", false), one(97, 2, "2", false), one(99, 3, "3", false), one(101, 4, null, true)];
+                FiliTheme.ran = [];
+                Niri.leaveEmpty();
+                ok(went(99), "workspaces: arriving on the empty one at the bottom -> back to the nearest in use", JSON.stringify(FiliTheme.ran));
+                Niri.workspaces = Niri.workspaces.map(w => Object.assign({}, w, { is_active: w.id === 95 }));
+                FiliTheme.ran = [];
+                Niri.leaveEmpty();
+                ok(went(97), "workspaces: the hidden minimized workspace is not left on screen", JSON.stringify(FiliTheme.ran));
+                Niri.workspaces = Niri.workspaces.map(w => Object.assign({}, w, { is_active: w.id === 97 }));
+                FiliTheme.ran = [];
+                Niri.leaveEmpty();
+                ok(FiliTheme.ran.length === 0, "workspaces: a workspace in use stays", JSON.stringify(FiliTheme.ran));
+                FiliTheme.ran = [];
+                Niri.workspaces = [one(97, 1, "2", true), { id: 100, idx: 1, name: "9", output: "Z-9", is_active: true }];
+                ok(FiliTheme.ran.indexOf("niri msg action load-config-file") >= 0, "workspaces: a second screen -> the pinned workspaces come back", JSON.stringify(FiliTheme.ran));
                 Niri.setWindows({});
                 Niri.workspaces = [];
                 Niri.pinnedMax = 0;
                 BarLayout.parsed = ({});
                 FiliSettings.close();
+            },
+            // fili-window: the "minimized" workspace comes last in the taskbar groups, flagged, even when its name sorts first
+            () => {
+                const w = (id, ws) => ({ id: id, app_id: "foot", title: "t" + id, workspace_id: ws, layout: {} });
+                const wss = [{ id: 1, idx: 1, name: "minimized", output: "X", is_active: false }, { id: 2, idx: 2, name: "2", output: "X", is_active: true }];
+                const g = TaskbarLayout.groups("X", wss, { 1: w(1, 1), 2: w(2, 2) }, 2, 0);
+                ok(g.length === 2 && g[0].id === 2 && !g[0].minimized && g[1].id === 1 && g[1].minimized, "taskbar: minimized windows -> last group, flagged",
+                    JSON.stringify(g.map(x => [x.id, x.minimized])));
+                // A minimized window whose place is known stays in its workspace, before the column it left, flagged
+                TaskbarMinimized.map = { 5: { ws: 2, col: 2, row: 1 } };
+                const at = (id, col) => ({ id: id, app_id: "foot", title: "t" + id, workspace_id: 2, layout: { pos_in_scrolling_layout: [col, 1] } });
+                const g2 = TaskbarLayout.groups("X", wss, { 3: at(3, 1), 4: at(4, 2), 5: Object.assign(at(5, 1), { workspace_id: 1 }) }, 3, 0);
+                const ids = (g2.find(x => x.id === 2)?.wins ?? []).map(x => x.id).join();
+                ok(ids === "3,5,4" && g2.find(x => x.id === 2).entries[1].minimized === true && !g2.some(x => x.id === 1), "taskbar: minimized window keeps its place in its workspace", ids);
+                TaskbarMinimized.map = ({});
             },
             // fili-taskbar: the windows of a screen by workspace, in niri's order, and the squeeze levels
             () => {
@@ -995,10 +1115,22 @@ ShellRoot {
                 Niri.focusedId = null;
                 ok(tb.listWins.length > 0, "taskbar: the list stays open when it takes the focus itself");
                 tb.closeList();
-                // Strip of the workspaces: every workspace of the screen (empty ones too), click goes there, right click opens the menu
+                // Workspace numbers: every workspace of the screen (empty ones too), click goes there, right click opens the menu
                 Niri.focusedId = 1;
                 ok(t.find(tr, "taskbar-ws-71") !== null && t.find(tr, "taskbar-ws-73") !== null && t.find(tr, "taskbar-ws-74") === null,
-                    "taskbar strip: a button per workspace of the screen, the empty one too, none for another screen");
+                    "taskbar: a button per workspace of the screen, the empty one too, none for another screen");
+                ok(t.find(t.find(tr, "taskbar-group-71"), "taskbar-ws-71") !== null && t.find(t.find(tr, "taskbar-group-71"), "task-a71/foot") !== null && t.find(t.find(tr, "taskbar-group-71"), "taskbar-ws-72") === null,
+                    "taskbar: the number of a workspace sits with its own windows");
+                ok(t.find(t.find(tr, "taskbar-group-71"), "taskbar-ground-ws").color.a > 0 && t.find(t.find(tr, "taskbar-group-72"), "taskbar-ground-ws").color.a === 0,
+                    "taskbar: only the active workspace has a ground");
+                const rest = t.find(tr, "taskbar-rest"), shownWs = Niri.workspaces;
+                ok(rest.ws.id === 73 && rest.width === Math.max(0, rest.parent.width - rest.x) && rest.color.a === 0, "taskbar: the last workspace takes the room left", rest.ws.id + " " + rest.x + " " + rest.width);
+                Niri.workspaces = shownWs.map(w => Object.assign({}, w, { is_active: w.id === 73 || w.id === 74 }));
+                ok(rest.color.a > 0, "taskbar: the room left has the ground of the active last workspace");
+                // One screen: the empty workspace that is not shown has no button
+                Niri.workspaces = shownWs.filter(w => w.output === so);
+                ok(t.find(tr, "taskbar-ws-73") === null && t.find(tr, "taskbar-ws-72") !== null, "taskbar: one screen -> only the workspaces in use");
+                Niri.workspaces = shownWs;
                 FiliTheme.ran = [];
                 tb.openMenu(t.find(tr, "taskbar-ws-72"), Niri.workspaces.find(w => w.id === 72));
                 const mt = tb.menuItems.map(i => i.text);
@@ -1038,7 +1170,7 @@ ShellRoot {
                 Niri.workspaces = [];
                 Niri.focusedId = null;
             },
-            // fili-taskbar numbers and hint mode: a stable number per window, shown in the bar; type it holding Mod+Alt, release to go there
+            // fili-taskbar numbers and hint mode: a stable number per window, shown in the bar; type it holding Mod+Shift, release to go there
             () => {
                 const tb = t.taskbar, so = tb.modelData.name, tr = tb.contentItem;
                 const mk = (id, ws, app, col) => ({ id: id, pid: 0, app_id: app, title: "t" + id, workspace_id: ws, layout: { pos_in_scrolling_layout: [col, 1] } });
@@ -1051,10 +1183,20 @@ ShellRoot {
                 Niri.setWindows({ 11: mk(11, 71, "foot", 2), 13: mk(13, 71, "foot", 3), 14: mk(14, 72, "foot", 1), 15: mk(15, 72, "foot", 2) });
                 ok(TaskbarNumbers.numberOf(15) === 2 && TaskbarNumbers.windowOf(2) === 15, "taskbar numbers: a new window takes the freed number", JSON.stringify(TaskbarNumbers.map));
                 tb.level = 0;
-                ok(t.find(tr, "task-num-w13").text === "3." && t.find(tr, "task-num-w15").text === "2.", "taskbar: every window has its number", t.find(tr, "task-num-w13").text);
-                ok(t.find(tr, "task-num-w13").visible && t.find(tr, "task-num-w15").visible, "taskbar: the numbers are shown");
+                ok(t.find(tr, "task-num-w13").text === "3" && t.find(tr, "task-num-w15").text === "2", "taskbar: every window has its number", t.find(tr, "task-num-w13").text);
+                ok(!t.find(tr, "task-num-w13").visible && !t.find(tr, "task-num-w15").visible, "taskbar: no number at rest");
+                TaskbarHint.begin();
+                ok(t.find(tr, "task-num-w13").visible && t.find(tr, "task-num-w15").visible, "taskbar: the hint mode shows the numbers");
+                TaskbarHint.cancel();
+                const wsNum = id => t.find(t.find(tr, "taskbar-group-" + id), "taskbar-ws-num").opacity;
+                ok(wsNum(71) === 0 && wsNum(72) === 0, "taskbar: no workspace number at rest");
+                TaskbarHint.held = "mod";
+                ok(wsNum(71) === 1 && wsNum(72) === 1 && !t.find(tr, "task-num-w13").visible, "taskbar: holding Mod shows the workspace numbers, not the window ones");
+                TaskbarHint.held = "numbers";
+                ok(wsNum(71) === 0 && t.find(tr, "task-num-w13").visible, "taskbar: holding Mod+Shift shows the window numbers alone");
+                TaskbarHint.held = "";
                 tb.level = 2;
-                ok(t.find(tr, "task-num-a71/foot").text === "1+1.", "taskbar: a merged icon shows the first number and the others", t.find(tr, "task-num-a71/foot").text);
+                ok(t.find(tr, "task-num-a71/foot").text === "1+1", "taskbar: a merged icon shows the first number and the others", t.find(tr, "task-num-a71/foot").text);
                 tb.level = 3;
                 TaskbarHint.begin();
                 ok(TaskbarHint.active && TaskbarHint.output === so, "taskbar hint: the mode starts on the display that has the focus", TaskbarHint.output);
@@ -1067,7 +1209,7 @@ ShellRoot {
                 ok(!TaskbarHint.active && FiliTheme.ran[0] === "niri msg action focus-window --id 11", "taskbar hint: the number goes to its window, mode left", JSON.stringify(FiliTheme.ran));
                 FiliTheme.ran = [];
                 TaskbarHint.type("4");
-                ok(TaskbarHint.active && TaskbarHint.typed === "4", "taskbar hint: a digit starts the mode (Mod+Alt+digit)");
+                ok(TaskbarHint.active && TaskbarHint.typed === "4", "taskbar hint: a digit starts the mode (Mod+Shift+digit)");
                 TaskbarHint.commit();
                 ok(FiliTheme.ran[0] === "niri msg action focus-window --id 14", "taskbar hint: another number, another workspace", JSON.stringify(FiliTheme.ran));
                 // A number of several digits: the whole number is waited for (a window numbered 12)
@@ -1296,8 +1438,9 @@ ShellRoot {
                 BarLayout.parsed = FiliTheme.parseToml('[taskbar]\nedge = "left"\n');
                 Niri.workspaces = [{ id: 71, idx: 1, name: "1", output: t.taskbar.modelData.name, is_active: true }];
                 Niri.setWindows({ 1: { id: 1, pid: 0, app_id: "foot", title: "a", workspace_id: 71 } });
-                ok(t.find(t.taskbar.contentItem, "task-w1") !== null && t.find(t.taskbar.contentItem, "task-w1").height === 44 && t.find(t.taskbar.contentItem, "task-w1").width === FiliTheme.taskbarWidth,
-                    "quai: a column shows one icon over its number per window");
+                ok(t.find(t.taskbar.contentItem, "task-w1") !== null && t.find(t.taskbar.contentItem, "task-w1").height === FiliTheme.taskbarWidth && t.find(t.taskbar.contentItem, "task-w1").width === FiliTheme.taskbarWidth,
+                    "quai: a column shows one square icon per window");
+                ok(!t.find(t.taskbar.contentItem, "task-num-w1").visible && t.find(t.find(t.taskbar.contentItem, "taskbar-ws-71"), "taskbar-ws-num").opacity === 0, "quai: no number at rest on a column either");
                 // Right click on the Quai: the same panel as on the fili-bar (edge, background, hiding, screens), hanging from the Quai
                 FiliPanel.openBarMenu(t.taskbar, 5, 5, "taskbar");
                 ok(FiliPanel.view === "barmenu" && FiliPanel.hang === "left" && FiliPanel.hangEdge === "left" && t.find(FiliPanel.loaded, "quai-edge") !== null && t.find(FiliPanel.loaded, "quai-background") !== null
@@ -1696,6 +1839,84 @@ ShellRoot {
                 ok(FiliTheme.mode === "dark" && /\/fili-theme dark$/.test(FiliTheme.ran[1]), "fili-panel displays: back to dark", JSON.stringify(FiliTheme.ran));
                 FiliPanel.close();
             },
+            // fili-panel displays, extended display (fili-sidecar, faked by run.sh from $XDG_RUNTIME_DIR/sidecar.json):
+            // switch -> fili-sidecar on; waiting = QR code and address without the pairing code; device -> Disconnect
+            wait(() => {
+                t.shell('echo \'{"on":false}\' > "$XDG_RUNTIME_DIR/sidecar.json"');
+                FiliPanel.view = "display";
+            }, () => FiliPanel.loaded && FiliPanel.loaded.sidecarAvailable),
+            () => {
+                const sw = t.find(FiliPanel.loaded, "sidecar");
+                ok(sw && sw.visible && !sw.checked, "fili-panel displays: extended display switch, off", sw ? "" : "not found");
+                FiliTheme.ran = [];
+                sw.toggled();
+                ok(FiliTheme.ran.indexOf("fili-sidecar on") >= 0, "fili-panel displays: the switch runs fili-sidecar on", JSON.stringify(FiliTheme.ran));
+                FiliPanel.loaded.setMirror(true);
+                ok(FiliTheme.ran.indexOf("fili-sidecar on --mirror") >= 0 && FiliPanel.loaded.sidecarMirror, "fili-panel displays: Mirror restarts it as a copy", JSON.stringify(FiliTheme.ran));
+                FiliPanel.loaded.setMirror(false);
+            },
+            // An Android device on USB: a button runs fili-sidecar adb, even while the display is off
+            wait(() => t.shell('echo \'{"on":false,"android":"Pixel 7"}\' > "$XDG_RUNTIME_DIR/sidecar.json"'),
+                 () => FiliPanel.loaded.sidecar.android === "Pixel 7"),
+            () => {
+                const btn = t.find(FiliPanel.loaded, "sidecar-android");
+                ok(btn && btn.visible && btn.label === "Pixel 7", "fili-panel displays: Android on USB button", btn ? btn.label : "not found");
+                FiliTheme.ran = [];
+                btn.press(Qt.LeftButton);
+                ok(FiliTheme.ran.indexOf("fili-sidecar adb") >= 0, "fili-panel displays: the Android button runs fili-sidecar adb", JSON.stringify(FiliTheme.ran));
+            },
+            wait(() => t.shell('printf \'{"on":true,"url":"http://192.0.2.1:7300/#secret","qr":"%s/qr.svg","client":null}\\n\' "$XDG_RUNTIME_DIR" > "$XDG_RUNTIME_DIR/sidecar.json"'),
+                 () => FiliPanel.loaded.sidecar.url !== undefined),
+            () => {
+                const url = t.find(FiliPanel.loaded, "sidecar-url");
+                const qr = t.find(FiliPanel.loaded, "sidecar-qr");
+                ok(url && url.visible && url.text === "http://192.0.2.1:7300/", "fili-panel displays: address shown without the pairing code", url ? url.text : "not found");
+                ok(qr && qr.visible && /qr\.svg$/.test(qr.source), "fili-panel displays: QR code shown while waiting", qr ? String(qr.source) : "not found");
+                ok(!t.find(FiliPanel.loaded, "sidecar-device").visible, "fili-panel displays: no device yet");
+                const pv = FiliPanel.loaded;
+                ok(pv.blocks("enabled on\nping on\n", "7300") && pv.blocks("enabled on\nport tcp:7300:lan:Sidecar\n", "7300")
+                   && !pv.blocks("enabled on\nport tcp:7300:lan:Sidecar\nport udp:7300:lan:Sidecar\n", "7300")
+                   && !pv.blocks("enabled off\n", "7300") && !pv.blocks("", "7300"), "fili-panel displays: firewall blocks unless TCP and UDP are open");
+                pv.firewallBlocks = true;
+                const fw = t.find(pv, "sidecar-firewall");
+                FiliTheme.ran = [];
+                fw.press(Qt.LeftButton);
+                ok(fw.visible && FiliTheme.ran[0] === "fili-firewall open tcp 7300 lan Sidecar && fili-firewall open udp 7300 lan Sidecar", "fili-panel displays: Allow opens the port to the local network", JSON.stringify(FiliTheme.ran));
+                pv.firewallBlocks = false;
+            },
+            wait(() => t.shell('echo \'{"on":true,"url":"http://192.0.2.1:7300/#s","client":{"name":"iPad","address":"192.0.2.9","connected":true}}\' > "$XDG_RUNTIME_DIR/sidecar.json"'),
+                 () => FiliPanel.loaded.sidecarClient !== null),
+            () => {
+                const dev = t.find(FiliPanel.loaded, "sidecar-device");
+                ok(dev.visible && dev.label === "iPad" && !t.find(FiliPanel.loaded, "sidecar-qr").visible, "fili-panel displays: connected device instead of the QR code", dev.label);
+                ok(!t.find(FiliPanel.loaded, "sidecar-android").visible, "fili-panel displays: no Android button with a device connected");
+                FiliTheme.ran = [];
+                dev.press(Qt.LeftButton);
+                ok(FiliTheme.ran.indexOf("fili-sidecar disconnect") >= 0, "fili-panel displays: Disconnect runs fili-sidecar disconnect", JSON.stringify(FiliTheme.ran));
+                FiliPanel.close();
+            },
+            // fili-panel from the keyboard: on the screen niri has the focus on, not the first screen (a virtual output of
+            // fili-sidecar can come first in the list)
+            () => {
+                const saved = Niri.workspaces;
+                const last = Quickshell.screens[Quickshell.screens.length - 1];
+                Niri.workspaces = [{ id: 1, idx: 1, output: last.name, is_active: true, is_focused: true }];
+                FiliPanel.close();
+                FiliPanel.screen = null;
+                FiliPanel.openKeyed("display");
+                ok(FiliPanel.screen === last, "fili-panel: opened from the keyboard on the focused screen", FiliPanel.screen ? FiliPanel.screen.name : "none");
+                FiliPanel.close();
+                Niri.workspaces = saved;
+            },
+            // fili-panel on a screen that goes away (fili-sidecar off): closed, and that screen's modules forgotten
+            () => {
+                FiliPanel.screen = { name: "SIDECAR-GONE" };
+                FiliPanel.modules["SIDECAR-GONE"] = { display: {} };
+                FiliPanel.view = "display";
+                FiliPanel.screensChanged();
+                ok(FiliPanel.view === "" && FiliPanel.screen === null && FiliPanel.modules["SIDECAR-GONE"] === undefined,
+                   "fili-panel: a panel on a removed screen closes", FiliPanel.view);
+            },
             // fili-settings appearance, accent colour: sable by default, the choice changes the accent of the shell and runs fili-theme accent
             () => {
                 FiliSettings.show("appearance");
@@ -2006,6 +2227,18 @@ ShellRoot {
                 FiliTheme.ran = [];
                 FiliSwitcher.commit();
                 ok(!FiliSwitcher.open && FiliTheme.ran[0] === "niri msg action focus-window --id 1", "fili-switcher: commit focuses the chosen window", JSON.stringify(FiliTheme.ran));
+                // A minimized window is listed (flagged) and chosen = restored to its workspace and column, not focused on the hidden workspace
+                const savedWs = Niri.workspaces;
+                Niri.workspaces = [{ id: 9, idx: 1, name: "minimized", output: "X", is_active: false }];
+                Niri.setWindows({ 1: { id: 1, app_id: "a.app", title: "one", workspace_id: 9 }, 2: { id: 2, app_id: "b.app", title: "two", workspace_id: 8 } });
+                Niri.setFocused(2);
+                FiliSwitcher.step("next", false);
+                ok(FiliSwitcher.items.find(i => i.id === 1)?.minimized === true && !FiliSwitcher.items.find(i => i.id === 2).minimized, "fili-switcher: minimized windows stay listed, flagged");
+                FiliTheme.ran = [];
+                FiliSwitcher.commit();
+                ok(FiliTheme.ran.length === 1 && FiliTheme.ran[0].endsWith("/fili-window restore 1"), "fili-switcher: choosing a minimized window restores it", JSON.stringify(FiliTheme.ran));
+                Niri.workspaces = savedWs;
+                Niri.setWindows({ 1: { id: 1, app_id: "a.app", title: "one" }, 2: { id: 2, app_id: "b.app", title: "two" }, 3: { id: 3, app_id: "a.app", title: "three" } });
                 Niri.setFocused(3);
                 FiliSwitcher.step("next", true);
                 ok(FiliSwitcher.items.map(i => i.id).join() === "3,1", "fili-switcher: app keeps the windows of the current application", JSON.stringify(FiliSwitcher.items.map(i => i.id)));
@@ -2094,13 +2327,13 @@ ShellRoot {
             wait(() => {}, () => t.find(t.bar.contentItem, "network") !== null && t.find(t.bar.contentItem, "appmenu") !== null, 5000),
             () => ok(FiliPanel.ring().length === 11 && FiliPanel.ring().indexOf("status") < 0, "fili-bar: default modules back, panels registered again (status panel only while an indicator is active)", FiliPanel.ring().join()),
             () => {
-                const r = t.find(t.bar.contentItem, "rec");
+                const r = t.find(t.bar.contentItem, "remote");
                 ok(r && r.display === "both" && r.trayMode === "never" && r.inDrawer, "fili-bar: default display/tray (both, never)", r ? r.display + "/" + r.trayMode : "absent");
                 BarLayout.parsed = FiliTheme.parseToml('[modules.status]\ndisplay = "icon"\ntray = "always"\n[modules.bogus]\ndisplay = "x"\n');
             },
-            wait(() => {}, () => t.find(t.bar.contentItem, "rec")?.display === "icon", 3000),
+            wait(() => {}, () => t.find(t.bar.contentItem, "remote")?.display === "icon", 3000),
             () => {
-                const r = t.find(t.bar.contentItem, "rec");
+                const r = t.find(t.bar.contentItem, "remote");
                 ok(r && r.display === "icon" && r.trayMode === "always" && !r.inDrawer, "fili-bar: display and tray of a module followed by its items (drawer = not in the bar)", r ? r.display + "/" + r.trayMode + "/" + r.inDrawer : "absent");
                 // Either in the bar or in the drawer panel: only the modules that take no place in the bar are listed
                 const resting = BarLayout.resting().map(x => x.name);
@@ -2166,8 +2399,8 @@ ShellRoot {
             () => {
                 const st = t.find(t.bar.contentItem, "status");
                 ok(st && !st.visible, "bar status: nothing active, no icon");
-                const rec = t.find(t.bar.contentItem, "rec"), air = t.find(t.bar.contentItem, "air");
-                rec.apply({ text: String.fromCodePoint(0xf111) + " REC", "class": "recording" });
+                const upd = t.find(t.bar.contentItem, "update"), air = t.find(t.bar.contentItem, "air");
+                upd.apply({ text: String.fromCodePoint(0xf019) + " 3", "class": "" });
                 air.apply({ text: String.fromCodePoint(0xf072), "class": "" });
             },
             // bar-stats (real binary, isolated fifo) may send its own "air" state over the applied one: apply again while waiting
@@ -2180,15 +2413,15 @@ ShellRoot {
             () => {
                 const st = t.find(t.bar.contentItem, "status");
                 ok(FiliPanel.ring().indexOf("status") >= 0, "bar status: panel in the keyboard ring while an indicator is active");
-                ok(st.visible && FiliTheme.value(st.text) === "2" && st.cls === "rec", "bar status: two indicators = one icon with the count, the recording first", st.text + "/" + st.cls);
+                ok(st.visible && st.text === String.fromCodePoint(0xf072) + " 2" && st.cls === "air", "bar status: two indicators = one icon with the count, airplane mode before updates", [st.visible, JSON.stringify(st.text), FiliTheme.value(st.text), st.cls].join("/"));
                 act("status", L);
                 ok(FiliPanel.view === "status", "bar status: click -> status panel", FiliPanel.view);
-                const rows = t.findAll(FiliPanel.loaded, "status-rec").concat(t.findAll(FiliPanel.loaded, "status-air"));
+                const rows = t.findAll(FiliPanel.loaded, "status-air").concat(t.findAll(FiliPanel.loaded, "status-update"));
                 ok(rows.length === 2, "fili-panel status: a row per active indicator", rows.length);
                 FiliTheme.ran = [];
                 rows[0].press(L);
-                ok(FiliTheme.ran.join("\n").indexOf("bar-toggle rec") >= 0 && FiliPanel.view === "", "fili-panel status: click on a row runs its action and closes the panel", JSON.stringify(FiliTheme.ran));
-                t.find(t.bar.contentItem, "rec").apply({ text: "" });
+                ok(FiliTheme.ran.join("\n").indexOf("bar-toggle air") >= 0 && FiliPanel.view === "", "fili-panel status: click on a row runs its action and closes the panel", JSON.stringify(FiliTheme.ran));
+                t.find(t.bar.contentItem, "update").apply({ text: "" });
                 t.find(t.bar.contentItem, "air").apply({ text: "" });
             },
             // Edge of the bar: [bar] edge, a column on the left and the right

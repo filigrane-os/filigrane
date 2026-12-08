@@ -37,6 +37,8 @@ Singleton {
     // Panel views by name, registered by the bar modules (BarModule.panel / panelSource)
     property var sources: ({})
 
+    // What the open view is asked to show (a notification naming a conversation), "" for its default; read by the view
+    property string arg: ""
     // Last panel opened (Mod+A reopens it)
     property string last: "monitor"
     // Bar module of each panel, by screen: a panel opened from the keyboard sits under it
@@ -94,6 +96,7 @@ Singleton {
             return;
         }
         FiliShell.popupOpened("panel");
+        arg = "";
         anchorX = item.mapToItem(null, item.width / 2, 0).x;
         anchorY = item.mapToItem(null, 0, item.height / 2).y;
         screen = win?.screen ?? null;
@@ -155,12 +158,39 @@ Singleton {
         const i = r.indexOf(FiliNotification.centerOpen ? "center" : view);
         openKeyed(r[(i + d + r.length) % r.length]);
     }
-    // Opening from the keyboard: under the bar module of the current screen (first screen by default), first item chosen
+    // Bar module of a panel on the focused screen (niri), else on the last panel's screen, else on the first one.
+    // Not screens[0] blindly: a virtual output (fili-sidecar) can come first.
+    function spot(name) {
+        const s = Niri.workspaces.find(w => w.is_focused)?.output ?? screen?.name ?? Quickshell.screens[0]?.name ?? "";
+        // A screen without the module (its bar hides it): not under another screen's module
+        const own = Quickshell.screens.some(x => x.name === s);
+        const m = (modules[s] ?? (own ? {} : Object.values(modules)[0]) ?? {})[name];
+        return {
+            module: m,
+            x: m ? m.item.mapToItem(null, m.item.width / 2, 0).x : 100000,
+            y: m ? m.item.mapToItem(null, 0, m.item.height / 2).y : 0,
+            screen: m?.win?.screen ?? Quickshell.screens.find(x => x.name === s) ?? screen ?? Quickshell.screens[0] ?? null
+        };
+    }
+    // Open a panel under its module on something precise (a clicked notification), whatever is open now
+    function openFor(name, what) {
+        if (!(name in sources))
+            return;
+        FiliTooltip.hide();
+        hang = "";
+        const at = spot(name);
+        FiliShell.popupOpened("panel");
+        anchorX = at.x;
+        anchorY = at.y;
+        screen = at.screen;
+        arg = what;
+        view = name;
+        last = name;
+    }
+    // Opening from the keyboard: under the bar module (spot), first item chosen
     function openKeyed(name) {
         FiliTooltip.hide();
         hang = "";
-        const s = screen?.name ?? Quickshell.screens[0]?.name ?? "";
-        const m = (modules[s] ?? Object.values(modules)[0] ?? {})[name];
         if (name === "center") {
             close();
             FiliShell.keyNav = true;
@@ -168,11 +198,13 @@ Singleton {
                 FiliNotification.toggleCenter();
             return;
         }
+        const at = spot(name);
         FiliShell.popupOpened("panel");
         FiliShell.keyNav = true;
-        anchorX = m ? m.item.mapToItem(null, m.item.width / 2, 0).x : 100000;
-        anchorY = m ? m.item.mapToItem(null, 0, m.item.height / 2).y : 0;
-        screen = m?.win?.screen ?? screen ?? Quickshell.screens[0] ?? null;
+        arg = "";
+        anchorX = at.x;
+        anchorY = at.y;
+        screen = at.screen;
         view = name;
         last = name;
     }
@@ -183,6 +215,7 @@ Singleton {
     }
     function close() {
         view = "";
+        arg = "";
     }
     // Next (or previous) item of the focus chain of a window, from the active item (from, read by the
     // caller: Window.activeFocusItem) or from scope
@@ -199,6 +232,24 @@ Singleton {
             first.forceActiveFocus(Qt.TabFocusReason);
     }
 
+    // A screen goes away (fili-sidecar's virtual output turned off): a panel open on it closes, otherwise it stays
+    // "open" where nobody sees it and the next click on its bar item only closes it; the modules of that screen go.
+    function screensChanged() {
+        const names = Quickshell.screens.map(x => x.name);
+        for (const s of Object.keys(modules))
+            if (s !== "" && names.indexOf(s) < 0)
+                delete modules[s];
+        if (screen && names.indexOf(screen.name ?? "") < 0) {
+            close();
+            screen = null;
+        }
+    }
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            panel.screensChanged();
+        }
+    }
     Connections {
         target: FiliShell
         function onPopupOpened(who) {

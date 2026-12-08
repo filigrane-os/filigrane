@@ -9,6 +9,7 @@ them. Sizes, header, window buttons, footer, sidebar, tabs and bar menu are chec
 first failing application (all its problems are listed).
 """
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -23,16 +24,21 @@ KIT_ONLY = ["FiliTheme.qml", "FiliScrollBar.qml", "KineticScroll.qml", "WindowGl
 # chord that opens the panel. An application joins this list when it gets the panel; it can never leave it.
 DEBUG_PANEL = {"fili-music": "Ctrl+Shift+L", "fili-recorder": "Ctrl+Shift+L", "fili-im": "Ctrl+Shift+L",
                "fili-term": "Ctrl+Shift+L", "fili-preview": "Ctrl+Shift+L",
-               "fili-video": "Ctrl+Shift+L", "fili-branch": "Ctrl+Shift+L", "fili-notes": "Ctrl+Shift+L"}
+               "fili-video": "Ctrl+Shift+L", "fili-branch": "Ctrl+Shift+L", "fili-notes": "Ctrl+Shift+L", "fili-contact": "Ctrl+Shift+L"}
 # Applications that have the "Ask Lia" header button (app-window.md, "Ask Lia button"), with the first version that has
 # it: a pinned older version (apps/<name>/upstream) is not held to it, and the check starts by itself when the pin reaches
 # that version. An application joins this list when it gets the button; it can never leave it.
 ROB_BUTTON = {"fili-file": (1, 14, 0), "fili-recorder": (0, 1, 0), "fili-music": (0, 1, 1), "fili-im": (0, 1, 5),
               "fili-mail": (1, 5, 0), "fili-term": (3, 2, 0), "fili-preview": (0, 1, 0),
-              "fili-video": (0, 1, 0), "fili-branch": (0, 1, 0), "fili-notes": (0, 1, 0)}
+              "fili-video": (0, 1, 0), "fili-branch": (0, 1, 0), "fili-notes": (0, 1, 0), "fili-contact": (0, 1, 0)}
 # Applications whose sidebar folds to a rail (app-window.md, "Folded to a rail"), with the first version that has it, as above
 SIDEBAR_FOLD = {"fili-file": (1, 22, 1), "fili-recorder": (0, 5, 1), "fili-music": (0, 5, 1), "fili-im": (0, 7, 1),
                 "fili-mail": (1, 12, 1), "fili-cal": (0, 3, 1)}
+# Applications that receive files from "Share…" (docs/api.md, "Share"), with the first version that ships its declaration,
+# shell/share/<name>.toml; and those that receive none (opening a file is "Open with"). Every pinned application is in one.
+SHARE = {"fili-mail": (1, 19, 0), "fili-im": (0, 11, 0)}
+NO_SHARE = {"fili-ai", "fili-branch", "fili-cal", "fili-contact", "fili-file", "fili-music", "fili-notes", "fili-preview",
+            "fili-recorder", "fili-term", "fili-video"}
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -63,7 +69,10 @@ def bare_views(text):
             if depth <= 0:
                 break
         body = "\n".join(block)
-        if re.search(r"interactive:\s*false|ListView\.Horizontal", body) or "KineticScroll" in body:
+        # A Flickable given only a width of content (or told to flick sideways) is a horizontal strip too
+        strip = m.group(1) == "Flickable" and (
+            "Flickable.HorizontalFlick" in body or ("contentWidth" in body and "contentHeight" not in body))
+        if strip or re.search(r"interactive:\s*false|ListView\.Horizontal", body) or "KineticScroll" in body:
             continue
         out.append((i + 1, m.group(1)))
     return out
@@ -146,7 +155,20 @@ def check(src, name):
         problems += check_rob(src)
     if name in SIDEBAR_FOLD and version_of(src) >= SIDEBAR_FOLD[name]:
         problems += check_fold(main, every, menu)
+    problems += check_share(src, name)
     return problems
+
+
+def check_share(src, name):
+    if name not in SHARE:
+        pinned = (ROOT / "apps" / name / "upstream").is_file()
+        return [f"does it receive files? add {name} to SHARE or NO_SHARE"] if pinned and name not in NO_SHARE else []
+    if version_of(src) < SHARE[name]:
+        return []
+    declaration = src / "shell/share" / f"{name}.toml"
+    lint = ROOT / "dotfiles/home/.local/bin/fili-share-targets"
+    run = subprocess.run([sys.executable, "-I", str(lint), "check", str(declaration)], capture_output=True, text=True)
+    return [] if run.returncode == 0 else run.stdout.strip().splitlines()
 
 
 def check_fold(main, every, menu):

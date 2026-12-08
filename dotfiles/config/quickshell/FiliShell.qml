@@ -11,7 +11,7 @@ pragma Singleton
 // hotkeys toggle | about toggle         shortcuts window (FiliHotkeys), "About" (FiliAbout)
 // forcequit toggle                      "Force Quit Applications" window (FiliForceQuit, Mod+Alt+Escape)
 // settings [PAGE]                       Settings window (FiliSettings), on the page PAGE (display...)
-// taskbar hint | taskbar DIGIT              hint mode of the taskbar (TaskbarHint): a digit (Mod+Alt+0..9) starts or continues the number of the window to go to
+// taskbar hint | taskbar DIGIT              hint mode of the taskbar (TaskbarHint): a digit (Mod+Shift+0..9) starts or continues the number of the window to go to
 // switcher next|prev [app]               window switcher (FiliSwitcher, Mod+Tab / Alt+Tab, Mod+grave: current application)
 // lang reload                           re-reads the language chosen with fili-lang (FiliI18n)
 // clock sync                            the time zone changed (fili-region): the clock of the bar takes it (ClockModule)

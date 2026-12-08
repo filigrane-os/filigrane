@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<title>Sidecar</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  video { position: fixed; left: 0; right: 0; top: var(--top, 0px); bottom: var(--bottom, 0px); width: 100%;
+          height: calc(100% - var(--top, 0px) - var(--bottom, 0px)); object-fit: contain; background: #000;
+          pointer-events: none; }
+  /* Full screen on iPadOS keeps the status icons (clock, battery) over the top of the page: keep the picture below
+     them, and above the home indicator */
+  html.fs { --top: max(env(safe-area-inset-top, 0px), 24px); --bottom: env(safe-area-inset-bottom, 0px); }
+  #pad { position: fixed; inset: 0; cursor: none; }
+  #status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80%;
+            font: 15px/1.4 Jost, -apple-system, system-ui, sans-serif; color: #c8c8cc; text-align: center; }
+  #status small { display: block; margin-top: 8px; color: #8e8e93; font-size: 13px; }
+  #status[hidden] { display: none; }
+</style>
+</head>
+<body>
+<video id="v" autoplay playsinline muted></video>
+<div id="pad"></div>
+<div id="status"></div>
+<script>
+"use strict";
+const fr = (navigator.language || "").startsWith("fr");
+const T = fr ? {
+  connecting: "Connexion à Filigrane…",
+  waiting: "En attente de l’image…",
+  lost: "Connexion perdue, nouvel essai…",
+  busy: "Un autre appareil est déjà connecté.",
+  token: "Appareil déconnecté ou code périmé : scannez à nouveau le code affiché par Filigrane.",
+  hint: "Touchez l’écran pour le plein écran, ou « Ajouter à l’écran d’accueil ».",
+} : {
+  connecting: "Connecting to Filigrane…",
+  waiting: "Waiting for the picture…",
+  lost: "Connection lost, retrying…",
+  busy: "Another device is already connected.",
+  token: "Disconnected or expired code: scan the code shown by Filigrane again.",
+  hint: "Tap the screen for full screen, or “Add to Home Screen”.",
+};
+const video = document.getElementById("v");
+const pad = document.getElementById("pad");
+const statusEl = document.getElementById("status");
+const token = location.hash.slice(1);
+let pc = null, dc = null, retry = null;
+
+function status(text, hint) {
+  statusEl.hidden = !text;
+  statusEl.innerHTML = "";
+  statusEl.append(text || "");
+  if (hint) { const s = document.createElement("small"); s.textContent = hint; statusEl.append(s); }
+}
+
+// Steps and errors of the page, written to the daemon's log (debugging a device without a console).
+function report(what) {
+  try {
+    fetch("/log?t=" + encodeURIComponent(token), { method: "POST", body: String(what).slice(0, 500) }).catch(() => {});
+  } catch (e) {}
+}
+window.addEventListener("error", (e) => { report("error: " + e.message + " at " + e.lineno); status(String(e.message)); });
+window.addEventListener("unhandledrejection", (e) => {
+  const m = e.reason && e.reason.message ? e.reason.message : String(e.reason);
+  report("error: " + m);
+  status(m);
+});
+report("page: " + navigator.userAgent);
+
+function send(msg) { if (dc && dc.readyState === "open") dc.send(JSON.stringify(msg)); }
+
+function deviceName() {
+  const ua = navigator.userAgent;
+  if (/iPad|Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return "iPad";
+  const m = ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build|\))/);
+  if (m) return m[1];
+  if (/Linux/.test(ua)) return "Linux";
+  return ua.slice(0, 40);
+}
+
+async function connect() {
+  clearTimeout(retry);
+  if (pc) pc.close();
+  status(T.connecting);
+  pc = new RTCPeerConnection({ iceServers: [] });
+  const tr = pc.addTransceiver("video", { direction: "recvonly" });
+  dc = pc.createDataChannel("input", { ordered: true });
+  dc.onopen = () => send({ t: "h", name: deviceName() });
+  pc.ontrack = (e) => {
+    const r = e.receiver;
+    if ("jitterBufferTarget" in r) r.jitterBufferTarget = 0;
+    if ("playoutDelayHint" in r) r.playoutDelayHint = 0;
+    video.srcObject = e.streams[0] || new MediaStream([e.track]);
+    report("track");
+    video.play().catch((err) => report("play: " + err.message));
+    status(T.waiting);
+  };
+  pc.oniceconnectionstatechange = () => report("ice: " + pc.iceConnectionState);
+  pc.onconnectionstatechange = () => {
+    report("connection: " + pc.connectionState);
+    if (["failed", "disconnected", "closed"].includes(pc.connectionState)) {
+      status(T.lost);
+      retry = setTimeout(connect, 2000);
+    }
+  };
+  void tr;
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  let res;
+  try {
+    res = await fetch("/offer?t=" + encodeURIComponent(token), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "offer", sdp: pc.localDescription.sdp }),
+    });
+  } catch (e) {
+    status(T.lost); retry = setTimeout(connect, 2000); return;
+  }
+  report("offer: " + res.status);
+  if (res.status === 403) { status(T.token); return; }
+  if (res.status === 409) { status(T.busy); retry = setTimeout(connect, 5000); return; }
+  if (!res.ok) { status(T.lost); retry = setTimeout(connect, 2000); return; }
+  await pc.setRemoteDescription(await res.json());
+}
+
+// Latency figures, every 10 s while connected, to the daemon's log: network round trip and path, time from the
+// last packet of a frame to its display (jitter buffer + decoding + rendering, requestVideoFrameCallback), decoding
+// alone, frame rate, losses. The daemon logs its own part (capture to sent).
+const lat = { n: 0, sum: 0, max: 0 };
+function onFrame(now, m) {
+  if (m.receiveTime && m.expectedDisplayTime) {
+    const d = m.expectedDisplayTime - m.receiveTime;
+    if (d >= 0 && d < 5000) { lat.n++; lat.sum += d; lat.max = Math.max(lat.max, d); }
+  }
+  video.requestVideoFrameCallback(onFrame);
+}
+if ("requestVideoFrameCallback" in HTMLVideoElement.prototype) video.requestVideoFrameCallback(onFrame);
+let prevIn = null;
+setInterval(async () => {
+  if (!pc || pc.connectionState !== "connected") return;
+  const st = await pc.getStats();
+  let inb = null, pair = null;
+  const byId = {};
+  st.forEach((r) => {
+    byId[r.id] = r;
+    if (r.type === "inbound-rtp" && r.kind === "video") inb = r;
+    if (r.type === "candidate-pair" && r.nominated && r.state === "succeeded") pair = r;
+  });
+  const parts = [];
+  if (pair) {
+    const local = byId[pair.localCandidateId];
+    parts.push("path " + (local ? local.protocol : "?"));
+    if (pair.currentRoundTripTime !== undefined) parts.push("rtt " + Math.round(pair.currentRoundTripTime * 1000) + " ms");
+  }
+  if (lat.n) parts.push("receive to display " + Math.round(lat.sum / lat.n) + " ms (max " + Math.round(lat.max) + ")");
+  lat.n = lat.sum = lat.max = 0;
+  if (inb && prevIn) {
+    const d = (k) => (inb[k] || 0) - (prevIn[k] || 0);
+    const frames = d("framesDecoded"), emitted = d("jitterBufferEmittedCount");
+    if (emitted) parts.push("jitter buffer " + Math.round(d("jitterBufferDelay") / emitted * 1000) + " ms");
+    if (frames) parts.push("decode " + (d("totalDecodeTime") / frames * 1000).toFixed(1) + " ms");
+    parts.push("fps " + Math.round(frames / 10));
+    parts.push("lost " + d("packetsLost") + " dropped " + d("framesDropped"));
+  }
+  prevIn = inb;
+  if (parts.length) report("stats: " + parts.join(", "));
+}, 10000);
+
+video.addEventListener("loadedmetadata", () => report("video: " + video.videoWidth + "x" + video.videoHeight));
+video.addEventListener("playing", () => {
+  const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  status("", null);
+  if (!standalone && navigator.maxTouchPoints > 1) {
+    status(" ", T.hint);
+    setTimeout(() => status("", null), 4000);
+  }
+});
+
+// Where the picture is drawn inside the window (object-fit: contain).
+function frame() {
+  const vw = video.videoWidth || 16, vh = video.videoHeight || 9;
+  const r = video.getBoundingClientRect();
+  const s = Math.min(r.width / vw, r.height / vh);
+  const w = vw * s, h = vh * s;
+  return { x: r.left + (r.width - w) / 2, y: r.top + (r.height - h) / 2, w, h };
+}
+function norm(cx, cy) {
+  const f = frame();
+  return { x: (cx - f.x) / f.w, y: (cy - f.y) / f.h };
+}
+function move(cx, cy) { const p = norm(cx, cy); send({ t: "m", x: p.x, y: p.y }); }
+
+// Mouse and pen: direct.
+const BUTTONS = ["l", "m", "r"];
+pad.addEventListener("pointermove", (e) => { if (e.pointerType !== "touch") move(e.clientX, e.clientY); });
+pad.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch") return;
+  pad.setPointerCapture(e.pointerId);
+  move(e.clientX, e.clientY);
+  send({ t: "d", b: BUTTONS[e.button] || "l" });
+});
+pad.addEventListener("pointerup", (e) => {
+  if (e.pointerType === "touch") return;
+  send({ t: "u", b: BUTTONS[e.button] || "l" });
+});
+pad.addEventListener("contextmenu", (e) => e.preventDefault());
+pad.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const f = frame();
+  const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? f.h : 1;
+  send({ t: "s", dx: e.deltaX * k / f.w, dy: e.deltaY * k / f.h, w: true });
+}, { passive: false });
+
+// Touch: tap = click, long press = right click, drag = move with the button held, two fingers = scroll.
+const SLOP = 10, LONG = 500;
+let touches = new Map(), mode = null, start = null, longTimer = null, last = null;
+function centroid() {
+  let x = 0, y = 0;
+  for (const t of touches.values()) { x += t.x; y += t.y; }
+  return { x: x / touches.size, y: y / touches.size };
+}
+function onTouch(e) {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (e.type === "touchstart") touches.set(t.identifier, { x: t.clientX, y: t.clientY });
+    else if (e.type === "touchmove") touches.set(t.identifier, { x: t.clientX, y: t.clientY });
+    else touches.delete(t.identifier);
+  }
+  if (e.type === "touchstart") {
+    if (touches.size === 1) {
+      const t = centroid();
+      mode = "tap"; start = t;
+      move(t.x, t.y);
+      longTimer = setTimeout(() => {
+        if (mode === "tap") { send({ t: "d", b: "r" }); send({ t: "u", b: "r" }); mode = "done"; }
+      }, LONG);
+    } else if (touches.size === 2) {
+      clearTimeout(longTimer);
+      if (mode === "drag") send({ t: "u", b: "l" });
+      mode = "scroll"; last = centroid();
+    }
+  } else if (e.type === "touchmove") {
+    const c = centroid();
+    if (mode === "tap" && Math.hypot(c.x - start.x, c.y - start.y) > SLOP) {
+      clearTimeout(longTimer);
+      mode = "drag";
+      send({ t: "d", b: "l" });
+    }
+    if (mode === "drag") move(c.x, c.y);
+    else if (mode === "scroll" && touches.size >= 2) {
+      const f = frame();
+      send({ t: "s", dx: (last.x - c.x) / f.w, dy: (last.y - c.y) / f.h });
+      last = c;
+    }
+  } else if (touches.size === 0) {
+    clearTimeout(longTimer);
+    if (mode === "tap") { send({ t: "d", b: "l" }); send({ t: "u", b: "l" }); }
+    else if (mode === "drag") send({ t: "u", b: "l" });
+    else if (mode === "scroll") send({ t: "s", dx: 0, dy: 0, end: true });
+    mode = null;
+  } else if (mode === "scroll") {
+    last = centroid();
+  }
+}
+for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"])
+  pad.addEventListener(type, onTouch, { passive: false });
+
+// Full screen on the first touch or click (browsers only allow it from a user gesture; iPadOS supports it for the
+// whole page, iPhone does not: there "Add to Home Screen" is the way).
+function fullscreen() {
+  const d = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  const go = d.requestFullscreen || d.webkitRequestFullscreen;
+  if (go) try { const r = go.call(d); if (r && r.catch) r.catch((e) => report("fullscreen: " + e.message)); } catch (e) {}
+}
+for (const type of ["touchend", "pointerup"]) pad.addEventListener(type, fullscreen);
+function onFullscreen() {
+  const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  document.documentElement.classList.toggle("fs", on && navigator.maxTouchPoints > 1);
+}
+document.addEventListener("fullscreenchange", onFullscreen);
+document.addEventListener("webkitfullscreenchange", onFullscreen);
+
+if (!token) status(T.token); else connect();
+</script>
+</body>
+</html>

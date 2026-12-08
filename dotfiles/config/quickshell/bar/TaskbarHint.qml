@@ -1,16 +1,26 @@
 pragma Singleton
-// Hint mode of the taskbar (Mod+Alt+digits): every window has a number, always shown in the bar (TaskbarNumbers). Holding Mod+Alt
-// and typing a number (niri binds Mod+Alt+0..9 to `fili-shell taskbar N`) waits for the whole number; releasing Mod / Alt
+// Hint mode of the taskbar (Mod+Shift+digits): every window has a number (TaskbarNumbers), shown in the bar while Mod+Shift is held (fili-modwatch). Holding Mod+Shift
+// and typing a number (niri binds Mod+Shift+0..9 to `fili-shell taskbar N`) waits for the whole number; releasing Mod / Shift
 // (or Enter) focuses the window, Esc cancels, Backspace erases the last digit. The taskbar of the screen that has the
 // focus takes the keyboard to see the release. Without a key for a moment the mode ends by itself (see the timer), so a missed
 // release never keeps the keyboard.
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs
 
 Singleton {
     id: hint
     property bool active: false
+    // Held for a moment, without taking the keyboard (niri keeps its Mod shortcuts): "mod" highlights the active workspace,
+    // "numbers" (Mod+Shift) also shows the window numbers; "" otherwise
+    property string held: ""
+    Process {
+        running: !FiliTheme.testing
+        command: [Quickshell.env("HOME") + "/.local/bin/fili-modwatch"]
+        stdout: SplitParser { onRead: line => hint.held = line === "hide" ? "" : line }
+        onExited: hint.held = ""
+    }
     // Digits typed: the number of the window
     property string typed: ""
     // Display that has the focus: its taskbar takes the keyboard (the display of the focused window)
@@ -58,7 +68,7 @@ Singleton {
         const id = resolve(typed);
         cancel();
         if (id !== null)
-            Niri.action("focus-window", "--id", String(id));
+            Niri.focusWindow(id);
     }
     // Does a number still match what was typed? (the others are dimmed)
     function matches(n) {

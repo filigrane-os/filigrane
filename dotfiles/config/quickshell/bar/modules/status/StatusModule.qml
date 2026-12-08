@@ -1,6 +1,6 @@
-// Indicators merged into one icon: screen recording, SSH, airplane mode, VPN, updates. The icon is the most urgent
+// Indicators merged into one icon: SSH, airplane mode, VPN, updates. The icon is the most urgent
 // active indicator (a count when several are active) and shows nothing while none is; click = the status panel, one
-// row per active indicator with its action (stop the recording, leave airplane mode, update).
+// row per active indicator with its action (leave airplane mode, update).
 import QtQuick
 import qs
 import qs.bar
@@ -14,8 +14,6 @@ BarModule {
     // The indicators keep running (state, scripts) but are never drawn: the summary replaces them
     Item {
         visible: false
-        // Screen recording: visible only while recording, click = stop (start it from menu › Capture)
-        BarScript { id: rec; objectName: "rec"; title: FiliI18n.tr("Recording"); cmd: FiliTheme.bin + "/bar-status rec"; signal: 11; color: FiliTheme.cendre; click: FiliTheme.bin + "/bar-toggle rec" }
         // Incoming SSH session, airplane mode (click = turn off), VPN: written by bar-stats when the state changes
         BarScript { id: remote; objectName: "remote"; title: "SSH"; stat: "remote"; color: FiliTheme.cendre }
         BarScript { id: air; objectName: "air"; title: FiliI18n.tr("Airplane mode"); stat: "air"; color: FiliTheme.barText; click: FiliTheme.bin + "/bar-toggle air" }
@@ -25,7 +23,7 @@ BarModule {
     }
 
     // Most urgent first
-    readonly property var all: [rec, remote, air, vpn, upd]
+    readonly property var all: [remote, air, vpn, upd]
     readonly property var active: all.filter(i => i.text !== "")
     readonly property var rows: active.map(i => ({
         key: i.objectName,
@@ -43,13 +41,14 @@ BarModule {
             objectName: "status"
             title: FiliI18n.tr("Status")
             hint: FiliI18n.tr("click: details")
-            colors: ({ rec: FiliTheme.cendre, remote: FiliTheme.cendre, air: FiliTheme.barText, vpn: FiliTheme.barText, update: FiliTheme.barText })
+            colors: ({ remote: FiliTheme.cendre, air: FiliTheme.barText, vpn: FiliTheme.barText, update: FiliTheme.barText })
             value: {
                 const a = status.active;
                 if (a.length === 0)
                     return { text: "" };
                 const top = a[0];
-                const icon = FiliTheme.glyph(top.text);
+                // A text that is only an icon has no value to take apart
+                const icon = FiliTheme.glyph(top.text) || top.text;
                 return {
                     text: icon + (a.length > 1 ? " " + a.length : ""),
                     "class": top.objectName,

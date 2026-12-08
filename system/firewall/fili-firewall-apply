@@ -162,9 +162,12 @@ case "$mode" in
         [ "$(id -u)" = 0 ] || die "root needed (pkexec)"
         rules v4 > "$T/v4"
         rules v6 > "$T/v6"
-        # The ruleset is checked by the kernel tools before anything is replaced
-        iptables-restore --test < "$T/v4" || die "iptables refused the rules, nothing changed"
-        ip6tables-restore --test < "$T/v6" || die "ip6tables refused the rules, nothing changed"
+        # The ruleset is checked by the kernel tools before anything is replaced. FILI_FIREWALL_NO_LOAD (a system image
+        # built in a chroot or a container, whose kernel may lack the tables) writes the files only: no kernel involved.
+        if [ -z "${FILI_FIREWALL_NO_LOAD:-}" ]; then
+            iptables-restore --test < "$T/v4" || die "iptables refused the rules, nothing changed"
+            ip6tables-restore --test < "$T/v6" || die "ip6tables refused the rules, nothing changed"
+        fi
         install -d "$RULES_DIR"
         install -m 644 "$T/v4" "$RULES_DIR/iptables.rules"
         install -m 644 "$T/v6" "$RULES_DIR/ip6tables.rules"

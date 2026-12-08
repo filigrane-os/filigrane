@@ -1,11 +1,22 @@
 name: Distribution
 
-# xbps repository of the distribution and live ISO (distro/), then boot of the ISO in QEMU.
-# On main (the distribution left the distro branch) and on demand; the ISO is kept 7 days as an artifact.
+# Live ISO of the distribution (distro/), then boot of the ISO in QEMU. On main and on demand; the ISO is kept 7 days as an
+# artifact. The packages come from the published repository (the "repo" release, built and signed by repo.yml), so the ISO
+# carries the same packages as the machines; build_repo=true builds them here instead (slow: about 50 minutes).
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      kind:
+        description: 'desktop (live Filigrane session) or console (installer only)'
+        default: desktop
+        type: choice
+        options: [desktop, console]
+      build_repo:
+        description: 'Build the packages here instead of downloading the published repository'
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -13,23 +24,45 @@ permissions:
 jobs:
   iso:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
+    env:
+      ISO_KIND: ${{ inputs.kind || 'desktop' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Dépôt xbps et ISO (conteneur Void privilégié, comme la CI de void-mklive)
+      - name: Disk space (the desktop image is several GB before compression)
         run: |
-          docker run --rm --privileged -v "$PWD":/src -w /src ghcr.io/void-linux/void-glibc-full:latest sh -exc '
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - name: Published repository
+        if: ${{ !inputs.build_repo }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The release is replaced asset by asset while repo.yml publishes: retried until a download is complete
+          for i in 1 2 3 4 5; do
+            rm -rf distro/out/repo && mkdir -p distro/out/repo
+            gh release download repo -R "$GITHUB_REPOSITORY" -D distro/out/repo && [ -f distro/out/repo/x86_64-repodata ] && break
+            sleep 60
+          done
+          ls distro/out/repo | wc -l
+      - name: Repository (if built here) and ISO (privileged Void container, like the CI of void-mklive)
+        run: |
+          docker run --rm --privileged -e ISO_KIND -e BUILD_REPO=${{ inputs.build_repo && '1' || '0' }} -v "$PWD":/src -w /src \
+            ghcr.io/void-linux/void-glibc-full:latest sh -exc '
             xbps-install -Syu xbps || true
             xbps-install -Syu
-            xbps-install -y bash git cargo go gcc make pkg-config qt6-base-devel qt6-declarative-devel qt6-svg-devel alsa-lib-devel openssl-devel mupdf-devel mpv libglvnd-devel wayland-devel kmod lzo liblz4 dosfstools e2fsprogs squashfs-tools xorriso
+            xbps-install -y bash git kmod lzo liblz4 dosfstools e2fsprogs squashfs-tools xorriso
             git config --global --add safe.directory /src
-            bash distro/build-repo.sh
+            if [ "$BUILD_REPO" = 1 ]; then
+              xbps-install -y cargo go gcc make pkg-config qt6-base-devel qt6-declarative-devel qt6-svg-devel alsa-lib-devel openssl-devel mupdf-devel mpv libglvnd-devel wayland-devel
+              bash distro/build-repo.sh
+            fi
             SERIAL=1 bash distro/build-iso.sh'
           sudo chown -R "$(id -u):$(id -g)" distro/out
-          ls -la distro/out distro/out/repo
-      - name: Démarrage dans QEMU (BIOS, port série) jusqu'à l'invite de connexion
+          ls -la distro/out/*.iso
+      - name: Boot in QEMU (BIOS, serial port) up to the login prompt, and the desktop session for the desktop ISO
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 socat netpbm >/dev/null
           accel="-accel tcg"
           if [ -e /dev/kvm ]; then
             echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
@@ -37,21 +70,33 @@ jobs:
             accel="-accel kvm"
           fi
           iso="$(ls distro/out/*.iso)"
-          qemu-system-x86_64 $accel -m 2048 -smp 2 -cdrom "$iso" -boot d -display none -serial file:boot.log -no-reboot &
+          want='login:'
+          [ "$ISO_KIND" = desktop ] && want='LIVE-PROBE:'
+          # virtio-vga: a KMS device niri can drive with software rendering (Mesa llvmpipe), as on a machine without a GPU driver
+          qemu-system-x86_64 $accel -m 4096 -smp 2 -cdrom "$iso" -boot d -vga virtio -display none \
+            -serial file:boot.log -monitor unix:qemu.sock,server,nowait -no-reboot &
           pid=$!
           for i in $(seq 1 120); do
-            grep -q 'login:' boot.log 2>/dev/null && break
+            grep -q "$want" boot.log 2>/dev/null && break
             sleep 5
           done
+          if [ "$ISO_KIND" = desktop ]; then
+            sleep 15  # the bar and the notification draw after the processes start
+            echo 'screendump screen.ppm' | socat - UNIX-CONNECT:qemu.sock >/dev/null || true
+            sleep 2
+            [ -f screen.ppm ] && pnmtopng screen.ppm > screen.png
+          fi
           kill "$pid" 2>/dev/null || true
           tail -40 boot.log
-          grep -q 'login:' boot.log
+          grep -q "$want" boot.log
+          if [ "$ISO_KIND" = desktop ]; then grep -q 'LIVE-PROBE: desktop session running' boot.log; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fili-live-iso
+          name: fili-live-iso-${{ env.ISO_KIND }}
           path: |
             distro/out/*.iso
             boot.log
+            screen.png
           retention-days: 7
           if-no-files-found: warn

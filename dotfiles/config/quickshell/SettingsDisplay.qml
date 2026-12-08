@@ -1,4 +1,5 @@
-// Settings page "Display" (fili-settings): the outputs on a canvas (drag to place them, snapping to edges), then for
+// Settings page "Display" (fili-settings): the outputs on a canvas, named by their model (drag to place them, snapping
+// to edges; from the keyboard, Tab to one, arrows to put it on that side of the others, Enter applies), then for
 // the chosen output power, resolution, refresh rate, scale, rotation and VRR, the kanshi profile.
 // Changes go through `niri msg output` (temporary, applied at once); resolution, rotation and power-off must
 // be confirmed within 15 s (or when the window closes), else the previous state comes back. Scale applies without
@@ -8,7 +9,10 @@
 // it by itself when a screen appears or goes away). All connected outputs are listed, on or off, including those niri
 // has no output for (no graphics pipe left): they can be turned on too; turning one on beyond what the graphics card
 // drives shows a message (turn another one off first). "Save" writes the kanshi
-// profile (display-save), re-applied whenever a display is plugged in. Workspaces and applications per display have
+// profile (display-save), re-applied whenever a display is plugged in. The page says whether the connected screens have
+// one; an existing profile follows what is applied and kept, a new set of screens is only saved by the button. Saved
+// profiles are listed, each with a drawing of its layout, and can be moved to the trash; a file written by hand is only listed, and the page says when it is
+// the one that applies to these screens. Workspaces and applications per display have
 // their own page (SettingsWorkspaces). Brightness, appearance and night light stay in
 // the fili-panel (DisplayPanel): they are frequent, instant and reversible.
 import QtQuick
@@ -52,6 +56,12 @@ ColumnLayout {
     property var snap: null
     property int secs: 0
     readonly property int canvasH: 140
+    // From `display-save status`: "saved", "changed", "unsaved", "manual" (empty = not read), the hand-written file
+    // that applies, and the saved profiles
+    property string manualFile: ""
+    property string profileState: ""
+    property var profiles: []
+    readonly property string saveTool: FiliTheme.bin + "/display-save"
 
     function cmd(name, args) {
         return "niri msg output '" + name + "' " + args;
@@ -70,8 +80,10 @@ ColumnLayout {
 
     // Outputs requested on niri's socket (Outputs request), without `niri msg`
     function read() {
-        if (!FiliTheme.testing)
+        if (!FiliTheme.testing) {
             sysfs.running = true;
+            restatus.restart();
+        }
         Niri.request("Outputs", o => {
             // Closed before the reply: nothing left to update
             if (!o || !view)
@@ -94,6 +106,52 @@ ColumnLayout {
     }
     Component.onCompleted: {
         read();
+    }
+    function readProfiles(text) {
+        try {
+            const s = JSON.parse(text);
+            profileState = s.state;
+            manualFile = s.manual ?? "";
+            profiles = s.profiles;
+        } catch (e) {
+            profileState = "";
+            profiles = [];
+        }
+    }
+    Process {
+        id: status
+        command: [view.saveTool, "status"]
+        stdout: StdioCollector {
+            onStreamFinished: view.readProfiles(text)
+        }
+    }
+    // Once niri has applied a change (and display-save has written it)
+    Timer {
+        id: restatus
+        interval: 700
+        onTriggered: if (!FiliTheme.testing) status.running = true
+    }
+    // A change that is applied for good: the profile of these screens follows it, if there is one
+    Timer {
+        id: follow
+        interval: 700
+        onTriggered: view.updateProfile()
+    }
+    function updateProfile() {
+        // Never while a change waits to be confirmed
+        if (snap)
+            return;
+        FiliTheme.run(saveTool + " update");
+        restatus.restart();
+    }
+    function saveProfile() {
+        keep(false);
+        FiliTheme.run(saveTool);
+        restatus.restart();
+    }
+    function removeProfile(file) {
+        FiliTheme.run(saveTool + " remove '" + file.replace(/'/g, "'\\''") + "'");
+        restatus.restart();
     }
     Process {
         id: sysfs
@@ -124,9 +182,12 @@ ColumnLayout {
         FiliTheme.run(cmd(name, args));
         reread.restart();
     }
-    function keep() {
+    function keep(remember) {
+        const changed = snap !== null;
         confirm.stop();
         snap = null;
+        if (changed && remember !== false)
+            follow.restart();
     }
     function revert() {
         confirm.stop();
@@ -193,6 +254,7 @@ ColumnLayout {
     function setScale(o, s) {
         // neighbours re-snap: the logical size changes
         apply(o.name, "scale " + s, false);
+        follow.restart();
     }
     function setTransform(o, t) {
         apply(o.name, "transform " + t, true);
@@ -233,6 +295,80 @@ ColumnLayout {
         }
         return { x: Math.round(bx), y: Math.round(by) };
     }
+    // The name a person knows a screen by: its model, else its maker, else the connector
+    function screenName(o) {
+        const known = v => v && v !== "Unknown" ? v : "";
+        return known(o.model) || known(o.make) || o.name;
+    }
+    // Keyboard: the screen goes to that side of all the others ("left", "right", "up", "down"), lined up with the one
+    // it then touches
+    function placeSide(o, side) {
+        const others = active.filter(p => p.name !== o.name).map(p => rect(p));
+        if (!others.length)
+            return;
+        const edge = { left: q => -q.x, right: q => q.x + q.w, up: q => -q.y, down: q => q.y + q.h }[side];
+        const q = others.reduce((a, b) => edge(b) > edge(a) ? b : a);
+        const r = rect(o);
+        move(o, side === "left" ? q.x - r.w : side === "right" ? q.x + q.w : q.x,
+            side === "up" ? q.y - r.h : side === "down" ? q.y + q.h : q.y);
+    }
+    // A saved layout scaled to fit a box: the rectangles to draw, and the size they take
+    function miniature(screens, maxW, maxH) {
+        if (!screens.length)
+            return { w: 0, h: 0, rects: [] };
+        const x = Math.min(...screens.map(s => s.x)), y = Math.min(...screens.map(s => s.y));
+        const w = Math.max(...screens.map(s => s.x + s.w)) - x, h = Math.max(...screens.map(s => s.y + s.h)) - y;
+        const k = Math.min(maxW / w, maxH / h);
+        return { w: w * k, h: h * k, rects: screens.map(s => ({ label: s.label, serial: s.serial,
+            x: (s.x - x) * k, y: (s.y - y) * k, w: s.w * k, h: s.h * k })) };
+    }
+    // A tablet or a laptop as a screen (fili-sidecar, optional): off, a screen of its own, or a copy of this one.
+    // The code to scan stays in the bar's panel
+    property bool tabletAvailable: false
+    property var tablet: ({ on: false })
+    property string tabletError: ""
+    readonly property string tabletCmd: 'PATH="' + FiliTheme.bin + ':$PATH"; command -v fili-sidecar >/dev/null || exit 127; exec fili-sidecar '
+    Process {
+        id: readTablet
+        running: true
+        command: ["sh", "-c", view.tabletCmd + "status --json"]
+        stdout: StdioCollector { id: tabletOut }
+        onExited: code => {
+            view.tabletAvailable = code !== 127;
+            if (code !== 0 || tabletAct.running)
+                return;
+            try {
+                view.tablet = JSON.parse(tabletOut.text);
+            } catch (e) {}
+        }
+    }
+    Process {
+        id: tabletAct
+        stderr: StdioCollector { id: tabletErr }
+        onExited: code => {
+            view.tabletError = code === 0 ? "" : tabletErr.text.trim().replace(/^fili-sidecar: /, "").split("\n").pop();
+            readTablet.running = true;
+        }
+    }
+    Timer {
+        interval: 3000
+        repeat: true
+        running: view.tabletAvailable && view.visible
+        onTriggered: if (!readTablet.running && !tabletAct.running) readTablet.running = true
+    }
+    function tabletRun(verb) {
+        tabletError = "";
+        if (FiliTheme.testing) {
+            FiliTheme.ran = FiliTheme.ran.concat(["fili-sidecar " + verb]);
+            return;
+        }
+        tabletAct.command = ["sh", "-c", tabletCmd + verb];
+        tabletAct.running = true;
+    }
+    function setTablet(mode) {
+        tablet = Object.assign({}, tablet, { on: mode !== "off", mirror: mode === "mirror" });
+        tabletRun(mode === "off" ? "off" : mode === "mirror" ? "on --mirror" : "on");
+    }
     // Stages a position (nothing moves until Apply)
     function move(o, x, y) {
         const p = snapPos(o, x, y);
@@ -263,6 +399,7 @@ ColumnLayout {
         pending = ({});
         FiliTheme.run(c.join("; "));
         reread.restart();
+        follow.restart();
     }
     // Outputs that are on lined up left to right (the internal panel first), tops aligned, applied at once
     function resetLayout() {
@@ -278,6 +415,7 @@ ColumnLayout {
         if (c.length)
             FiliTheme.run(c.join("; "));
         reread.restart();
+        follow.restart();
     }
     // Re-reads the connected outputs (a display plugged in or woken up after the page opened)
     function rescan() {
@@ -334,7 +472,7 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: FiliI18n.tr("The screens plugged in: where each one sits next to the others, its resolution, scale and rotation. Drag a screen in the drawing to move it.")
+        text: FiliI18n.tr("The screens plugged in: where each one sits next to the others, its resolution, scale and rotation. Drag a screen in the drawing to move it, or Tab to it and use the arrow keys.")
         color: FiliTheme.brume2
         font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
     }
@@ -380,15 +518,45 @@ ColumnLayout {
                 radius: FiliTheme.radiusMark
                 color: picked ? FiliTheme.nuit4 : FiliTheme.nuit
                 border.color: picked ? FiliTheme.voile : FiliTheme.ardoise
-                border.width: FiliTheme.borderWidth
-                Text {
+                border.width: activeFocus ? 2 * FiliTheme.borderWidth : FiliTheme.borderWidth
+                activeFocusOnTab: view.active.length > 1
+                onActiveFocusChanged: if (activeFocus) view.sel = modelData.name
+                function arrow(e, side) {
+                    // Shift+arrows stay with the window
+                    if (e.modifiers & Qt.ShiftModifier) {
+                        e.accepted = false;
+                        return;
+                    }
+                    FiliShell.keyNav = true;
+                    view.placeSide(modelData, side);
+                }
+                Keys.onLeftPressed: e => arrow(e, "left")
+                Keys.onRightPressed: e => arrow(e, "right")
+                Keys.onUpPressed: e => arrow(e, "up")
+                Keys.onDownPressed: e => arrow(e, "down")
+                Keys.onReturnPressed: view.applyLayout()
+                Keys.onEnterPressed: view.applyLayout()
+                Column {
                     anchors.centerIn: parent
-                    width: parent.width - 4
-                    horizontalAlignment: Text.AlignHCenter
-                    elide: Text.ElideRight
-                    text: tile.modelData.name
-                    color: tile.picked ? FiliTheme.voile : FiliTheme.brume2
-                    font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+                    width: parent.width - FiliTheme.space1
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        text: view.screenName(tile.modelData)
+                        color: tile.picked ? FiliTheme.voile : FiliTheme.brume2
+                        font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+                    }
+                    // The connector, when the tile is tall enough for two lines
+                    Text {
+                        visible: text !== view.screenName(tile.modelData) && tile.height >= 2 * implicitHeight + FiliTheme.space1
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        text: tile.modelData.name
+                        color: FiliTheme.ardoise
+                        font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+                    }
                 }
                 MouseArea {
                     anchors.fill: parent
@@ -586,12 +754,150 @@ ColumnLayout {
     }
 
     PanelSection { text: FiliI18n.tr("PROFILE") }
+    Text {
+        objectName: "profile-state"
+        visible: view.profileState !== ""
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: view.profileState === "manual" ? FiliI18n.tr("These displays follow a profile written by hand (%1): edit that file to change it.", view.manualFile)
+            : view.profileState === "saved" ? FiliI18n.tr("Saved: this layout comes back when these displays are plugged in.")
+            : view.profileState === "changed" ? FiliI18n.tr("Changed since saved.")
+            : FiliI18n.tr("Not saved: this layout is lost when a display is unplugged.")
+        color: view.profileState === "saved" ? FiliTheme.brume2 : FiliTheme.sable
+        font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+    }
     PanelButton {
         objectName: "save"
+        visible: view.profileState !== "saved" && view.profileState !== "manual"
         glyph: ""
         label: FiliI18n.tr("Save for these displays")
         detail: "kanshi"
-        onClicked: { view.keep(); FiliTheme.run(FiliTheme.bin + "/display-save"); }
+        onClicked: view.saveProfile()
+    }
+    Repeater {
+        model: view.profiles
+        ColumnLayout {
+            id: saved
+            required property var modelData
+            Layout.fillWidth: true
+            spacing: FiliTheme.space1
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: FiliTheme.space2
+                Text {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    text: (saved.modelData.manual ? saved.modelData.file : saved.modelData.screens.join(" + ")) + (saved.modelData.current ? " · " + FiliI18n.tr("connected now") : "")
+                    color: saved.modelData.current ? FiliTheme.brume : FiliTheme.brume2
+                    font { family: FiliTheme.font; pixelSize: FiliTheme.size }
+                }
+                PanelChips {
+                    visible: !saved.modelData.manual
+                    Layout.fillWidth: false
+                    model: [{ label: FiliI18n.tr("Remove"), value: saved.modelData.file }]
+                    onPicked: v => view.removeProfile(v)
+                }
+            }
+            // One drawing per profile of the file (a hand-written one may hold several, then each is named)
+            Flow {
+                id: drawings
+                Layout.fillWidth: true
+                spacing: FiliTheme.space3
+                Repeater {
+                    model: saved.modelData.layouts ?? []
+                    Column {
+                        id: drawing
+                        required property var modelData
+                        readonly property var map: view.miniature(modelData.screens, drawings.width, 64)
+                        spacing: FiliTheme.space1
+                        Item {
+                            width: drawing.map.w
+                            height: drawing.map.h
+                            Repeater {
+                                model: drawing.map.rects
+                                Rectangle {
+                                    id: mini
+                                    required property var modelData
+                                    objectName: "profile-screen"
+                                    x: modelData.x
+                                    y: modelData.y
+                                    width: modelData.w
+                                    height: modelData.h
+                                    radius: FiliTheme.radius
+                                    color: "transparent"
+                                    border.color: FiliTheme.ardoise
+                                    border.width: FiliTheme.borderWidth
+                                    clip: true
+                                    Column {
+                                        anchors.centerIn: parent
+                                        width: parent.width - FiliTheme.space1
+                                        Text {
+                                            width: parent.width
+                                            horizontalAlignment: Text.AlignHCenter
+                                            elide: Text.ElideRight
+                                            text: mini.modelData.label
+                                            color: FiliTheme.brume2
+                                            font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+                                        }
+                                        // Identical models are told apart by the end of their serial number
+                                        Text {
+                                            visible: text !== "" && mini.height >= 2 * implicitHeight + FiliTheme.space1
+                                            width: parent.width
+                                            horizontalAlignment: Text.AlignHCenter
+                                            elide: Text.ElideRight
+                                            text: mini.modelData.serial ?? ""
+                                            color: FiliTheme.ardoise
+                                            font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text {
+                            visible: text !== ""
+                            width: Math.max(drawing.map.w, 1)
+                            elide: Text.ElideRight
+                            text: drawing.modelData.name
+                            color: FiliTheme.ardoise
+                            font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    PanelSection { visible: view.tabletAvailable; text: FiliI18n.tr("TABLET OR LAPTOP") }
+    PanelChips {
+        objectName: "tablet-mode"
+        visible: view.tabletAvailable
+        model: [{ label: FiliI18n.tr("Off"), value: "off" }, { label: FiliI18n.tr("Extend"), value: "extend" },
+            { label: FiliI18n.tr("Mirror"), value: "mirror" }]
+        current: !view.tablet.on ? "off" : view.tablet.mirror ? "mirror" : "extend"
+        onPicked: v => view.setTablet(v)
+    }
+    Text {
+        visible: view.tabletAvailable && text !== ""
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        text: view.tabletError !== "" ? view.tabletError
+            : !view.tablet.on ? "" : view.tablet.client ? view.tablet.client.name || view.tablet.client.address || ""
+            : FiliI18n.tr("Waiting for the device.")
+        color: view.tabletError !== "" ? FiliTheme.cendre : FiliTheme.ardoise
+        font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+    }
+    PanelButton {
+        objectName: "tablet-android"
+        visible: view.tabletAvailable && typeof view.tablet.android === "string" && !view.tablet.client
+        glyph: "\uf17b"
+        label: view.tablet.android || FiliI18n.tr("Android device on USB")
+        detail: FiliI18n.tr("Open on the device")
+        onClicked: view.tabletRun(view.tablet.mirror ? "adb --mirror" : "adb")
+    }
+    PanelButton {
+        visible: view.tabletAvailable && view.tablet.on === true && !view.tablet.client
+        glyph: "→"
+        label: FiliI18n.tr("Show the code to scan…")
+        onClicked: Quickshell.execDetached([FiliTheme.bin + "/fili-shell", "panel", "display"])
     }
     // Workspaces and applications per display: their own page
     PanelButton {

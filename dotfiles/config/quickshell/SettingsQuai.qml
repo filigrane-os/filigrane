@@ -38,7 +38,7 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: FiliI18n.tr("Every window of the screen by workspace, each with its number. Hold Mod+Alt and type a number to go to its window.")
+        text: FiliI18n.tr("Every window of the screen by workspace, each with its number. Hold Mod+Shift and type a number to go to its window.")
         color: FiliTheme.brume2
         font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
     }

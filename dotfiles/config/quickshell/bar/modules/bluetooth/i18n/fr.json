@@ -17,5 +17,8 @@
  "Receive: visible to nearby devices": "Recevoir: visible des appareils proches",
  "%1 unavailable: %2": "%1 indisponible: %2",
  "Search nearby": "Rechercher à proximité",
- "send": "envoyer"
+ "send": "envoyer",
+ "Restart Bluetooth": "Redémarrer le Bluetooth",
+ "No device found or pairing fails? Connected devices reconnect on their own.": "Aucun appareil trouvé ou appairage en échec ? Les appareils connectés se reconnectent seuls.",
+ "TROUBLESHOOTING": "DÉPANNAGE"
 }

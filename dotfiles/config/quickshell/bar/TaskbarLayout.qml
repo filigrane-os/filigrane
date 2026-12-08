@@ -122,10 +122,20 @@ Singleton {
     // entry = { key, app_id, wins: [window...], nums: [number...], focused, urgent, tab, title }: one window, or from level 1 all the windows of
     // one application of the workspace (tab = { index, count, active } for a window in a tabbed column, else null; title = the title to show, "" for the icon alone).
     // noMerge (hint mode: the numbers name the windows): one icon per window, level 1 then keeps the focused title only.
+    // Name of the workspace where fili-window puts minimized windows aside
+    readonly property string minimizedName: "minimized"
     function groups(output, workspaces, windows, focusedId, level, noMerge) {
         const merge = level >= 1 && !noMerge;
         const focusedOnly = noMerge ? level >= 1 : level >= 2;
-        const all = Object.values(windows);
+        // A minimized window stays where it was: its icon is counted in its old workspace (just before the column it left), dimmed
+        const hidden = workspaces.find(w => w.name === minimizedName);
+        const was = TaskbarMinimized.map;
+        const all = Object.values(windows).map(w => {
+            const at = hidden && w.workspace_id === hidden.id ? was[w.id] : undefined;
+            if (!at || !workspaces.some(x => x.id === at.ws))
+                return w;
+            return Object.assign({}, w, { workspace_id: at.ws, minimized: true, layout: at.col == null ? {} : { pos_in_scrolling_layout: [at.col - 0.5, at.row ?? 1] } });
+        });
         const numbered = workspaces.some(w => /^[0-9]+$/.test(w.name ?? ""));
         const out = [];
         for (const ws of workspaces.filter(w => w.output === output).sort(wsOrder)) {
@@ -146,6 +156,7 @@ Singleton {
                 e.nums = e.wins.map(w => TaskbarNumbers.numberOf(w.id));
                 e.focused = e.wins.some(w => w.id === focusedId);
                 e.urgent = e.wins.some(w => w.is_urgent);
+                e.minimized = e.wins.every(w => w.minimized);
                 // Place among the tabs of its column (one window only: a merged icon has no tab of its own)
                 e.tab = e.wins.length === 1 ? tabs[e.wins[0].id] ?? null : null;
                 // Title: every lone window, then from level 2 the focused one only (never a merged icon)
@@ -156,13 +167,16 @@ Singleton {
                 label: label(ws, numbered),
                 active: ws.is_active,
                 urgent: wins.some(w => w.is_urgent),
+                // Windows put aside by fili-window: shown last and dimmed, a click brings them back
+                minimized: ws.name === minimizedName,
                 count: wins.length,
                 folded: level >= 3 && !ws.is_active && !focusedHere,
                 wins: wins,
                 entries: entries
             });
         }
-        return out;
+        // The minimized windows come last (stable partition)
+        return out.filter(g => !g.minimized).concat(out.filter(g => g.minimized));
     }
 
     // Name of an application for the card and the list: its desktop entry, else its app_id

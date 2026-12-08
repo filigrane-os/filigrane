@@ -138,7 +138,6 @@ _t_lookup() {
     'Night light %s K (click: turn off)') _t_fmt='Veilleuse %s K (clic: couper)' ;;
     'Automatic night light, on at sunset (click: turn off)') _t_fmt='Veilleuse automatique, allumée au coucher du soleil (clic: couper)' ;;
     'Night light off (click: force 4500 K)') _t_fmt='Veilleuse coupée (clic: forcer 4500 K)' ;;
-    'Recording (click: stop)') _t_fmt='Enregistrement en cours (clic: arrêter)' ;;
     'Auto lock on (click: keep awake)') _t_fmt='Verrouillage auto actif (clic: garder éveillé)' ;;
     'Kept awake: no auto lock (click: turn back on)') _t_fmt='Gardé éveillé: pas de verrouillage auto (clic: réactiver)' ;;
     'Low battery') _t_fmt='Batterie faible' ;;
@@ -156,9 +155,6 @@ _t_lookup() {
     '%s updates available (click: update)') _t_fmt='%s mises à jour disponibles (clic: mettre à jour)' ;;
     'Backup') _t_fmt='Sauvegarde' ;;
     'Already running') _t_fmt='Déjà en cours' ;;
-    'Recording') _t_fmt='Enregistrement' ;;
-    'Done: ~/Videos') _t_fmt='Terminé: ~/Videos' ;;
-    'Started (click the indicator to stop)') _t_fmt='Démarré (clic sur l'\''indicateur pour arrêter)' ;;
     'Auto lock') _t_fmt='Verrouillage auto' ;;
     'On (lock: %s, screen off: %s, sleep: %s)') _t_fmt='Activé (verrouillage: %s, écran éteint: %s, veille: %s)' ;;
     'never') _t_fmt='jamais' ;;
@@ -169,14 +165,17 @@ _t_lookup() {
     'On') _t_fmt='Activée' ;;
     'Over') _t_fmt='Terminée' ;;
     'Sharing') _t_fmt='Partage' ;;
+    'Printing') _t_fmt='Impression' ;;
+    'no such file: %s') _t_fmt='fichier introuvable: %s' ;;
+    'Printing needs CUPS (the cups package).') _t_fmt='L'\''impression demande CUPS (le paquet cups).' ;;
+    'Printing this document needs Épreuve (fili-preview).') _t_fmt='Imprimer ce document demande Épreuve (fili-preview).' ;;
+    'Sent to the default printer: %s') _t_fmt='Envoyé à l'\''imprimante par défaut: %s' ;;
+    'Not printed: %s') _t_fmt='Non imprimé: %s' ;;
     'omdrop not installed') _t_fmt='omdrop non installé' ;;
     'no AWDL radio (awdl0)') _t_fmt='pas de radio AWDL (awdl0)' ;;
     'bluez-obex not installed') _t_fmt='bluez-obex non installé' ;;
     'no Bluetooth adapter') _t_fmt='aucun adaptateur Bluetooth' ;;
     'not installed (./bootstrap.sh)') _t_fmt='non installé (./bootstrap.sh)' ;;
-    'Facteur not installed') _t_fmt='Facteur non installé' ;;
-    'Conversations not installed') _t_fmt='Conversations non installé' ;;
-    'Conversations is not running') _t_fmt='Conversations n’est pas lancé' ;;
     'unknown protocol') _t_fmt='protocole inconnu' ;;
     '%s unavailable: %s') _t_fmt='%s indisponible: %s' ;;
     'Send to %s') _t_fmt='Envoyer à %s' ;;
@@ -184,6 +183,7 @@ _t_lookup() {
     '%s item(s) not sent: only files can be sent, not folders') _t_fmt='%s élément(s) non envoyé(s): seuls les fichiers s'\''envoient, pas les dossiers' ;;
     'Waiting for %s… open LocalSend on the device') _t_fmt='En attente de %s… ouvre LocalSend sur l'\''appareil' ;;
     'Sent to %s') _t_fmt='Envoyé à %s' ;;
+    'Could not add the files to %s') _t_fmt='Impossible d'\''ajouter les fichiers à %s' ;;
     'Sending to %s failed') _t_fmt='Échec de l'\''envoi à %s' ;;
     '.') _t_fmt=',' ;;
     'GB') _t_fmt='Go' ;;
@@ -272,6 +272,7 @@ _t_lookup() {
     'niri msg failed: %s') _t_fmt='niri msg a échoué: %s' ;;
     'no display found') _t_fmt='aucun écran détecté' ;;
     'Profile saved: %s display(s)') _t_fmt='Profil enregistré: %s écran(s)' ;;
+    'no such profile: %s') _t_fmt='aucun profil de ce nom: %s' ;;
     '%s is not installed') _t_fmt='%s n'\''est pas installé' ;;
     'AI ›') _t_fmt='IA ›' ;;
     'AI › ') _t_fmt='IA › ' ;;
@@ -368,6 +369,7 @@ _t_lookup() {
     'Results › ') _t_fmt='Résultats › ' ;;
     'Screen') _t_fmt='Écran' ;;
     'Screen recording') _t_fmt='Enregistrement d'\''écran' ;;
+    'Could not start: open Cassette') _t_fmt='Démarrage impossible: ouvrez Cassette' ;;
     'Search and install') _t_fmt='Chercher et installer' ;;
     'Shortcuts ›') _t_fmt='Raccourcis ›' ;;
     'Shortcuts › ') _t_fmt='Raccourcis › ' ;;
@@ -459,7 +461,6 @@ _t_lookup() {
     'Menu: apps, clipboard, emoji, system... (press again to close)') _t_fmt='Menu: apps, clipboard, emoji, system... (rappuyer pour fermer)' ;;
     'Lock the screen') _t_fmt='Verrouiller l'\''écran' ;;
     'fili-ui kit not fetched: the lock screen falls back to swaylock') _t_fmt='kit fili-ui non récupéré: l'\''écran de verrouillage se rabat sur swaylock' ;;
-    'Open') _t_fmt='Ouvrir' ;;
     'Windows: switch (hold Mod, Tab, release)') _t_fmt='Fenêtres: changer (maintenir Mod, Tab, relâcher)' ;;
     'Windows: switch within the application') _t_fmt='Fenêtres: changer dans l'\''application' ;;
     'Notifications: on/off') _t_fmt='Notifications: activer/couper' ;;
@@ -604,11 +605,19 @@ _t_lookup() {
     'Usage: fili-internal-panel [apply|watch]') _t_fmt='Usage: fili-internal-panel [apply|watch]' ;;
     'Usage: fili-login add NAME COMMAND') _t_fmt='Usage: fili-login add NAME COMMAND' ;;
     'Usage: fili-login edit ID NAME COMMAND') _t_fmt='Usage: fili-login edit ID NAME COMMAND' ;;
-    'Windows: go to by number (hold Mod+Alt, type it)') _t_fmt='Fenêtres: aller à une fenêtre par son numéro (maintenir Mod+Alt, la taper)' ;;
+    'Windows: go to by number (hold Mod+Shift, type it)') _t_fmt='Fenêtres: aller à une fenêtre par son numéro (maintenir Mod+Maj, le taper)' ;;
+    'Power: panel') _t_fmt='Alimentation: panneau' ;;
+    'Power button: system panel on a press, power off on a long press') _t_fmt='Bouton d’alimentation: panneau système à l’appui, extinction à l’appui long' ;;
+    'elogind not reloaded: effective at the next boot') _t_fmt='elogind non rechargé: effectif au prochain démarrage' ;;
     'fili-bar link-system failed') _t_fmt='fili-bar link-system a échoué' ;;
     'install-data of %s failed') _t_fmt='install-data de %s a échoué' ;;
     'SKIP: the assistant (fili-ai package) is not installed, no agent to install') _t_fmt='SKIP: l'\''assistant (paquet fili-ai) n'\''est pas installé, pas d'\''agent à installer' ;;
     'Assistant: installing the fili-ai package') _t_fmt='Assistant: installation du paquet fili-ai' ;;
     'Installing fili-ai failed') _t_fmt='Installation de fili-ai échouée' ;;
+    'Sound') _t_fmt='Son' ;;
+    'Service restarted') _t_fmt='Service redémarré' ;;
+    'Restart failed') _t_fmt='Redémarrage échoué' ;;
+    'Wi-Fi') _t_fmt='Wi-Fi' ;;
+    'Bluetooth') _t_fmt='Bluetooth' ;;
     esac
 }

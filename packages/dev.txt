@@ -14,6 +14,8 @@ go  # builds the Go connectors of Conversations (fili-im, GO_BINS of its package
 pkg-config  # lets -sys crates (openssl-sys...) find system libraries
 openssl-devel  # headers for crates linking OpenSSL (build only)
 alsa-lib-devel  # headers for crates linking ALSA (alsa-sys), build only
+gstreamer1-devel  # fili-sidecar (gstreamer-rs): GStreamer headers, build only
+gst-plugins-base1-devel
 qt6-base-devel  # fili-file (Rust + QML via cxx-qt): Qt 6 headers and qmake, build only (nothing resident)
 qt6-declarative-devel
 fonttools  # generates the Fili Icons font (scripts/fili-icons.py), 4 MB, Python library without a daemon

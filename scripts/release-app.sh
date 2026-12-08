@@ -65,7 +65,8 @@ dir="$(cd "${2:-${FILI_PROJECTS:-$HOME/Projects}/$app}" && pwd)"
 [ -z "$(git -C "$dir" status --porcelain --untracked-files=no)" ] || die "$dir has uncommitted changes"
 
 work="$(mktemp -d)"
-trap 'git -C "$dir" worktree remove --force "$work/app" 2>/dev/null; git -C "$ROOT" worktree remove --force "$work/pin" 2>/dev/null; rm -rf "$work"' EXIT
+# Without a pin there is no second worktree: a removal that finds nothing must not become the exit status
+trap 'git -C "$dir" worktree remove --force "$work/app" 2>/dev/null || true; git -C "$ROOT" worktree remove --force "$work/pin" 2>/dev/null || true; rm -rf "$work"' EXIT
 git -C "$dir" fetch -q --tags origin
 git -C "$dir" worktree add -q --detach "$work/app" HEAD
 cd "$work/app"

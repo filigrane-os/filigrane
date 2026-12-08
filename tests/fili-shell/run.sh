@@ -41,6 +41,13 @@ cat > "$T/bin/bar-update" <<'SH'
 printf '{"text":""}\n'
 SH
 chmod +x "$T/bin/bar-update"
+# fili-sidecar (optional app) answers its status from a file the tests write; on/off/disconnect are recorded, not run
+cat > "$T/bin/fili-sidecar" <<'SH'
+#!/bin/sh
+[ "${1:-}" = status ] && { cat "$XDG_RUNTIME_DIR/sidecar.json" 2>/dev/null || echo '{"on":false}'; }
+exit 0
+SH
+chmod +x "$T/bin/fili-sidecar"
 # Packaged tools (fili-apps) are in /usr/bin; a local build or ~/.local/bin wins when present
 for n in bar-stats fili-ai-session fili-appmenu fili-recorder fili-music; do
     for d in "${FILI_APPS:-$HOME/.local/bin}" /usr/bin; do [ -e "$d/$n" ] && { ln -sf "$d/$n" "$T/bin/"; break; }; done
@@ -110,6 +117,7 @@ if want "$SHELL_RE|^apps/fili-term/upstream|^apps/fili-file/upstream"; then app_
 if want "$SHELL_RE|^apps/fili-preview/upstream|^apps/fili-file/upstream"; then app_anatomy fili-preview; fi
 if want "$SHELL_RE|^apps/fili-video/upstream|^apps/fili-file/upstream"; then app_parity fili-video Cinema; app_anatomy fili-video; fi
 if want "$SHELL_RE|^apps/fili-branch/upstream|^apps/fili-file/upstream"; then app_parity fili-branch Aiguillage; app_anatomy fili-branch; fi
+if want "$SHELL_RE|^apps/fili-contact/upstream|^apps/fili-file/upstream"; then app_parity fili-contact Rolodex; app_anatomy fili-contact; fi
 if want "$SHELL_RE|^apps/fili-notes/upstream|^apps/fili-file/upstream"; then app_parity fili-notes Carnet; app_anatomy fili-notes; fi
 if want "$SHELL_RE|^apps/fili-ai/upstream|^apps/fili-file/upstream"; then app_parity fili-ai Lia; fi
 app_suite fili-file Casier check
@@ -123,8 +131,10 @@ app_suite fili-cal Agenda test
 app_suite fili-preview Epreuve test
 app_suite fili-video Cinema test
 app_suite fili-branch Aiguillage test
+app_suite fili-contact Rolodex test
 app_suite fili-notes Carnet test
 # Agenda (fili-cal), pinned in apps/fili-cal/upstream: the command line the fili-bar and Lia use (tick, list, add...)
+if want 'check-app-window'; then python3 -I "$ROOT/tests/fili-shell/check-app-window-strips.py" || exit 1; fi
 if want '^apps/fili-cal/|check-fili-cal'; then "$ROOT/tests/fili-shell/check-fili-cal.sh" || exit 1; fi
 if want '^apps/fili-incident/'; then
 # fili-incident (problems reported by the apps, in this repository): the private details removed from what leaves the machine,
@@ -152,6 +162,9 @@ fi
 if want 'bin/fili-theme|check-fili-theme-named|theme-resolver|^themes/|^apps/fili-theme-resolve/|config/foot/'; then
 # Named themes: the distribution's pass fili-theme check; use/next/prev/new/reset; the user's tweaks stay on top; cost
 "$ROOT/tests/fili-shell/check-fili-theme-named.sh" || exit 1
+fi
+if want 'bin/fili-workspace|check-fili-workspace'; then
+"$ROOT/tests/fili-shell/check-fili-workspace.sh" || exit 1
 fi
 if want 'bin/fili-open|bin/open|check-fili-open'; then
 "$ROOT/tests/fili-shell/check-fili-open.sh" || exit 1
@@ -183,6 +196,10 @@ if want 'fili-about|SettingsAbout'; then
 # The Filigrane version of the About card: tags of the distribution only
 "$ROOT/tests/fili-shell/check-fili-about-version.sh" || exit 1
 fi
+if want 'fili-service-restart'; then
+# fili-service-restart: panel restart buttons (wifi, bluetooth, audio), sudo then pkexec fallback
+"$ROOT/tests/fili-shell/check-fili-service-restart.sh" || exit 1
+fi
 if want 'fili-audio-guard'; then
 # fili-audio-guard: the sound stack restarted when a part of it stops, crash loop warned once (fakes, not the real stack)
 "$ROOT/tests/fili-shell/check-fili-audio-guard.sh" || exit 1
@@ -194,6 +211,14 @@ fi
 if want 'fili-region|fili-lang|SettingsRegion|FiliI18n'; then
 # The fili-region command and what fili-lang writes for the applications (language and region formats)
 "$ROOT/tests/fili-shell/check-fili-region.sh" || exit 1
+fi
+if want 'display-save'; then
+# Display profiles: save, status, update, removal
+"$ROOT/tests/fili-shell/check-display-save.sh" || exit 1
+fi
+if want '^apps/(bar-stats|fili-incident)/|check-oom'; then
+# Applications killed for lack of memory: log reader of bar-stats, incident and notification
+"$ROOT/tests/fili-shell/check-oom.sh" || exit 1
 fi
 if want '^apps/bar-stats/|check-bar-stats-units|quickshell/i18n/'; then
 # Sizes and rates of bar-stats in the units of the region (octets in a French region), one unit per throughput card
@@ -217,13 +242,16 @@ if want 'fili-restricted|bin/bar-update|bin/watch-void'; then
 # fili-restricted (updates of the restricted packages built with xbps-src)
 "$ROOT/tests/fili-shell/check-fili-restricted.sh" || exit 1
 fi
+if want 'bin/bar-update|check-bar-update'; then
+# The old update indicator leaves the place to the module of Arrivage
+"$ROOT/tests/fili-shell/check-bar-update.sh" || exit 1
+fi
 if want 'hardware/mac-t2/(setup.sh|t2-trackpad-reset|dotfiles/config/menu)|check-t2-trackpad-reset'; then
 # T2 Mac: trackpad reset (resume hook and menu entry)
 "$ROOT/tests/fili-shell/check-t2-trackpad-reset.sh" || exit 1
 fi
-if want 'bin/bar-toggle|check-bar-toggle-rec'; then
-# Screen recording: the end notification opens the file in Cinema
-"$ROOT/tests/fili-shell/check-bar-toggle-rec.sh" || exit 1
+if want 'bin/menu|check-menu-screen-recording'; then
+"$ROOT/tests/fili-shell/check-menu-screen-recording.sh" || exit 1
 fi
 if want 'bin/bar-status|check-bar-status-battery'; then
 # Low battery alert: one alert, closed when the charger is plugged in
@@ -270,6 +298,12 @@ fi
 if want 'bar/modules/power/|check-power-level'; then
 python3 -I "$ROOT/tests/fili-shell/check-power-level.py" "$ROOT" || exit 1
 fi
+if want 'bar/modules/network/|fili-service-restart|check-network-wired'; then
+sh "$ROOT/tests/fili-shell/check-network-wired.sh" || exit 1
+fi
+if want '^dotfiles/|^agents/lia/|^apps/.*/upstream|check-packaged-bin-paths'; then
+sh "$ROOT/tests/fili-shell/check-packaged-bin-paths.sh" || exit 1
+fi
 if want '^dotfiles/config/quickshell/(bar/|FiliNotification|FiliTheme)|check-accent-follow'; then
 python3 -I "$ROOT/tests/fili-shell/check-accent-follow.py" "$ROOT" || exit 1
 fi
@@ -280,8 +314,11 @@ if want 'FiliNotification|check-notification-buttons'; then
 python3 -I "$ROOT/tests/fili-shell/check-notification-buttons.py" "$ROOT" || exit 1
 fi
 if want 'fili-share|lib/i18n/'; then
-# fili-share towards Facteur and Conversations (Share sheet of the applications)
+# fili-share towards the applications that declare they receive files (Share sheet)
 "$ROOT/tests/fili-shell/check-fili-share-apps.sh" || exit 1
+fi
+if want 'fili-print|lib/i18n/'; then
+"$ROOT/tests/fili-shell/check-fili-print.sh" || exit 1
 fi
 if want 'fili-bt-pair|fili-bt-autoconnect|bluetooth|zzz.d'; then
 "$ROOT/tests/fili-shell/check-fili-bt-pair.sh" || exit 1

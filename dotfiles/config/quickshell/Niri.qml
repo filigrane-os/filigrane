@@ -32,6 +32,17 @@ Singleton {
         const screen = Quickshell.screens.find(s => s.name === out);
         return !!screen && h > 0.75 * screen.height;
     }
+    // Whether the focused window covers its whole screen: fullscreen. niri does not say it, but a maximized window
+    // leaves the bar visible, so it is shorter. Asked when needed, not a binding: layouts are updated in place.
+    function fullscreen() {
+        const w = niri.windows[niri.focusedId];
+        const size = w?.layout?.window_size;
+        if (!size)
+            return false;
+        const out = (niri.workspaces.find(x => x.id === w.workspace_id) ?? {}).output;
+        const screen = Quickshell.screens.find(s => s.name === out);
+        return !!screen && size[0] >= screen.width - 1 && size[1] >= screen.height - 1;
+    }
     property var layouts: []
     property int layout: 0
     // Layout used before the current one ("previous" toggle, like Ctrl+Space of the Omarchy picker)
@@ -51,6 +62,10 @@ Singleton {
 
     // Niri action on a given display (connector): focus-monitor first, since focus-workspace N and
     // focus-workspace-up/down act on the display that has the focus
+    // Up or down among the workspaces in use of a display (fili-workspace)
+    function stepWorkspace(output, dir) {
+        FiliTheme.run("niri msg action focus-monitor '" + String(output).replace(/'/g, "") + "' && " + FiliTheme.bin + "/fili-workspace " + dir);
+    }
     function onOutput(output, act) {
         FiliTheme.run("niri msg action focus-monitor '" + String(output).replace(/'/g, "") + "' && niri msg action " + act);
     }
@@ -109,18 +124,28 @@ Singleton {
         }
         Quickshell.execDetached(["sh", "-c", "for a; do printf '%s\\n' \"$a\"; done | socat - \"UNIX-CONNECT:$NIRI_SOCKET\" > /dev/null", "sh"].concat(actions.map(a => JSON.stringify({ Action: a }))));
     }
+    // One screen only: the workspaces are kept to the minimum. An empty one that is not shown loses its name, pinned or
+    // not, and niri removes it; a minimized window that came from it keeps it (it goes back there).
+    readonly property bool singleScreen: workspaces.length > 0 && workspaces.every(w => w.output === workspaces[0].output)
+    property var minimizedFrom: [] // ids of those workspaces (TaskbarMinimized)
+    // A second screen again: niri re-reads its config, which brings the pinned workspaces back on their monitors
+    onSingleScreenChanged: if (!singleScreen && workspaces.length > 0 && pinnedMax > 0) action("load-config-file")
     function tempNumbering() {
         const ws = workspaces, sent = {};
         const hasWin = id => Object.values(windows).some(x => x.workspace_id === id);
         const max = pinnedMax;
         if (max === 0)
             return; // numbering off: names are the user's
+        const single = ws.length > 0 && ws.every(w => w.output === ws[0].output);
+        const num = w => /^[0-9]+$/.test(w.name ?? "") ? parseInt(w.name) : 0;
         const acts = [], used = new Set(ws.filter(w => w.name).map(w => w.name));
         for (const w of ws) {
-            const n = /^[0-9]+$/.test(w.name ?? "") ? parseInt(w.name) : 0;
-            if (n > max) {
-                if ((!hasWin(w.id) && !w.is_active) && tempSent[w.id] !== "unset") {
+            const n = num(w);
+            // Before the first list of windows every workspace looks empty: the pinned ones wait for it
+            if (n > max || (n > 0 && single && seeded)) {
+                if (!hasWin(w.id) && !w.is_active && !(single && minimizedFrom.indexOf(w.id) >= 0) && tempSent[w.id] !== "unset") {
                     sent[w.id] = "unset";
+                    used.delete(w.name);
                     acts.push({ UnsetWorkspaceName: { reference: { Id: w.id } } });
                 }
             } else if (max > 0 && !w.name && hasWin(w.id)) {
@@ -128,7 +153,8 @@ Singleton {
                     sent[w.id] = tempSent[w.id];
                     continue;
                 }
-                let k = max + 1;
+                // One screen: after the numbers shown above it, so they stay few and in order
+                let k = 1 + (single ? Math.max(0, ...ws.filter(o => o.idx < w.idx && (hasWin(o.id) || o.is_active)).map(num)) : max);
                 while (k <= 9 && used.has(String(k)))
                     k++;
                 if (k > 9)
@@ -143,8 +169,44 @@ Singleton {
         if (acts.length > 0)
             ipc(acts);
     }
-    onWorkspacesChanged: tempNumbering()
-    onWindowsChanged: tempNumbering()
+    // Go to a window; a minimized one comes back to its place first (its hidden workspace is never shown)
+    function focusWindow(id) {
+        if (workspaces.find(w => w.id === windows[id]?.workspace_id)?.name === "minimized")
+            FiliTheme.run(FiliTheme.bin + "/fili-window restore " + Number(id));
+        else
+            action("focus-window", "--id", String(id));
+    }
+    // No empty workspace stays on screen: arriving on one (the one niri keeps at the bottom, "minimized") or closing the
+    // last window of one goes to the nearest in use. With several screens only "minimized" is left that way.
+    function leaveEmpty() {
+        if (!seeded)
+            return;
+        const hasWin = id => Object.values(windows).some(x => x.workspace_id === id);
+        for (const w of workspaces.filter(x => x.is_active)) {
+            if (w.name !== "minimized" && !(singleScreen && !hasWin(w.id)))
+                continue;
+            const near = workspaces.filter(o => o.output === w.output && o.name !== "minimized" && hasWin(o.id))
+                .sort((a, b) => Math.abs(a.idx - w.idx) - Math.abs(b.idx - w.idx) || a.idx - b.idx)[0];
+            if (near)
+                ipc([{ FocusWorkspace: { reference: { Id: near.id } } }]);
+        }
+    }
+    // After a moment: an application that swaps its window (splash screen) does not send the view away
+    Timer {
+        id: leave
+        interval: 300
+        onTriggered: niri.leaveEmpty()
+    }
+    onSeededChanged: tempNumbering()
+    onMinimizedFromChanged: tempNumbering()
+    onWorkspacesChanged: {
+        tempNumbering();
+        leave.restart();
+    }
+    onWindowsChanged: {
+        tempNumbering();
+        leave.restart();
+    }
 
     function setWindows(m) {
         windows = m;
