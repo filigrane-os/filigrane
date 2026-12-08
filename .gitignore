@@ -22,3 +22,6 @@ dotfiles/config/htop/htop_history
 
 # The contacts (~/.local/share/filigrane/contacts, which is brand/contacts): personal data, never part of the repository
 /brand/contacts/
+
+# Virtual machine of scripts/try-iso.sh (~/.local/share/filigrane/vm, which is brand/vm): never part of the repository
+/brand/vm/
