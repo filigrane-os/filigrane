@@ -461,7 +461,6 @@ _t_lookup() {
     'Menu: apps, clipboard, emoji, system... (press again to close)') _t_fmt='Menu: apps, clipboard, emoji, system... (rappuyer pour fermer)' ;;
     'Lock the screen') _t_fmt='Verrouiller l'\''écran' ;;
     'fili-ui kit not fetched: the lock screen falls back to swaylock') _t_fmt='kit fili-ui non récupéré: l'\''écran de verrouillage se rabat sur swaylock' ;;
-    'Open') _t_fmt='Ouvrir' ;;
     'Windows: switch (hold Mod, Tab, release)') _t_fmt='Fenêtres: changer (maintenir Mod, Tab, relâcher)' ;;
     'Windows: switch within the application') _t_fmt='Fenêtres: changer dans l'\''application' ;;
     'Notifications: on/off') _t_fmt='Notifications: activer/couper' ;;
