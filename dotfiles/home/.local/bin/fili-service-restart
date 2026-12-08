@@ -31,7 +31,10 @@ usable() {
         wifi) ip route show default 2>/dev/null | grep -q 'dev wl' ;;
         network) ip route show default 2>/dev/null | grep -qv 'dev wl' ;;
         bluetooth) bluetoothctl show 2>/dev/null | grep -q 'Powered: yes' ;;
-        audio) wpctl inspect @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1 ;;
+        # A sink can be listed while its device plays nothing (T2 audio after a wake): a moment of
+        # silence has to be played to the end
+        audio) wpctl inspect @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1 &&
+            head -c 4410 /dev/zero | timeout 3 pacat --raw >/dev/null 2>&1 ;;
     esac
 }
 
