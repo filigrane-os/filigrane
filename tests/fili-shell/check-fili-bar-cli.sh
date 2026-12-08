@@ -9,6 +9,9 @@ cp -r "$ROOT/dotfiles/config/quickshell/bar/modules" "$XDG_CONFIG_HOME/quickshel
 fail=0
 check() { if eval "$2"; then echo "ok - fili-bar: $1"; else echo "not ok - fili-bar: $1"; fail=1; fi; }
 
+# The shipped fili-bar.toml keeps the default rows: an explicit list without "..." hid every other module (network,
+# display, tray, application modules) on a fresh install
+check "the distribution leaves the rows to the manifests" '! grep -E "^(left|right) *=" "$ROOT/dotfiles/config/filigrane/fili-bar.toml" | grep -vq "\"\.\.\.\""'
 check "list shows the manifests by side and order" '"$FB" list | awk "\$2 == \"right\" { print \$1 }" | head -n 2 | tr "\n" " " | grep -q "^status tray "'
 "$FB" disable clock > /dev/null
 check "disable writes enabled = false" 'grep -q "^enabled = false" "$XDG_CONFIG_HOME/filigrane/fili-bar.toml" && "$FB" list | grep "^clock" | grep -q " off "'

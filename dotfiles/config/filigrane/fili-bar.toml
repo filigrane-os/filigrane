@@ -20,8 +20,8 @@
 # An explicit list is the exact order of the row, left to right, and wins over `order`. "..." stands for the default
 # modules of the row that are not listed yet, so a module of yours can join without restating the rest.
 [modules]
-left = ["..."]
-right = ["resources", "audio", "keyboard", "notifications", "clock", "power"]
+# left = ["..."]
+# right = ["..."]
 
 # Per-module overrides of the manifest: [modules.<name>].
 # [modules.clock]

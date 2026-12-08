@@ -95,4 +95,5 @@ exec qemu-system-x86_64 "${accel[@]}" -machine q35 -m "$RAM" -smp "$CPUS" \
     -drive "if=pflash,format=raw,file=$vars" \
     -drive "file=$disk,if=virtio,format=qcow2" "${boot[@]}" \
     "${gpu[@]}" -device qemu-xhci -device usb-tablet \
+    -audiodev pipewire,id=snd -device intel-hda -device hda-duplex,audiodev=snd \
     -nic user,model=virtio-net-pci -name "$DISTRO_TITLE"
