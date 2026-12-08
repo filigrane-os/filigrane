@@ -51,7 +51,7 @@ ColumnLayout {
         muted: view.sink?.audio?.muted ?? false
         value: view.sink?.audio?.volume ?? 0
         onMoved: v => { if (view.sink?.audio) view.sink.audio.volume = v; }
-        onGlyphClicked: view.sink.audio.muted = !view.sink.audio.muted
+        onGlyphClicked: if (view.sink?.audio) view.sink.audio.muted = !view.sink.audio.muted
     }
     // A single device: nothing to choose, the list does not appear
     PanelSection { visible: view.sinks.length > 1; text: FiliI18n.tr("OUTPUT") }
@@ -74,7 +74,7 @@ ColumnLayout {
         muted: view.source?.audio?.muted ?? false
         value: view.source?.audio?.volume ?? 0
         onMoved: v => { if (view.source?.audio) view.source.audio.volume = v; }
-        onGlyphClicked: view.source.audio.muted = !view.source.audio.muted
+        onGlyphClicked: if (view.source?.audio) view.source.audio.muted = !view.source.audio.muted
     }
     Repeater {
         model: view.sources.length > 1 ? view.sources : []

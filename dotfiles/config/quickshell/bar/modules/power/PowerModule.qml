@@ -2,7 +2,7 @@
 // The level is now / full (current full capacity), not the kernel "capacity" which is relative to the design
 // capacity: a worn battery would never show 100 %. "capacity" stays as the fallback.
 // When the power source changes (plugged / unplugged) the idle delays of the new source are applied (bar-toggle idle refresh).
-// Click = power panel, right click = system menu (lock, sleep, quit...)
+// Without a battery the module is the power button. Click = power panel, right click = system menu (lock, sleep, quit...)
 import QtQuick
 import Quickshell.Io
 import qs
@@ -34,8 +34,9 @@ BarItem {
         lastSource = src;
     }
 
-    text: capacity < 0 ? "" : (status === "Charging" ? "" : ["", "", "", "", ""][Math.min(4, Math.floor(capacity / 20))]) + " " + capacity + "%"
-    color: status === "Charging" ? FiliTheme.barText : capacity <= 10 ? FiliTheme.cendre : capacity <= 25 ? FiliTheme.barWarn : FiliTheme.barText
+    // No battery (desktop, VM): the power button, so the panel and the system menu stay one click away
+    text: capacity < 0 ? "\uf011" : (status === "Charging" ? "" : ["", "", "", "", ""][Math.min(4, Math.floor(capacity / 20))]) + " " + capacity + "%"
+    color: status === "Charging" || capacity < 0 ? FiliTheme.barText : capacity <= 10 ? FiliTheme.cendre : capacity <= 25 ? FiliTheme.barWarn : FiliTheme.barText
     tip: status ? { title: FiliI18n.tr("Battery"), rows: [[FiliI18n.tr("Level"), capacity + " %"], [FiliI18n.tr("State"), { Charging: FiliI18n.tr("Charging"), Discharging: FiliI18n.tr("On battery"), Full: FiliI18n.tr("Full"), "Not charging": FiliI18n.tr("Plugged in, charging paused") }[status] ?? status]] } : ""
 
     FileView { id: cap; path: batt.dir + "/capacity"; blockLoading: true; printErrors: false }

@@ -22,5 +22,9 @@
  "Sound settings…": "Réglages du son…",
  "Restart sound": "Redémarrer le son",
  "No sound or no device? Playback cuts out for a moment.": "Plus de son ou d’appareil ? La lecture se coupe un instant.",
- "TROUBLESHOOTING": "DÉPANNAGE"
+ "TROUBLESHOOTING": "DÉPANNAGE",
+ "unavailable": "indisponible",
+ "Sound unavailable": "Son indisponible",
+ "no audio device": "aucun périphérique audio",
+ "click: sound panel · right click: menu": "clic: panneau son · clic droit: menu"
 }

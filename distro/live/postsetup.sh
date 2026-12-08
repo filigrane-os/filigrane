@@ -41,3 +41,9 @@ cat > "$ROOTFS$home/.config/niri/local.kdl" <<EOF
 spawn-at-startup "sh" "-c" "sleep 3; notify-send -a Filigrane 'Live session' 'Nothing is saved. To install Filigrane, open the launcher and run Install Filigrane.'"
 EOF
 chown 1000:1000 "$ROOTFS$home/.config/niri/local.kdl"
+
+# No automatic lock in the live session: its user has no password the visitor knows (Settings > Power can still set one)
+install -d -o 1000 -g 1000 "$ROOTFS$home/.config/filigrane"
+printf '# Live session (distro/live/postsetup.sh): never lock on idle\n[idle]\nlock = 0\nscreen_off = 600\nsleep = 0\n\n[battery]\nlock = 0\nscreen_off = 300\nsleep = 0\n' \
+    > "$ROOTFS$home/.config/filigrane/power.toml"
+chown 1000:1000 "$ROOTFS$home/.config/filigrane/power.toml"
