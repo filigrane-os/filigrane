@@ -68,4 +68,5 @@ check "a Markdown-only application is not offered for plain text" '! "$FD" candi
 DM="$ROOT/dotfiles/config/mimeapps.list"
 check "the distribution opens video with Cinema (fili-video), not mpv" '! grep -q "^video/.*=mpv.desktop" "$DM" && grep -q "^video/mp4=fili-video.desktop" "$DM"'
 check "the distribution opens Markdown with Carnet (fili-notes)" 'grep -q "^text/markdown=fili-notes.desktop" "$DM"'
+check "the distribution opens music with Baladeur (fili-music)" 'grep -q "^audio/mpeg=fili-music.desktop" "$DM" && grep -q "^audio/flac=fili-music.desktop" "$DM" && grep -q "^audio/mp4=fili-music.desktop" "$DM"'
 exit $fail
