@@ -7,7 +7,7 @@
 #
 # Without ISO: the newest one in $FILI_VM_DIR (downloaded by --fetch) or distro/out (built by distro/build-iso.sh).
 # --fresh: new empty virtual disk and UEFI variables. VM files: $FILI_VM_DIR (default ~/.local/share/filigrane/vm).
-# Needs: qemu-system-amd64, edk2-ovmf, the kvm group (else very slow), gh for --fetch.
+# Needs: qemu-system-amd64, qemu-img, edk2-ovmf, the kvm group (else very slow), gh for --fetch.
 # Settings: FILI_VM_RAM (MiB, default 4096), FILI_VM_CPUS (default 2), FILI_VM_DISK (default 30G).
 set -euo pipefail
 
@@ -23,6 +23,7 @@ REPO_SLUG="${DISTRO_GIT#https://github.com/}"
 
 die() { echo "try-iso: $*" >&2; exit 1; }
 
+args=("$@")
 mode=iso fresh=0 iso="" run=""
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -55,8 +56,13 @@ if [ "$mode" = fetch ]; then
     exit 0
 fi
 
-command -v qemu-system-x86_64 >/dev/null || die "qemu-system-x86_64 missing: xbps-install qemu-system-amd64 edk2-ovmf"
+command -v qemu-system-x86_64 >/dev/null || die "qemu-system-x86_64 missing: xbps-install qemu-system-amd64 qemu-img edk2-ovmf"
+command -v qemu-img >/dev/null || die "qemu-img missing: xbps-install qemu-img"
 [ -f "$OVMF_DIR/OVMF_CODE.4m.fd" ] || die "UEFI firmware missing: xbps-install edk2-ovmf"
+# Member of the kvm group since the last login only: rerun through sg, which opens the group without a new session
+if [ -e /dev/kvm ] && ! [ -w /dev/kvm ] && [ -z "${TRY_ISO_SG:-}" ] && grep -qw kvm <<< "$(id -nG "$(id -un)")"; then
+    exec env TRY_ISO_SG=1 sg kvm -c "$(printf '%q ' "$0" "${args[@]}")"
+fi
 accel=(-accel tcg)
 if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then accel=(-accel kvm -cpu host)
 else echo "try-iso: no access to /dev/kvm (kvm group), the VM will be very slow" >&2; fi
