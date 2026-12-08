@@ -76,7 +76,9 @@ jobs:
       - name: Rust (version du dépôt Void)
         run: |
           xbps-install -Syu xbps || true
-          xbps-install -Sy bash git cargo
+          xbps-install -Syu
+          # gstreamer, openssl, pkg-config and gcc: apps/fili-sidecar
+          xbps-install -y bash git cargo gcc pkg-config openssl-devel gstreamer1-devel gst-plugins-base1-devel
       - name: Format, clippy, tests
         shell: bash
         run: |
