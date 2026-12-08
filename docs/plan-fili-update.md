@@ -2,7 +2,8 @@
 
 Status: v1 scope accepted on 2026-12-08. P1 done the same day (`~/Projects/fili-update`, local only, not published):
 `fili-update check [--refresh] [--json]`. P2 done too (`apply`, `status`, root helper), tested with fake programs
-only; first real upgrade made the same day (3 packages, snapshot taken). Next: P3.
+only; first real upgrade made the same day (3 packages, snapshot taken). P3 (the window) written, checked off screen
+with fake programs, waiting for a live test. Next: P4.
 
 ## What it is
 
