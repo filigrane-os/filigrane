@@ -3,7 +3,7 @@
 Status: v1 scope accepted on 2026-12-08. P1 done the same day (`~/Projects/fili-update`, local only, not published):
 `fili-update check [--refresh] [--json]`. P2 done too (`apply`, `status`, root helper), tested with fake programs
 only; first real upgrade made the same day (3 packages, snapshot taken). P3 (the window) written, checked off screen
-with fake programs, waiting for a live test. Next: P4.
+with fake programs, waiting for a live test. P4 bar module written, same live test.
 
 ## What it is
 
@@ -55,5 +55,6 @@ needs that boot entry first.
 1. P1: command line `check` for the four sources, with tests on recorded outputs.
 2. P2: root helper, polkit policy, `apply` with snapshots and reboot detection.
 3. P3: window.
-4. P4: bar module and `watch-void` switched to `fili-update`; `bar-update` removed.
+4. P4: bar module (shipped by the application, written; `bar-update` steps aside while it is linked). `bar-update` is
+   removed when the application is pinned; `watch-void` keeps refreshing both.
 5. P5: live test, then publication, pin here, README weight.
