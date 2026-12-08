@@ -6,7 +6,8 @@ pragma Singleton
 // Per application (Settings > Notifications): shown or not, and its sound, in ~/.config/filigrane/notifications.toml:
 //   [sound]            default = "notification"
 //   [apps."Name"]      enabled = false, sound = "bell" | "none" | a file of ~/.config/filigrane/sounds
-// The applications that have sent a notification are remembered in ~/.local/state/filigrane/notifications/apps.
+// Listed there: the senders declared in notify-senders.toml that are installed, and every application that has sent
+// a notification (remembered in ~/.local/state/filigrane/notifications/apps).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -29,6 +30,10 @@ Singleton {
     property var apps: ({})
     // Applications that have sent a notification, sorted
     property var seen: []
+    // Declared senders (notify-senders.toml): name -> { label, command, group, always }
+    property var senders: ({})
+    // Those whose program is installed
+    property var installed: []
     // The sounds to choose from: [{ value, label }], listed when the settings page opens
     property var sounds: []
 
@@ -36,8 +41,29 @@ Singleton {
     function appKey(app) {
         return String(app || "").replace(/["\\\n\r]/g, "").trim();
     }
+    function declare(text) {
+        const p = FiliTheme.parseToml(text), out = {};
+        for (const sec in p)
+            out[sec.replace(/^"|"$/g, "")] = p[sec];
+        senders = out;
+        refresh();
+    }
+    function title(app) {
+        const label = senders[app]?.label;
+        return label ? FiliI18n.tr(label) : app;
+    }
+    // Lines of the settings page: group "apps" or "system", sorted by the name shown
+    function listOf(group) {
+        const declared = Object.keys(senders).filter(a => !senders[a].command || installed.indexOf(a) >= 0);
+        return Array.from(new Set(declared.concat(seen)))
+            .filter(a => (senders[a]?.group === "system" ? "system" : "apps") === group)
+            .sort((a, b) => title(a).localeCompare(title(b)));
+    }
+    function locked(app) {
+        return senders[appKey(app)]?.always === "true";
+    }
     function enabledFor(app) {
-        return apps[appKey(app)]?.enabled !== false;
+        return locked(app) || apps[appKey(app)]?.enabled !== false;
     }
     // The sound chosen for the application, "" when it has none of its own
     function chosenFor(app) {
@@ -110,8 +136,12 @@ Singleton {
         sounds = ["notification"].concat(dist, own).map(id => ({ value: id, label: label(id) }));
     }
     function refresh() {
-        if (!FiliTheme.testing)
-            lister.running = true;
+        if (FiliTheme.testing)
+            return;
+        lister.running = true;
+        finder.command = ["sh", "-c", 'while [ $# -gt 1 ]; do command -v "$2" >/dev/null && echo "$1"; shift 2; done', "sh"]
+            .concat(Object.keys(senders).filter(a => senders[a].command).reduce((args, a) => args.concat([a, senders[a].command]), []));
+        finder.running = true;
     }
 
     // A file of the user, an alert or a brand sound (brand/sound, linked into ~/.local/share/filigrane/sound) or,
@@ -153,6 +183,17 @@ Singleton {
         interval: 1000
     }
 
+    Process {
+        id: finder
+        stdout: StdioCollector {
+            onStreamFinished: snd.installed = text.split("\n").filter(a => a)
+        }
+    }
+    FileView {
+        path: Qt.resolvedUrl("notify-senders.toml").toString().replace("file://", "")
+        printErrors: false
+        onLoaded: snd.declare(text())
+    }
     Process {
         id: lister
         command: ["sh", "-c", 'ls -1 "$1/alerts" 2>/dev/null; echo @; ls -1 "$2" 2>/dev/null', "sh", snd.brandDir, snd.userDir]

@@ -1,5 +1,5 @@
-// Settings page "Notifications" (fili-settings): the general switches, then one line per application that has sent a
-// notification (shown or not, which sound). Sounds and choices live in FiliSound; own sounds: the user's folder.
+// Settings page "Notifications" (fili-settings): the general switches, then one line per application or system message
+// that notifies (shown or not, which sound). Sounds and choices live in FiliSound; own sounds: the user's folder.
 import QtQuick
 import QtQuick.Layouts
 import qs.controls
@@ -108,46 +108,53 @@ ColumnLayout {
         onClicked: view.openFolder()
     }
 
+    component Sender: RowLayout {
+        id: row
+        required property string modelData
+        objectName: "app-" + modelData
+        readonly property bool on: FiliSound.enabledFor(modelData)
+        Layout.fillWidth: true
+        spacing: FiliTheme.space2
+        Text {
+            Layout.fillWidth: true
+            elide: Text.ElideRight
+            text: FiliSound.title(row.modelData)
+            color: row.on ? FiliTheme.brume : FiliTheme.ardoise
+            font { family: FiliTheme.font; pixelSize: FiliTheme.size }
+        }
+        PanelSelect {
+            objectName: "sound-of-" + row.modelData
+            Layout.preferredWidth: 160
+            enabled: row.on
+            opacity: row.on ? 1 : 0.4
+            model: [{ value: "", label: FiliI18n.tr("Default") }, { value: "none", label: FiliI18n.tr("No sound") }].concat(FiliSound.sounds)
+            current: FiliSound.silentApps.indexOf(row.modelData) >= 0 && !FiliSound.chosenFor(row.modelData) ? "none" : FiliSound.chosenFor(row.modelData)
+            onPicked: value => view.chooseFor(row.modelData, value)
+        }
+        PanelSwitch {
+            objectName: "enable-" + row.modelData
+            Accessible.name: FiliSound.title(row.modelData)
+            checked: row.on
+            switchable: !FiliSound.locked(row.modelData)
+            onToggled: FiliSound.setApp(row.modelData, "enabled", !row.on)
+        }
+    }
+
     PanelSection { text: FiliI18n.tr("APPLICATIONS") }
     Text {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: FiliSound.seen.length ? FiliI18n.tr("An application turned off shows no notification and plays no sound.")
-            : FiliI18n.tr("Applications appear here after their first notification.")
+        text: FiliI18n.tr("An application turned off shows no notification and plays no sound.")
         color: FiliTheme.brume2
         font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
     }
     Repeater {
-        model: FiliSound.seen
-        RowLayout {
-            id: row
-            required property string modelData
-            objectName: "app-" + modelData
-            readonly property bool on: FiliSound.enabledFor(modelData)
-            Layout.fillWidth: true
-            spacing: FiliTheme.space2
-            Text {
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                text: row.modelData
-                color: row.on ? FiliTheme.brume : FiliTheme.ardoise
-                font { family: FiliTheme.font; pixelSize: FiliTheme.size }
-            }
-            PanelSelect {
-                objectName: "sound-of-" + row.modelData
-                Layout.preferredWidth: 160
-                enabled: row.on
-                opacity: row.on ? 1 : 0.4
-                model: [{ value: "", label: FiliI18n.tr("Default") }, { value: "none", label: FiliI18n.tr("No sound") }].concat(FiliSound.sounds)
-                current: FiliSound.silentApps.indexOf(row.modelData) >= 0 && !FiliSound.chosenFor(row.modelData) ? "none" : FiliSound.chosenFor(row.modelData)
-                onPicked: value => view.chooseFor(row.modelData, value)
-            }
-            PanelSwitch {
-                objectName: "enable-" + row.modelData
-                Accessible.name: row.modelData
-                checked: row.on
-                onToggled: FiliSound.setApp(row.modelData, "enabled", !row.on)
-            }
-        }
+        model: FiliSound.listOf("apps")
+        Sender {}
+    }
+    PanelSection { text: FiliI18n.tr("SYSTEM") }
+    Repeater {
+        model: FiliSound.listOf("system")
+        Sender {}
     }
 }

@@ -1387,6 +1387,12 @@ ShellRoot {
                 FiliSound.saw("Facteur");
                 FiliSound.saw("Bavard");
                 FiliSound.saw("Facteur");
+                FiliSound.declare('["Facteur"]\ncommand = "fili-mail"\n["Absent"]\ncommand = "nope"\n["fili-battery"]\nlabel = "Battery"\ngroup = "system"\nalways = "true"\n');
+                FiliSound.installed = ["Facteur"];
+                ok(FiliSound.listOf("apps").join() === "Bavard,Facteur" && FiliSound.listOf("system").join() === "fili-battery",
+                    "notifications: installed senders listed before their first notification, system apart", FiliSound.listOf("apps").join());
+                FiliSound.setApp("fili-battery", "enabled", false);
+                ok(FiliSound.enabledFor("fili-battery"), "notifications: the battery warnings cannot be turned off");
                 FiliSound.listed("bell.wav\ndrop.wav\n@\nmine.ogg\nnotes.txt\n");
                 ok(FiliSound.seen.join() === "Bavard,Facteur" && FiliSound.sounds.map(s => s.value).join() === "notification,bell,drop,mine.ogg",
                     "notifications: applications remembered, sounds of the distribution and of the user", JSON.stringify(FiliSound.sounds));
@@ -1404,6 +1410,7 @@ ShellRoot {
                     "fili-settings notifications: choosing a sound plays it, the switch turns the application on", JSON.stringify(FiliTheme.ran));
                 FiliSound.read("");
                 FiliSound.seen = [];
+                FiliSound.declare("");
                 FiliSettings.close();
             },
             () => {

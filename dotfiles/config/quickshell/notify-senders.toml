@@ -1,0 +1,67 @@
+# Who sends notifications, so that Settings > Notifications lists them before their first one.
+# Section: the application name of the notification (notify-send -a). Keys:
+#   label    name shown (default: the section)
+#   command  listed only when this program is installed
+#   group    "system" for the messages of the desktop itself
+#   always   "true": cannot be turned off (its sound can)
+# Anything else that sends a notification is added to the list by itself.
+
+["Aéroport"]
+command = "fili-term"
+["Agenda"]
+command = "fili-cal"
+["Archiveur"]
+command = "fili-archive"
+["Cassette"]
+command = "fili-recorder"
+["Conversations"]
+command = "fili-im"
+["Facteur"]
+command = "fili-mail"
+["fili-ai"]
+label = "Lia"
+command = "fili-ai"
+["Firefox"]
+command = "firefox"
+["Google Chrome"]
+command = "google-chrome-stable"
+
+["Filigrane"]
+group = "system"
+["fili-battery"]
+label = "Battery"
+group = "system"
+always = "true"
+["fili-disk"]
+label = "Disk space"
+group = "system"
+["fili-automount"]
+label = "Removable drives"
+group = "system"
+["connectivity"]
+label = "Network"
+group = "system"
+["fili-service"]
+label = "Service restarts"
+group = "system"
+["void-update"]
+label = "System updates"
+group = "system"
+["backup"]
+label = "Backup"
+group = "system"
+["fili-share"]
+label = "Sharing"
+group = "system"
+["fili-print"]
+label = "Printing"
+group = "system"
+["budget"]
+label = "Resource budget"
+group = "system"
+["niri"]
+label = "Screenshots"
+group = "system"
+["notify-send"]
+label = "Other messages"
+group = "system"

@@ -75,11 +75,11 @@ case "$1" in
         # A weak charger does not stop the battery from draining: the power off still applies
         if [ "$status" = "Discharging" ] && [ "$level" -le 2 ] && [ ! -e "$f.off" ]; then
             : > "$f.off"
-            notify-send -u critical -t 60000 "$(t 'Critical battery: power off in 1 min')" "$(t 'Plug in the charger to cancel')"
+            notify-send -a fili-battery -u critical -t 60000 "$(t 'Critical battery: power off in 1 min')" "$(t 'Plug in the charger to cancel')"
             setsid -f sh -c '
                 sleep 60
                 if [ "$(cat '"$b"'/status)" = "Discharging" ]; then sync; sudo -n poweroff
-                else rm -f '"$f.off"'; notify-send "$1" "$2"; fi' sh "$(t 'Power off cancelled')" "$(t 'Charger plugged in')" >/dev/null 2>&1
+                else rm -f '"$f.off"'; notify-send -a fili-battery "$1" "$2"; fi' sh "$(t 'Power off cancelled')" "$(t 'Charger plugged in')" >/dev/null 2>&1
         fi
         [ "$level" -le 2 ] || rm -f "$f.off"
         if [ "$plugged" = 0 ] && [ "$status" = "Discharging" ] && [ "$level" -le 10 ]; then

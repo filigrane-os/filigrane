@@ -474,7 +474,6 @@
   "Play": "Écouter",
   "Add your own sounds (opens their folder)": "Ajouter vos sons (ouvre leur dossier)",
   "An application turned off shows no notification and plays no sound.": "Une application désactivée n'affiche aucune notification et ne joue aucun son.",
-  "Applications appear here after their first notification.": "Les applications apparaissent ici après leur première notification.",
   "No sound": "Aucun son",
   "Tap": "Frappe",
   "Page": "Page",
@@ -505,5 +504,17 @@
   "Ping": "Ping",
   "Pulse": "Impulsion",
   "Whistle": "Sifflet",
-  "Sonar": "Sonar"
+  "Sonar": "Sonar",
+  "SYSTEM": "SYSTÈME",
+  "Disk space": "Espace disque",
+  "Removable drives": "Disques amovibles",
+  "Network": "Réseau",
+  "Service restarts": "Redémarrages de services",
+  "System updates": "Mises à jour système",
+  "Backup": "Sauvegarde",
+  "Sharing": "Partage",
+  "Printing": "Impression",
+  "Screenshots": "Captures d'écran",
+  "Other messages": "Autres messages",
+  "Resource budget": "Budget de ressources"
 }
