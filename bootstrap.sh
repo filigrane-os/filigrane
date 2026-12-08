@@ -361,6 +361,11 @@ setup_system_files() {
     $SUDO install -d /etc/elogind/logind.conf.d
     $SUDO install -m 644 "$ROOT/system/elogind/10-lid.conf" /etc/elogind/logind.conf.d/
 
+    log 'Power button: system panel on a press, power off on a long press'
+    $SUDO install -m 644 "$ROOT/system/elogind/10-power-key.conf" /etc/elogind/logind.conf.d/
+    # elogind re-reads its configuration on HUP, without touching the sessions
+    [ "$IMAGE" = 1 ] || $SUDO sv hup elogind >/dev/null || warn 'elogind not reloaded: effective at the next boot'
+
     log 'Sleep hooks (/etc/zzz.d, also run when elogind suspends)'
     $SUDO install -Dm755 "$ROOT/system/elogind/system-sleep/50-zzz.d" /usr/libexec/elogind/system-sleep/50-zzz.d
     local ev

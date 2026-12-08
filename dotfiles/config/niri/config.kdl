@@ -7,6 +7,10 @@
 // Find the full list of options on the wiki:
 // https://niri-wm.github.io/niri/Configuration:-Input
 input {
+    // The power button is not handled by niri itself (it would suspend): see the XF86PowerOff bind below, and
+    // system/elogind/10-power-key.conf for the long press
+    disable-power-key-handling
+
     // Mod = Super = Command (niri's default on a TTY)
     keyboard {
         xkb {
@@ -524,6 +528,9 @@ binds {
     XF86AudioLowerVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1-"; }
     XF86AudioMute        allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
     XF86AudioMicMute     allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
+
+    // Power button: the system panel (lock, sleep, log out, reboot, power off)
+    XF86PowerOff hotkey-overlay-title="Power: panel" { spawn-sh "$HOME/.local/bin/fili-shell panel power"; }
 
     // Example media keys mapping using playerctl.
     // This will work with any MPRIS-enabled media player.
