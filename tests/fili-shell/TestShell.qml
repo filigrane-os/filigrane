@@ -996,6 +996,45 @@ ShellRoot {
                 ok(FiliTheme.ran[0] === "niri msg action focus-monitor '" + so + "' && niri msg action focus-workspace 1", "workspaces: click -> focus the display of the bar, then its workspace", JSON.stringify(FiliTheme.ran));
                 Niri.workspaces = [{ id: 94, idx: 1, output: so, is_active: true }, { id: 95, idx: 2, output: so, is_active: false }];
                 ok(t.find(wm, "ws-94").text === "1" && t.find(wm, "ws-95").text === "2", "workspaces: without numbering -> index of the display, empty one shown");
+                // One screen: the empty workspaces that are not shown go, the pinned ones too
+                const one = (id, idx, name, active) => ({ id: id, idx: idx, name: name, output: so, is_active: active });
+                const sent = (kind, id) => FiliTheme.ran.some(r => r.indexOf(kind) >= 0 && r.indexOf('"Id":' + id + "}") >= 0);
+                Niri.seeded = false;
+                Niri.pinnedMax = 3;
+                Niri.setWindows({ 1: { id: 1, workspace_id: 97, app_id: "foot", layout: {} }, 2: { id: 2, workspace_id: 99, app_id: "foot", layout: {} } });
+                FiliTheme.ran = [];
+                Niri.workspaces = [one(96, 1, "1", false), one(97, 2, "2", true), one(98, 3, "3", false), one(99, 4, null, false)];
+                ok(!sent("UnsetWorkspaceName", 96), "workspaces: one screen -> nothing removed before the windows are known", JSON.stringify(FiliTheme.ran));
+                FiliTheme.ran = [];
+                Niri.tempSent = ({});
+                Niri.seeded = true;
+                Niri.tempNumbering();
+                ok(sent("UnsetWorkspaceName", 96) && sent("UnsetWorkspaceName", 98) && !sent("UnsetWorkspaceName", 97),
+                    "workspaces: one screen -> the empty pinned ones are removed", JSON.stringify(FiliTheme.ran));
+                ok(FiliTheme.ran.some(r => r.indexOf('"SetWorkspaceName":{"name":"3","workspace":{"Id":99}}') >= 0),
+                    "workspaces: one screen -> a new one takes the next number after those in use", JSON.stringify(FiliTheme.ran));
+                FiliTheme.ran = [];
+                Niri.tempSent = ({});
+                Niri.minimizedFrom = [96];
+                ok(!sent("UnsetWorkspaceName", 96), "workspaces: one screen -> kept while a minimized window came from it", JSON.stringify(FiliTheme.ran));
+                Niri.minimizedFrom = [];
+                // No empty workspace stays on screen
+                const went = id => FiliTheme.ran.some(r => r.indexOf('"FocusWorkspace":{"reference":{"Id":' + id + "}") >= 0);
+                Niri.workspaces = [one(95, 1, "minimized", false), one(97, 2, "2", false), one(99, 3, "3", false), one(101, 4, null, true)];
+                FiliTheme.ran = [];
+                Niri.leaveEmpty();
+                ok(went(99), "workspaces: arriving on the empty one at the bottom -> back to the nearest in use", JSON.stringify(FiliTheme.ran));
+                Niri.workspaces = Niri.workspaces.map(w => Object.assign({}, w, { is_active: w.id === 95 }));
+                FiliTheme.ran = [];
+                Niri.leaveEmpty();
+                ok(went(97), "workspaces: the hidden minimized workspace is not left on screen", JSON.stringify(FiliTheme.ran));
+                Niri.workspaces = Niri.workspaces.map(w => Object.assign({}, w, { is_active: w.id === 97 }));
+                FiliTheme.ran = [];
+                Niri.leaveEmpty();
+                ok(FiliTheme.ran.length === 0, "workspaces: a workspace in use stays", JSON.stringify(FiliTheme.ran));
+                FiliTheme.ran = [];
+                Niri.workspaces = [one(97, 1, "2", true), { id: 100, idx: 1, name: "9", output: "Z-9", is_active: true }];
+                ok(FiliTheme.ran.indexOf("niri msg action load-config-file") >= 0, "workspaces: a second screen -> the pinned workspaces come back", JSON.stringify(FiliTheme.ran));
                 Niri.setWindows({});
                 Niri.workspaces = [];
                 Niri.pinnedMax = 0;
@@ -1085,6 +1124,14 @@ ShellRoot {
                     "taskbar: the number of a workspace sits with its own windows");
                 ok(t.find(t.find(tr, "taskbar-group-71"), "taskbar-ground-ws").color.a > 0 && t.find(t.find(tr, "taskbar-group-72"), "taskbar-ground-ws").color.a === 0,
                     "taskbar: only the active workspace has a ground");
+                const rest = t.find(tr, "taskbar-rest"), shownWs = Niri.workspaces;
+                ok(rest.ws.id === 73 && rest.width === Math.max(0, rest.parent.width - rest.x) && rest.color.a === 0, "taskbar: the last workspace takes the room left", rest.ws.id + " " + rest.x + " " + rest.width);
+                Niri.workspaces = shownWs.map(w => Object.assign({}, w, { is_active: w.id === 73 || w.id === 74 }));
+                ok(rest.color.a > 0, "taskbar: the room left has the ground of the active last workspace");
+                // One screen: the empty workspace that is not shown has no button
+                Niri.workspaces = shownWs.filter(w => w.output === so);
+                ok(t.find(tr, "taskbar-ws-73") === null && t.find(tr, "taskbar-ws-72") !== null, "taskbar: one screen -> only the workspaces in use");
+                Niri.workspaces = shownWs;
                 FiliTheme.ran = [];
                 tb.openMenu(t.find(tr, "taskbar-ws-72"), Niri.workspaces.find(w => w.id === 72));
                 const mt = tb.menuItems.map(i => i.text);
@@ -1124,7 +1171,7 @@ ShellRoot {
                 Niri.workspaces = [];
                 Niri.focusedId = null;
             },
-            // fili-taskbar numbers and hint mode: a stable number per window, shown in the bar; type it holding Mod+Alt, release to go there
+            // fili-taskbar numbers and hint mode: a stable number per window, shown in the bar; type it holding Mod+Shift, release to go there
             () => {
                 const tb = t.taskbar, so = tb.modelData.name, tr = tb.contentItem;
                 const mk = (id, ws, app, col) => ({ id: id, pid: 0, app_id: app, title: "t" + id, workspace_id: ws, layout: { pos_in_scrolling_layout: [col, 1] } });
@@ -1142,6 +1189,13 @@ ShellRoot {
                 TaskbarHint.begin();
                 ok(t.find(tr, "task-num-w13").visible && t.find(tr, "task-num-w15").visible, "taskbar: the hint mode shows the numbers");
                 TaskbarHint.cancel();
+                const wsNum = id => t.find(t.find(tr, "taskbar-group-" + id), "taskbar-ws-num").opacity;
+                ok(wsNum(71) === 0 && wsNum(72) === 0, "taskbar: no workspace number at rest");
+                TaskbarHint.held = "mod";
+                ok(wsNum(71) === 1 && wsNum(72) === 1 && !t.find(tr, "task-num-w13").visible, "taskbar: holding Mod shows the workspace numbers, not the window ones");
+                TaskbarHint.held = "numbers";
+                ok(wsNum(71) === 0 && t.find(tr, "task-num-w13").visible, "taskbar: holding Mod+Shift shows the window numbers alone");
+                TaskbarHint.held = "";
                 tb.level = 2;
                 ok(t.find(tr, "task-num-a71/foot").text === "1+1", "taskbar: a merged icon shows the first number and the others", t.find(tr, "task-num-a71/foot").text);
                 tb.level = 3;
@@ -1156,7 +1210,7 @@ ShellRoot {
                 ok(!TaskbarHint.active && FiliTheme.ran[0] === "niri msg action focus-window --id 11", "taskbar hint: the number goes to its window, mode left", JSON.stringify(FiliTheme.ran));
                 FiliTheme.ran = [];
                 TaskbarHint.type("4");
-                ok(TaskbarHint.active && TaskbarHint.typed === "4", "taskbar hint: a digit starts the mode (Mod+Alt+digit)");
+                ok(TaskbarHint.active && TaskbarHint.typed === "4", "taskbar hint: a digit starts the mode (Mod+Shift+digit)");
                 TaskbarHint.commit();
                 ok(FiliTheme.ran[0] === "niri msg action focus-window --id 14", "taskbar hint: another number, another workspace", JSON.stringify(FiliTheme.ran));
                 // A number of several digits: the whole number is waited for (a window numbered 12)
@@ -1385,8 +1439,9 @@ ShellRoot {
                 BarLayout.parsed = FiliTheme.parseToml('[taskbar]\nedge = "left"\n');
                 Niri.workspaces = [{ id: 71, idx: 1, name: "1", output: t.taskbar.modelData.name, is_active: true }];
                 Niri.setWindows({ 1: { id: 1, pid: 0, app_id: "foot", title: "a", workspace_id: 71 } });
-                ok(t.find(t.taskbar.contentItem, "task-w1") !== null && t.find(t.taskbar.contentItem, "task-w1").height === 44 && t.find(t.taskbar.contentItem, "task-w1").width === FiliTheme.taskbarWidth,
-                    "quai: a column shows one icon over its number per window");
+                ok(t.find(t.taskbar.contentItem, "task-w1") !== null && t.find(t.taskbar.contentItem, "task-w1").height === FiliTheme.taskbarWidth && t.find(t.taskbar.contentItem, "task-w1").width === FiliTheme.taskbarWidth,
+                    "quai: a column shows one square icon per window");
+                ok(!t.find(t.taskbar.contentItem, "task-num-w1").visible && t.find(t.find(t.taskbar.contentItem, "taskbar-ws-71"), "taskbar-ws-num").opacity === 0, "quai: no number at rest on a column either");
                 // Right click on the Quai: the same panel as on the fili-bar (edge, background, hiding, screens), hanging from the Quai
                 FiliPanel.openBarMenu(t.taskbar, 5, 5, "taskbar");
                 ok(FiliPanel.view === "barmenu" && FiliPanel.hang === "left" && FiliPanel.hangEdge === "left" && t.find(FiliPanel.loaded, "quai-edge") !== null && t.find(FiliPanel.loaded, "quai-background") !== null

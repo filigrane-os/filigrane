@@ -1,0 +1,18 @@
+#!/bin/sh
+# Moves up or down among the workspaces in use: an empty one (niri keeps one at the bottom) and "minimized" (fili-window)
+# cannot be reached. With several screens only "minimized" is skipped. Bound to the up/down keys of niri.
+# Usage: fili-workspace up|down [window]    window: the next window of the column first
+case "$1" in up|down) ;; *) sed -n '4p' "$0" >&2; exit 2 ;; esac
+focused() { niri msg -j focused-window | jq -r '.id // empty'; }
+if [ "$2" = window ]; then
+    before="$(focused)"
+    niri msg action "focus-window-$1"
+    [ "$(focused)" = "$before" ] || exit 0
+fi
+idx="$(niri msg -j workspaces | jq -r --arg d "$1" '
+    (map(.output) | unique | length) as $screens
+    | (map(select(.is_focused)) | first) as $at
+    | map(select(.output == $at.output and .name != "minimized" and ($screens > 1 or .active_window_id != null)
+        and (if $d == "down" then .idx > $at.idx else .idx < $at.idx end)))
+    | sort_by(.idx) | (if $d == "down" then first else last end) | .idx // empty')"
+[ -z "$idx" ] || exec niri msg action focus-workspace "$idx"

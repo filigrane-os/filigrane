@@ -78,9 +78,9 @@ PanelWindow {
                 TaskbarHint.type(e.text);
             e.accepted = true;
         }
-        // Releasing Mod or Alt (the keys held to start the mode) goes to the window
+        // Releasing Mod or Shift (the keys held to start the mode; Alt for the keypad) goes to the window
         Keys.onReleased: e => {
-            if (TaskbarHint.active && [Qt.Key_Alt, Qt.Key_AltGr, Qt.Key_Meta, Qt.Key_Super_L, Qt.Key_Super_R].indexOf(e.key) >= 0) {
+            if (TaskbarHint.active && [Qt.Key_Shift, Qt.Key_Alt, Qt.Key_AltGr, Qt.Key_Meta, Qt.Key_Super_L, Qt.Key_Super_R].indexOf(e.key) >= 0) {
                 if (TaskbarHint.typed === "")
                     TaskbarHint.cancel();
                 else
@@ -97,12 +97,16 @@ PanelWindow {
     property bool measure: !FiliTheme.testing
     // Hint mode: one icon per window, no title, nothing merged or folded (the numbers name the windows)
     readonly property var groups: TaskbarLayout.groups(modelData.name, Niri.workspaces, Niri.windows, Niri.focusedId, TaskbarHint.active ? Math.min(level, 1) : level, TaskbarHint.active)
-    // The row, left to right: every workspace of the screen (empty ones too), each its number then its windows (its group);
+    // The row, left to right: every workspace of the screen (empty ones too; on a single screen only those in use), each its number then its windows (its group);
     // the minimized windows of unknown origin come last, without a number
     readonly property var segments: {
-        const out = Niri.workspaces.filter(w => w.output === modelData.name && w.name !== TaskbarLayout.minimizedName).sort(TaskbarLayout.wsOrder)
+        const out = Niri.workspaces.filter(w => w.output === modelData.name && w.name !== TaskbarLayout.minimizedName).filter(w => !Niri.singleScreen || w.is_active || groups.some(g => g.id === w.id)).sort(TaskbarLayout.wsOrder)
             .map(ws => Object.assign({ id: ws.id, folded: false, entries: [], wins: [], count: 0 }, groups.find(g => g.id === ws.id), { ws: ws }));
         return out.concat(groups.filter(g => g.minimized).map(g => Object.assign({}, g, { ws: null })));
+    }
+    // Ground of a workspace: faint when it is the active one, full while Mod is held
+    function wsGround(ws) {
+        return ws?.is_active === true ? Qt.alpha(FiliTheme.toned(FiliTheme.taskbarTone, "hover"), TaskbarHint.held !== "" ? 1 : 0.5) : "transparent";
     }
     // Width the titles may take at levels 0 and 1: they shrink to share the room, down to titleMerge before the windows of
     // an application merge (level 1), down to titleMin before the titles are dropped (level 2), and grow back up to titleMax
@@ -330,6 +334,31 @@ PanelWindow {
                 FiliPanel.openBarMenu(win, m.x, m.y, "taskbar");
         }
     }
+    // The last workspace takes all the room left: its ground runs to the end of the bar, a click or the wheel there acts on it
+    Rectangle {
+        id: rest
+        readonly property var ws: win.segments.length > 0 ? win.segments[win.segments.length - 1].ws : null
+        objectName: "taskbar-rest"
+        z: -1
+        visible: win.shown && ws !== null
+        x: win.vertical ? 0 : rowItem.x + rowItem.width
+        y: win.vertical ? rowItem.y + rowItem.height : 0
+        width: win.vertical ? parent.width : Math.max(0, parent.width - x)
+        height: win.vertical ? Math.max(0, parent.height - y) : parent.height
+        color: win.wsGround(ws)
+        property alias hover: restArea
+        MouseArea {
+            id: restArea
+            anchors.fill: parent
+            // The right button goes through: menu of the bar
+            onClicked: {
+                win.closeList();
+                FiliShell.popupOpened("");
+                Niri.onOutput(win.modelData.name, "focus-workspace " + rest.ws.idx);
+            }
+            onWheel: w => Niri.stepWorkspace(win.modelData.name, w.angleDelta.y > 0 ? "up" : "down")
+        }
+    }
     // Thin line on the inner edge of the bar (none when the background is transparent)
     Rectangle {
         z: -1
@@ -363,14 +392,16 @@ PanelWindow {
                 required property var modelData
                 required property int index
                 objectName: "taskbar-group-" + modelData.id
-                // Active workspace: its number and its windows sit on a faint lighter ground; the focused window keeps the full one
-                readonly property color ground: modelData.ws?.is_active === true ? Qt.alpha(FiliTheme.toned(FiliTheme.taskbarTone, "hover"), 0.5) : "transparent"
+                // Active workspace: its number and its windows sit on a faint lighter ground; the focused window keeps the full one.
+                // While Mod is held it stands out: full ground, number in the accent
+                readonly property bool lit: modelData.ws?.is_active === true && TaskbarHint.held !== ""
+                readonly property color ground: win.wsGround(modelData.ws)
                 columns: win.vertical ? 1 : 1000
                 height: win.vertical ? implicitHeight : rowItem.height
                 spacing: 0
                 // A thin separator between two workspaces
                 Item {
-                    visible: grp.index > 0 && !win.vertical
+                    visible: grp.index > 0
                     width: win.vertical ? FiliTheme.taskbarWidth : 1
                     height: win.vertical ? 9 : grp.height
                     Rectangle {
@@ -380,7 +411,8 @@ PanelWindow {
                         color: FiliTheme.toned(FiliTheme.taskbarTone, "hover")
                     }
                 }
-                // Its number, before its windows: click goes there, wheel goes to the previous / next, right click opens the
+                // Its number, before its windows, shown while Mod is held (or on hover): its place stays reserved so that the row
+                // does not move, and it leaves with Mod+Shift so that only one series of digits shows. Click goes there, wheel goes to the previous / next, right click opens the
                 // menu of the workspace
                 Item {
                     id: btn
@@ -389,30 +421,23 @@ PanelWindow {
                     objectName: ws ? "taskbar-ws-" + ws.id : ""
                     property alias hover: btnHover
                     readonly property string label: ws ? TaskbarLayout.label(ws, Niri.workspaces.some(w => /^[0-9]+$/.test(w.name ?? ""))) : ""
-                    height: !visible ? 0 : win.vertical ? FiliTheme.tb(24) : grp.height
+                    height: !visible ? 0 : win.vertical ? FiliTheme.tb(20) : grp.height
                     width: !visible ? 0 : win.vertical ? FiliTheme.taskbarWidth : btnText.implicitWidth + 2 * FiliTheme.pad
                     Rectangle {
                         anchors.fill: parent
                         objectName: "taskbar-ground-ws"
                         color: btnHover.containsMouse ? FiliTheme.toned(FiliTheme.taskbarTone, "hover") : grp.ground
                     }
-                    // On a column: a thin line under the element, so that the icons do not run into each other
-                    Rectangle {
-                        visible: win.vertical
-                        x: 5
-                        y: parent.height - 1
-                        width: parent.width - 10
-                        height: 1
-                        color: FiliTheme.toned(FiliTheme.taskbarTone, "hover")
-                    }
                     Text {
                         id: btnText
+                        objectName: "taskbar-ws-num"
+                        opacity: btnHover.containsMouse || (TaskbarHint.held === "mod" && !TaskbarHint.active) ? 1 : 0
                         anchors.centerIn: parent
                         width: win.vertical ? Math.min(implicitWidth, btn.width - 4) : implicitWidth
                         elide: Text.ElideRight
                         horizontalAlignment: Text.AlignHCenter
                         text: btn.label
-                        color: btn.ws?.is_active === true || btnHover.containsMouse ? FiliTheme.toned(FiliTheme.taskbarTone, "text") : FiliTheme.toned(FiliTheme.taskbarTone, "muted")
+                        color: grp.lit ? FiliTheme.toned(FiliTheme.taskbarTone, "accent") : btn.ws?.is_active === true || btnHover.containsMouse ? FiliTheme.toned(FiliTheme.taskbarTone, "text") : FiliTheme.toned(FiliTheme.taskbarTone, "muted")
                         font { family: FiliTheme.font; pixelSize: FiliTheme.tbSmall; weight: btn.ws?.is_active === true ? FiliTheme.weightAccent : Font.Normal }
                     }
                     BarHover {
@@ -430,8 +455,8 @@ PanelWindow {
                         }
                         onLeftClicked: Niri.onOutput(win.modelData.name, "focus-workspace " + btn.ws?.idx)
                         onRightClicked: win.openMenu(btn, btn.ws)
-                        onWheelUp: Niri.onOutput(win.modelData.name, "focus-workspace-up")
-                        onWheelDown: Niri.onOutput(win.modelData.name, "focus-workspace-down")
+                        onWheelUp: Niri.stepWorkspace(win.modelData.name, "up")
+                        onWheelDown: Niri.stepWorkspace(win.modelData.name, "down")
                     }
                 }
                 // Folded workspace: one cell with the window count that opens the list. An unfolded workspace has no label
@@ -448,15 +473,6 @@ PanelWindow {
                     Rectangle {
                         anchors.fill: parent
                         color: chip.attending ? FiliTheme.toned(FiliTheme.taskbarTone, "accent") : grp.modelData.folded && chipHover.containsMouse ? FiliTheme.toned(FiliTheme.taskbarTone, "hover") : "transparent"
-                    }
-                    // On a column: a thin line under the element, so that the icons do not run into each other
-                    Rectangle {
-                        visible: win.vertical
-                        x: 5
-                        y: parent.height - 1
-                        width: parent.width - 10
-                        height: 1
-                        color: FiliTheme.toned(FiliTheme.taskbarTone, "hover")
                     }
                     Text {
                         id: chipText
@@ -488,8 +504,8 @@ PanelWindow {
                                 Niri.onOutput(win.modelData.name, "focus-workspace " + win.workspaceIdx(grp.modelData.id));
                         }
                         onRightClicked: win.openMenu(chip, Niri.workspaces.find(w => w.id === grp.modelData.id))
-                        onWheelUp: Niri.onOutput(win.modelData.name, "focus-workspace-up")
-                        onWheelDown: Niri.onOutput(win.modelData.name, "focus-workspace-down")
+                        onWheelUp: Niri.stepWorkspace(win.modelData.name, "up")
+                        onWheelDown: Niri.stepWorkspace(win.modelData.name, "down")
                     }
                 }
                 Repeater {
@@ -509,7 +525,7 @@ PanelWindow {
                         // Read by the squeeze (FiliTaskbar.titleWidths)
                         readonly property bool titleShown: title.visible
                         readonly property real titleNatural: title.implicitWidth
-                        height: win.vertical ? FiliTheme.tb(44) : grp.height
+                        height: win.vertical ? FiliTheme.taskbarWidth : grp.height
                         opacity: (cell.modelData.nums.some(n => TaskbarHint.matches(n)) ? 1 : 0.35) * (grp.modelData.minimized || cell.modelData.minimized ? 0.55 : 1)
                         implicitWidth: win.vertical ? FiliTheme.taskbarWidth : FiliTheme.pad + FiliTheme.tbIcon + (title.visible ? FiliTheme.space1 + title.width : 0) + FiliTheme.pad
                         width: implicitWidth
@@ -517,15 +533,6 @@ PanelWindow {
                             objectName: "task-fill-" + cell.modelData.key
                             anchors.fill: parent
                             color: cell.attending ? cell.accentFill : cell.modelData.focused || cellHover.containsMouse ? FiliTheme.toned(FiliTheme.taskbarTone, "hover") : grp.ground
-                        }
-                        // On a column: a thin line under the element, so that the icons do not run into each other
-                        Rectangle {
-                            visible: win.vertical
-                            x: 5
-                            y: parent.height - 1
-                            width: parent.width - 10
-                            height: 1
-                            color: FiliTheme.toned(FiliTheme.taskbarTone, "hover")
                         }
                         // Mark of the focused window, on the inner edge of the bar (like the active workspace of the fili-bar)
                         Rectangle {
@@ -550,8 +557,9 @@ PanelWindow {
                         // Application icon, or its first letter when the theme has none
                         Item {
                             id: glyph
+                            opacity: numText.visible ? 0 : 1
                             x: win.vertical ? (parent.width - width) / 2 : FiliTheme.pad
-                            y: win.vertical ? FiliTheme.tb(24) : (parent.height - height) / 2
+                            y: (parent.height - height) / 2
                             width: FiliTheme.tbIcon
                             height: FiliTheme.tbIcon
                             readonly property string source: TaskbarLayout.appIcon(cell.modelData.app_id)
@@ -597,26 +605,18 @@ PanelWindow {
                             color: cell.attending ? cell.onAccent : cell.modelData.focused ? FiliTheme.toned(FiliTheme.taskbarTone, "text") : FiliTheme.toned(FiliTheme.taskbarTone, "text2")
                             font { family: FiliTheme.font; pixelSize: FiliTheme.tbList }
                         }
-                        // Number of the window (TaskbarNumbers), the one to type in the hint mode: shown during that mode only, in place
+                        // Number of the window (TaskbarNumbers), the one to type in the hint mode: shown while Mod+Shift is held or in that mode only, in place
                         // of the icon, so that the row does not move and never carries two series of digits at rest. On a column, "1."
                         // above the icon at all times. A merged icon (none in the hint mode) has the first number and how many more.
-                        Rectangle {
-                            visible: numText.visible && !win.vertical
-                            anchors.centerIn: glyph
-                            width: Math.max(glyph.width, numText.implicitWidth + FiliTheme.space1)
-                            height: glyph.height
-                            radius: FiliTheme.radiusMark
-                            color: cell.attending ? cell.onAccent : cell.accentFill
-                        }
                         Text {
                             id: numText
                             objectName: "task-num-" + cell.modelData.key
-                            visible: win.vertical || TaskbarHint.active
-                            x: win.vertical ? (parent.width - width) / 2 : glyph.x + (glyph.width - width) / 2
-                            y: win.vertical ? FiliTheme.tb(6) : (parent.height - height) / 2
-                            text: cell.modelData.nums[0] + (cell.merged ? "+" + (cell.modelData.nums.length - 1) : "") + (win.vertical ? "." : "")
-                            color: !win.vertical ? (cell.attending ? cell.accentFill : cell.onAccent) : cell.attending ? cell.onAccent : TaskbarHint.active ? cell.accentFill : FiliTheme.toned(FiliTheme.taskbarTone, "muted")
-                            font { family: FiliTheme.font; pixelSize: FiliTheme.tbSmall - 1; weight: win.vertical ? Font.Normal : FiliTheme.weightAccent }
+                            visible: TaskbarHint.active || TaskbarHint.held === "numbers"
+                            x: glyph.x + (glyph.width - width) / 2
+                            y: (parent.height - height) / 2
+                            text: cell.modelData.nums[0] + (cell.merged ? "+" + (cell.modelData.nums.length - 1) : "")
+                            color: cell.attending ? cell.onAccent : cell.accentFill
+                            font { family: FiliTheme.font; pixelSize: FiliTheme.tbSmall; weight: FiliTheme.weightAccent }
                         }
                         BarHover {
                             id: cellHover

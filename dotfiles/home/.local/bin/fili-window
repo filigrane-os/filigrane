@@ -1,8 +1,9 @@
 #!/bin/sh
 # Put windows aside and bring them back. niri has no minimize: a minimized window moves to the named workspace
-# "minimized" (declared in niri's config.kdl), which the taskbar shows apart and navigation skips.
+# "minimized" (declared in niri's config.kdl), which the taskbar shows apart and the fili-shell never leaves on screen.
 # fili-window minimize [ID]   put the window (default: focused) aside
-# fili-window restore [ID]    bring it to the focused workspace, with the focus (default: the last one minimized)
+# fili-window restore [ID]    bring it back to its place, with the focus (default: the last one minimized); a window that is not
+#                             minimized just gets the focus: the way to go to any window
 # fili-window toggle [ID]     restore if the window is minimized, else minimize
 # fili-window list            ids of the minimized windows, one per line
 set -eu
@@ -83,5 +84,5 @@ toggle)
     [ -n "$id" ] || id=$(focused_id)
     if is_hidden "$id"; then "$0" restore "$id"; else "$0" minimize "$id"; fi
     ;;
-*) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+*) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

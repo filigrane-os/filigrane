@@ -276,7 +276,7 @@
  "Solid": "Opaque",
  "Translucent": "Translucide",
  "Transparent": "Transparent",
- "Every window of the screen by workspace, each with its number. Hold Mod+Alt and type a number to go to its window.": "Toutes les fenêtres de l'écran par workspace, chacune avec son numéro. Tiens Mod+Alt et tape un numéro pour aller à sa fenêtre.",
+ "Every window of the screen by workspace, each with its number. Hold Mod+Shift and type a number to go to its window.": "Toutes les fenêtres de l'écran par workspace, chacune avec son numéro. Tiens Mod+Shift et tape un numéro pour aller à sa fenêtre.",
  "BACKGROUND": "FOND",
  "QUAI POSITION": "POSITION DU QUAI",
  "BEHAVIOUR": "COMPORTEMENT",

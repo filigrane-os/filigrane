@@ -32,7 +32,7 @@ BarItem {
     function showPlayer() {
         const id = player ? Niri.playerWindow(Niri.windows, player.dbusName, player.desktopEntry, player.trackTitle) : null;
         if (id !== null)
-            Niri.action("focus-window", "--id", String(id));
+            Niri.focusWindow(id);
     }
     // Right click: menu; the player window is its first row (a player without a window has none to show)
     hover.onRightClicked: contextMenu([{ glyph: "\uf08e", text: FiliI18n.tr("Show the player"), run: showPlayer, app: true },

@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Tells the Quai what is held: "mod" when Mod (Super) has been held for a moment (it highlights the active workspace),
+"numbers" when Shift is held with it (it shows the window numbers), "hide" when Mod is released. niri cannot bind a
+modifier alone, so the keyboards are read directly (group `input`). Only Mod and Shift are reported: any other key is only
+used to give up showing, and is neither kept nor printed.
+
+Usage: fili-modwatch [device...]   (default: every keyboard, rescanned as they come and go)
+"""
+import glob, os, select, struct, sys, time
+
+DELAY = 0.3  # a shortcut (Mod+Q...) is quicker than this: nothing shows
+EVENT = struct.Struct("llHHi")
+EV_KEY, META, SHIFT = 1, {125, 126}, {42, 54}
+MODIFIERS = {29, 97, 56, 100} | SHIFT  # Ctrl, Alt, Shift: they may join Mod without giving up
+
+
+def keyboards():
+    for sys_dir in glob.glob("/sys/class/input/event*"):
+        try:
+            with open(sys_dir + "/device/capabilities/key") as f:
+                words = f.read().split()
+        except OSError:
+            continue
+        bits = int("".join(w.zfill(2 * struct.calcsize("l")) for w in words) or "0", 16)
+        if bits >> 125 & 1:
+            yield "/dev/input/" + os.path.basename(sys_dir)
+
+
+def main(paths):
+    opened, held, shift, due, shown, scan = {}, set(), set(), None, "hide", 0.0
+    while True:
+        now = time.monotonic()
+        if now >= scan:
+            for path in paths or keyboards():
+                if path not in opened.values():
+                    try:
+                        opened[os.open(path, os.O_RDONLY | os.O_NONBLOCK)] = path
+                    except OSError:
+                        pass
+            scan = now + 5
+        if not opened:
+            return 1
+        timeout = scan - now if due is None else max(0.0, min(due, scan) - now)
+        for fd in select.select(list(opened), [], [], timeout)[0]:
+            try:
+                data = os.read(fd, EVENT.size * 64)
+            except OSError:
+                data = b""
+            if not data:  # unplugged
+                os.close(fd)
+                del opened[fd]
+                held = {h for h in held if h[0] != fd}
+                shift = {h for h in shift if h[0] != fd}
+                continue
+            for _, _, kind, code, value in EVENT.iter_unpack(data[: len(data) - len(data) % EVENT.size]):
+                if kind != EV_KEY or value == 2:
+                    continue
+                if code in META:
+                    if value:
+                        held.add((fd, code))
+                        due = time.monotonic() + DELAY
+                    else:
+                        held.discard((fd, code))
+                elif code in SHIFT:
+                    (shift.add if value else shift.discard)((fd, code))
+                elif value and code not in MODIFIERS and code < 256:  # below 256: keys, not mouse buttons
+                    due = None
+        if not held:
+            due, state = None, "hide"
+        elif shown != "hide" or (due is not None and time.monotonic() >= due):
+            due, state = None, "numbers" if shift else "mod"
+        else:
+            state = "hide"
+        if state != shown:
+            shown = state
+            print(state, flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (KeyboardInterrupt, BrokenPipeError):
+        pass

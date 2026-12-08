@@ -10,6 +10,8 @@ Singleton {
     id: mz
     // { id: { ws: workspace id, col, row: place in its columns (null for a floating window) } }
     property var map: ({})
+    // Their workspaces are not removed while they are away (Niri)
+    onMapChanged: Niri.minimizedFrom = Object.keys(map).filter(id => Niri.windows[id]).map(id => map[id].ws)
     // The file is replaced by fili-window (a new file, which the watch of the old one does not see) before the window moves:
     // read it again when the windows change, once the burst of events is over
     Connections {
