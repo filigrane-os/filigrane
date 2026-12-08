@@ -496,7 +496,7 @@ binds {
     Mod+Shift+J hotkey-overlay-title="Join the video meeting (fili-cal join)" { spawn "fili-cal" "join"; }
     Mod+Shift+N hotkey-overlay-title="Capture a thought (fili-notes capture)" { spawn "fili-notes" "capture"; }
     Mod+Ctrl+Y hotkey-overlay-title="Ask Lia about this application (fili-ai here)" { spawn-sh "fili-ai here"; }
-    Mod+Shift+Y hotkey-overlay-title="AI agent in a terminal (fili-ai)" { spawn "bash" "-lc" "exec ~/.local/bin/fili-ai key"; }
+    Mod+Shift+Y hotkey-overlay-title="AI agent in a terminal (fili-ai)" { spawn "bash" "-lc" "exec fili-ai key"; }
     Mod+E hotkey-overlay-title="Casier" { spawn-sh "/usr/bin/fili-file"; }
     Mod+P hotkey-overlay-title="Displays: panel" { spawn-sh "$HOME/.local/bin/fili-shell panel display"; }
     // Bar panels from the keyboard: ←/→ neighboring panel, ↑/↓ item, Enter act, Escape close (FiliPanel.qml)

@@ -65,4 +65,7 @@ app ed Ed "text/plain;text/markdown;"
 "$FD" set text ed.desktop && "$FD" set markdown notes.desktop
 check "a Markdown application takes Markdown only, plain text keeps its editor" '[ "$("$FD" get text)" = ed.desktop ] && [ "$("$FD" get markdown)" = notes.desktop ]'
 check "a Markdown-only application is not offered for plain text" '! "$FD" candidates text | grep -q "^notes.desktop" && ! "$FD" set text notes.desktop 2> /dev/null'
+DM="$ROOT/dotfiles/config/mimeapps.list"
+check "the distribution opens video with Cinema (fili-video), not mpv" '! grep -q "^video/.*=mpv.desktop" "$DM" && grep -q "^video/mp4=fili-video.desktop" "$DM"'
+check "the distribution opens Markdown with Carnet (fili-notes)" 'grep -q "^text/markdown=fili-notes.desktop" "$DM"'
 exit $fail

@@ -12,6 +12,7 @@
  "click: sign in": "clic: se connecter",
  "Sign in to the network…": "Se connecter au réseau…",
  "Restart Wi-Fi": "Redémarrer le Wi-Fi",
+ "Restart the network": "Redémarrer le réseau",
  "No network or stuck connection? The connection drops for a few seconds.": "Plus de réseau ou connexion bloquée ? La connexion coupe quelques secondes.",
  "TROUBLESHOOTING": "DÉPANNAGE"
 }

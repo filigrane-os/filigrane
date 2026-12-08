@@ -295,6 +295,12 @@ fi
 if want 'bar/modules/power/|check-power-level'; then
 python3 -I "$ROOT/tests/fili-shell/check-power-level.py" "$ROOT" || exit 1
 fi
+if want 'bar/modules/network/|fili-service-restart|check-network-wired'; then
+sh "$ROOT/tests/fili-shell/check-network-wired.sh" || exit 1
+fi
+if want '^dotfiles/|^agents/lia/|^apps/.*/upstream|check-packaged-bin-paths'; then
+sh "$ROOT/tests/fili-shell/check-packaged-bin-paths.sh" || exit 1
+fi
 if want '^dotfiles/config/quickshell/(bar/|FiliNotification|FiliTheme)|check-accent-follow'; then
 python3 -I "$ROOT/tests/fili-shell/check-accent-follow.py" "$ROOT" || exit 1
 fi

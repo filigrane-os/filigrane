@@ -11,6 +11,8 @@ ColumnLayout {
     id: view
     spacing: FiliTheme.space1
     property var wifi: ({ device: "", powered: false, networks: [] })
+    // No Wi-Fi device (a desktop on a cable, a VM): the panel is about the wired network, not Wi-Fi
+    readonly property bool wired: wifi.device === ""
     property string asking: ""
     property string message: ""
     readonly property string net: FiliTheme.bin + "/fili-net"
@@ -76,7 +78,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Text {
-            text: "Wi-Fi"
+            text: view.wired ? FiliI18n.tr("Network") : "Wi-Fi"
             color: FiliTheme.voile
             font { family: FiliTheme.font; pixelSize: FiliTheme.size; weight: FiliTheme.weightAccent }
         }
@@ -197,13 +199,14 @@ ColumnLayout {
         Layout.topMargin: FiliTheme.space1
         glyph: ""
         label: FiliI18n.tr("Advanced networks (impala)")
+        visible: !view.wired
         dim: true
         onClicked: { FiliPanel.close(); FiliTheme.run(FiliTheme.bin + "/bar-tui impala"); }
     }
     PanelRestart {
-        service: "wifi"
-        label: FiliI18n.tr("Restart Wi-Fi")
-        unit: "iwd"
+        service: view.wired ? "network" : "wifi"
+        label: view.wired ? FiliI18n.tr("Restart the network") : FiliI18n.tr("Restart Wi-Fi")
+        unit: view.wired ? "dhcpcd" : "iwd"
         hint: FiliI18n.tr("No network or stuck connection? The connection drops for a few seconds.")
     }
 }
