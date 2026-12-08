@@ -1,4 +1,12 @@
 {
+ "Restarting…": "Redémarrage…",
+ "Starting…": "Démarrage…",
+ "Reconnecting…": "Reconnexion…",
+ "Ready": "Prêt",
+ "No output": "Aucune sortie",
+ "Adapter off": "Adaptateur éteint",
+ "Not connected": "Non connecté",
+ "Restart failed": "Redémarrage échoué",
  "SCREENS": "ÉCRANS",
  "All screens": "Tous les écrans",
  "MODULES": "MODULES",

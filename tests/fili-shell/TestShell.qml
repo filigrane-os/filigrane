@@ -1671,6 +1671,28 @@ ShellRoot {
                 FiliSettings.toggle();
                 ok(!FiliSettings.open, "fili-settings: toggle closes");
             },
+            // Restart button of a panel: the panel stays open and the button says where the restart is
+            () => {
+                FiliPanel.view = "bluetooth";
+                const button = t.find(FiliPanel.loaded, "restart-service");
+                FiliTheme.ran = [];
+                button.press(Qt.LeftButton);
+                button.press(Qt.LeftButton);
+                ok(FiliTheme.ran.length === 1 && FiliTheme.ran[0] === FiliTheme.bin + "/fili-service-restart --progress bluetooth", "fili-panel restart: one command, a second click ignored while busy", JSON.stringify(FiliTheme.ran));
+                ok(FiliPanel.view === "bluetooth" && button.detail === FiliI18n.tr("Restarting…"), "fili-panel restart: panel open, state next to the button", button.detail);
+                ServiceRestart.report("bluetooth", "waiting", "Bluetooth");
+                ok(button.detail === FiliI18n.tr("Starting…"), "fili-panel restart: waiting for the service", button.detail);
+                ServiceRestart.report("bluetooth", "ready", "Bluetooth");
+                ok(button.detail === FiliI18n.tr("Ready") && FiliTheme.ran.length === 1, "fili-panel restart: ready, no notification while a panel is open", button.detail);
+                ServiceRestart.forget("bluetooth");
+                ok(button.detail === "bluetoothd", "fili-panel restart: ready goes away", button.detail);
+                button.press(Qt.LeftButton);
+                FiliPanel.close();
+                FiliTheme.ran = [];
+                ServiceRestart.report("bluetooth", "failed", "Bluetooth");
+                ok(FiliTheme.ran.join("").indexOf("notify-send -a fili-service -u critical 'Bluetooth'") === 0, "fili-panel restart: panel closed, result notified", JSON.stringify(FiliTheme.ran));
+                ServiceRestart.set("bluetooth", "");
+            },
             // fili-panel Bluetooth, sharing: protocols greyed out if unavailable, same interface, send command
             () => {
                 FiliPanel.view = "bluetooth";

@@ -1,5 +1,6 @@
 // "TROUBLESHOOTING" block at the bottom of a fili-panel: button to restart the service behind the panel, with the
-// service name and a line on what happens (fili-service-restart <service>, which notifies the result).
+// service name and a line on what happens. The panel stays open and the button says where the restart is, in place of
+// the service name (ServiceRestart).
 // service: wifi, bluetooth or audio; label: button text; unit: the service restarted; hint: its effect.
 import QtQuick
 import QtQuick.Layouts
@@ -11,6 +12,7 @@ ColumnLayout {
     property string label
     property string unit
     property string hint
+    readonly property string state: ServiceRestart.state(service)
     Layout.fillWidth: true
     spacing: 2
 
@@ -19,11 +21,14 @@ ColumnLayout {
         objectName: "restart-service"
         glyph: ""
         label: blk.label
-        detail: blk.unit
-        onClicked: {
-            FiliPanel.close();
-            FiliTheme.run("setsid -f " + FiliTheme.bin + "/fili-service-restart " + blk.service);
-        }
+        detail: blk.state ? ServiceRestart.text(blk.service, blk.state) : blk.unit
+        detailColor: blk.state === "failed" || blk.state === "offline" ? FiliTheme.sable : FiliTheme.ardoise
+        onClicked: ServiceRestart.start(blk.service)
+    }
+    Timer {
+        interval: 6000
+        running: blk.state === "ready"
+        onTriggered: ServiceRestart.forget(blk.service)
     }
     Text {
         text: blk.hint
