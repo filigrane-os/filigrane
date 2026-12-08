@@ -59,6 +59,7 @@ ffmpeg6
 gstreamer1-pipewire  # Cassette: recording one window (niri screencast)
 gst-plugins-good1
 gst-plugins-bad1  # vah264lpenc
+qt6-multimedia  # Cassette: watching a screen recording in its window
 
 # Auto lock and screen off when idle (38 KB, toggle in the bar)
 swayidle
