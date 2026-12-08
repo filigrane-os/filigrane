@@ -225,6 +225,17 @@ What a module may rely on, without declaring it (the **public API** of the shell
 
 A text only one module shows is translated in the `i18n/` of that module; a text shared by several modules or by the shell (and by `bar-stats`, which reads the shell catalog) stays in `dotfiles/config/quickshell/i18n/`. `scripts/check-i18n.sh` checks both, and `tests/fili-shell/check-module-contract.py` checks the imports, `uses` and the manifest. A module that is not essential to a Filigrane machine (`resources`) is the first candidate to become an optional package that ships its own folder (see "Shipped by an application").
 
+## Notifications of a module
+
+A notification carrying the hint `x-fili-panel` (the panel name of a module) is shown under that module instead of the
+corner of the screen; a click on it, or its `reply` action, opens the panel instead of the application. The view reads the
+hint `x-fili-panel-arg` in `FiliPanel.arg`. Without such a module in the bar (hidden, disabled, another desktop) it is an
+ordinary notification.
+
+```sh
+notify-send --hint=string:x-fili-panel:messages --hint=string:x-fili-panel-arg:21 'Anna' 'On my way'
+```
+
 ## Writing a module
 
 A module is a folder `bar/modules/<name>/` with `<Name>Module.qml` and, if it opens a panel, `<Name>Panel.qml` next to it. Add a `module.toml` (see above) so it is placed without a `fili-bar.toml`. A personal module (an account, a third-party service) goes in `users/<login>/dotfiles/config/quickshell/bar/modules/<name>/`, never in the distribution. After adding a file, run `./bootstrap.sh --fili-shell` (files are linked one by one, a new one is not seen before) and restart Quickshell if it is already running.
