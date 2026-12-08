@@ -32,19 +32,35 @@ In CI (`.github/workflows/distro.yml`, on `main` or a manual run with the kind o
 
 `distro/live/postsetup.sh` runs inside the image (`mklive.sh -x`): it creates the live user (`anon`) and runs `bootstrap.sh` in a chroot with `IMAGE=1`, which configures the image exactly like an installed machine (services, autologin into niri, dotfiles, fili-shell, applications) without installing packages or touching the build machine (no sysctl, no firewall load). The packages are the meta-packages of a physical machine (`fili-base`, `fili-desktop`, `fili-baremetal`, the free Intel and AMD GPU drivers), `fili-niri`, `fili-apps`, Chromium and the shell tools of `dev.txt` (no compilers). Microcode and NVIDIA drivers need the nonfree repository and are left to the installation. Nothing is saved: the session lives in RAM. The password of `anon` and `root` is `voidlinux` (void-mklive), `sudo` asks for none.
 
+What the live session adds or shows:
+
+- **No lock on idle**: `postsetup.sh` writes `~/.config/filigrane/power.toml` for `anon` with `lock = 0` (the screen still turns off after 10 minutes, 5 on battery). The installer does not copy the live home, so an installed system keeps the normal lock.
+- **Default applications**: the files open with the Filigrane applications (`dotfiles/config/mimeapps.list`): music with Baladeur (`fili-music`, mp3, FLAC, M4A; Ogg and WAV stay on mpv), video with Cinéma (`fili-video`), Markdown with Carnet (`fili-notes`), PDF and images with Épreuve (`fili-preview`).
+- **The fili-bar adapts to the machine**: without a battery (a desktop, a VM) the power module is a power button that opens the system menu; without an audio output the sound module says *unavailable*; without a Wi-Fi device the network panel is about the wired network and its restart button restarts `dhcpcd`.
+- **Applications are packages** in `/usr/bin` (`fili-apps`): the distribution calls them by name, never through `~/.local/bin` (`tests/fili-shell/check-packaged-bin-paths.sh`).
+
 ## Installing from the ISO
 
 Boot the ISO (the `anon` session opens automatically, into niri for the desktop ISO), connect the network (the network menu of the bar, or a cable), then open **Install Filigrane** in the launcher, or run `fili-install`. The installer asks for the disk, the user and the machine name, then runs `install-void.sh`, which erases the whole disk and asks you to type its path to confirm. Then `bootstrap.sh --user-layer none` runs in the chroot and installs `fili-apps` from the embedded repository.
 
 ## Trying it in a virtual machine
 
-`scripts/try-iso.sh --fetch` downloads the ISO of the last successful CI run, `scripts/try-iso.sh` boots it in QEMU with a window (UEFI, 4 GiB, a 30 GB virtual disk seen as `/dev/vda` by the installer), and `scripts/try-iso.sh --disk` boots the installed system. `--fresh` starts again from an empty disk. Needs `qemu-system-amd64`, `edk2-ovmf` and the `kvm` group.
+`scripts/try-iso.sh --fetch` downloads the ISO of the last successful CI run, `scripts/try-iso.sh` boots it in QEMU with a window (UEFI, 4 GiB, a 30 GB virtual disk seen as `/dev/vda` by the installer), and `scripts/try-iso.sh --disk` boots the installed system. `--fresh` starts again from an empty disk. Needs `qemu-system-amd64`, `qemu-img`, `edk2-ovmf` and the `kvm` group.
+
+To rebuild and try a local ISO (the package cache of the host saves the downloads):
+
+```
+sudo XBPS_CACHE=/var/cache/xbps distro/build-iso.sh
+scripts/try-iso.sh
+```
+
+The VM has a 3D virtual GPU (`virtio-vga-gl`: niri cannot drive a virtio GPU without 3D; `FILI_VM_GL=0` tries it anyway), a sound card played through the host's PipeWire, and a user-mode network (a cable for the guest, no Wi-Fi). `FILI_VM_RAM`, `FILI_VM_CPUS` and `FILI_VM_DISK` change its size. The QEMU monitor listens on `~/.local/share/filigrane/vm/monitor.sock` (`sendkey`, `mouse_move`); with the 3D GPU its `screendump` has no surface, so a capture is taken inside the guest: `niri msg action screenshot-screen --path /tmp/screen.png`.
 
 ## Limits of the prototype
 
 - **Network required**: only the distribution's own packages are on the ISO; the ~650 Void packages are downloaded during installation.
 - **Desktop live system untested on real hardware**: CI only boots it in QEMU (virtio GPU, software rendering).
-- **No published repository**: the repository is neither hosted nor signed (it would need an `XBPS_PRIVKEY` CI secret and hosting, for example GitHub Pages). Updates therefore go through `git pull` then `./bootstrap.sh`, not yet through `xbps-install -Su`.
+- **Updates of the system files**: the packages come from the signed repository published in the `repo` release (`.github/workflows/repo.yml`, `DISTRO_REPO_URL`), but the dotfiles and settings still follow `git pull` then `./bootstrap.sh`.
 - **Unused meta-packages**: `bootstrap.sh` still installs the lists one by one. The `fili-*` meta-packages are ready for the day the repository is published.
 - **Repository copy without git history**: to follow updates, clone `DISTRO_GIT` instead.
 - **x86_64 only** for the ISO, and UEFI only for installation, like `install-void.sh`.

@@ -88,7 +88,8 @@ gpu=(-vga none -device virtio-vga-gl -display "gtk,gl=on")
 # virtio-vga-gl: a virtual GPU with 3D (virgl, rendered by the host GPU); niri cannot drive a virtio GPU without 3D
 # ("no allocator available"), FILI_VM_GL=0 tries it anyway. The disk is a virtio
 # disk (/dev/vda in the guest), the network is user-mode NAT (no setup on the host). The QEMU monitor listens on
-# $VM/monitor.sock, to inspect the VM from the host: screendump (capture) and sendkey (typing), e.g. with socat.
+# $VM/monitor.sock, to drive the VM from the host (sendkey, mouse_move, e.g. with socat); with virtio-vga-gl its screendump
+# has no surface: capture inside the guest with `niri msg action screenshot-screen`.
 exec qemu-system-x86_64 "${accel[@]}" -machine q35 -m "$RAM" -smp "$CPUS" \
     -monitor "unix:$VM/monitor.sock,server,nowait" \
     -drive "if=pflash,format=raw,readonly=on,file=$OVMF_DIR/OVMF_CODE.4m.fd" \
