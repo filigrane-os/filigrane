@@ -9,6 +9,7 @@
 # Host tools (mklive.sh does not check them): kmod lzo liblz4 dosfstools e2fsprogs squashfs-tools xorriso
 # SERIAL=1: console and login on the serial port as well, and a probe that reports the desktop session there
 # (boot test in QEMU, CI).
+# XBPS_CACHE=/var/cache/xbps: reuse the package cache of the host (a local build then downloads only what is missing).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -103,5 +104,6 @@ fi
 iso="$OUT/$DISTRO-live-$ISO_KIND-$ARCH-$(date +%Y%m%d).iso"
 # shellcheck disable=SC2086
 (cd "$MK" && ./mklive.sh -a "$ARCH" -r "$REPO" -r "$VOID_REPO" -p "$pkgs" -I "$INC" ${services:+-S "$services"} \
+    ${XBPS_CACHE:+-c "$XBPS_CACHE"} \
     "${postsetup[@]}" -C "$cmdline" -T "$DISTRO_TITLE" -o "$iso")
 echo "ISO: $iso ($(du -h "$iso" | cut -f1))"
