@@ -9,9 +9,9 @@ in large pictures, one page per application, and one page that lists every featu
 
 | Subject | Choice | Why |
 |---|---|---|
-| Repository | `filigrane-os/filigrane-os.github.io`, public, separate from the distribution | Same split as `tornade.github.io`; served at the root of `https://filigrane-os.github.io/` |
+| Repository | `filigrane-os/filigrane-os.github.io`, public, separate from the distribution | Same split as `tornade.github.io`; served at the root of the domain |
 | Deployment | GitHub Actions to GitHub Pages, on every push to `main` | Same workflow as Tornade, see below |
-| Address | `filigrane-os.github.io` first, a domain later (`static/CNAME`) | Nothing waits for a domain |
+| Address | `https://filigraneos.com/` (`static/CNAME`, `baseURL`), DNS records to GitHub Pages; `filigrane-os.github.io` then redirects to it | Domain chosen on 2026-12-13 |
 | Languages | English at `/`, French at `/fr/` | Same Hugo setup as Tornade; Spanish can follow |
 | Styles | Plain CSS through Hugo Pipes, a little vanilla JavaScript, no Node | Tornade uses Tailwind and daisyUI; here ready-made components would fight the design, and the build is shorter |
 | Fonts | Jost and JetBrains Mono, served by the site | No request to a third party |
@@ -45,8 +45,8 @@ logo are Filigrane's (`brand.md`).
 ### Skills to use
 
 1. **`apple-design-web`**, from `s1gmamale1/apple-design-skills`: the only candidate found about apple.com product pages (page
-   formula, scroll scenes, media delivery). Small project (52 stars) and no standard licence detected: read the files before
-   installing, pin the commit, use it as guidance and copy none of its code until the licence is clear.
+   formula, scroll scenes, media delivery). Small project (52 stars), MIT licence. Read and installed at commit
+  `8a3fbea` (2026-12-13), used as guidance: none of its code is copied.
 2. **`frontend-design`**, Anthropic's official one: already on this machine in the marketplace, to be enabled. Keeps the result
    from looking like a template.
 3. **`unslop`**, already installed: the final pass.
@@ -164,5 +164,4 @@ Step 1 comes first on purpose: the look is the risky part, and changing it costs
 
 ## To decide
 
-1. A domain name, or `filigrane-os.github.io` to begin with (default).
-2. Whether the site is announced before an ISO can be downloaded. Default: yes, with `/install/` saying what is tested.
+1. Whether the site is announced before an ISO can be downloaded. Default: yes, with `/install/` saying what is tested.
