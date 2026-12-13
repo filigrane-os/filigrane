@@ -36,6 +36,9 @@ Rectangle {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         smooth: false
+        // Decoded at the screen size: a 12 MP photo at full size slowed the start past the 3 s after which
+        // ~/.local/bin/lock falls back to swaylock
+        sourceSize: Qt.size(surface.width, surface.height)
     }
     // Darkens the wallpaper (no blur: software rendering)
     Rectangle {

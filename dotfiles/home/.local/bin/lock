@@ -1,6 +1,6 @@
 #!/bin/sh
 # Locks the screen: fili-lock (Quickshell, ~/.config/fili-lock: wallpaper, password, keyboard layouts clickable),
-# swaylock as a fallback if fili-lock has not locked within 3 s. Usage: lock [auto]
+# swaylock as a fallback if fili-lock has not locked within 5 s. Usage: lock [auto]
 # In auto mode (inactivity, sleep): no lock if the current Wi-Fi is in
 # ~/.config/lock-trusted (one SSID per line, local file outside the repository). The manual lock always locks.
 run="${XDG_RUNTIME_DIR:-/tmp}"
@@ -29,7 +29,7 @@ if command -v quickshell >/dev/null && [ -f "$HOME/.config/fili-lock/shell.qml" 
     FILI_LOCK_READY="$ready" QML_IMPORT_PATH="$HOME/.local/share/fili-ui/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}" setsid -f sh -c 'echo $$ > "$1/fili-lock.pid"; exec quickshell -p "$HOME/.config/fili-lock" >/dev/null 2>&1' _ "$run"
     # Returns only once the screen is locked (before-sleep of swayidle relies on it)
     i=0
-    while [ ! -s "$ready" ] && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
+    while [ ! -s "$ready" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
     pid=$(cat "$run/fili-lock.pid" 2>/dev/null)
     if [ ! -s "$ready" ]; then
         [ -n "$pid" ] && kill "$pid" 2>/dev/null
