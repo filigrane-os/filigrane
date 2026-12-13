@@ -33,10 +33,12 @@ Found on 2026-12-13 while filming the demo session (`demo/README.md`). In order:
 
 ## 4. About cards and small things seen in the 3:00 film
 
-- **Kit, `FiliAboutCard.qml`**: the line under the name has no width, so a long one leaves the card (Baladeur, Rolodex).
-  Give it the width of the card and wrap it.
-- **Épreuve**: without a document, Escape does not close the About card (nothing has the focus).
-- **Settings**: the About page says "Réglages" in an English session.
+- **Kit, `FiliAboutCard.qml`** (fixed in fili-ui 0.35.1): the line under the name had no width, so a long one left the card
+  (Baladeur, Rolodex). It takes the width of the card and wraps.
+- **Épreuve** (fixed in fili-ui 0.35.1, `FiliDialog.qml`): Escape did not close the About card, because the window has a
+  shortcut on Escape and Qt gives the key to the shortcut first. An open dialog now claims Escape and Enter.
+- Both reach the applications with their next version on that kit.
+- **Settings** (fixed): the About page said "Réglages" in an English session; the name is now translated.
 - **Arrivage**: the release notes open the browser, which is slow and takes the screen on its first start.
 - Local builds show a version such as `v0.2.0-4-g...-dirty` in their card: build from a tag before filming.
 
@@ -44,3 +46,5 @@ Found on 2026-12-13 while filming the demo session (`demo/README.md`). In order:
 
 - `demo/record.sh` ran from end to end; the film lasts 3:00.
 - Music: "arbitrary" by sdacfn, CC0, free for any use: the film can be published with its sound.
+- Sound (fixed): the music is mastered close to the maximum and its peaks passed 0 dB once encoded again, which crackled;
+  `demo/record.sh` lowers it by 5 dB (-14 LUFS).

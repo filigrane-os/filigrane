@@ -1522,11 +1522,11 @@ ShellRoot {
                     "fili-settings bar: background, Quai edge, background, screens, autohide and switch go through fili-bar", JSON.stringify(FiliTheme.ran));
                 FiliSettings.close();
             },
-            // fili-settings About: the card of Réglages (alias), aka fili-settings
+            // fili-settings About: named in the language of the session, aka fili-settings
             () => {
                 FiliSettings.show("about");
                 const d = FiliSettings.loaded;
-                ok(d !== null && d.name === "Réglages" && d.aka === "fili-settings", "fili-settings about: name Réglages, aka fili-settings", d ? d.name : "null");
+                ok(d !== null && d.name === "Settings" && d.aka === "fili-settings", "fili-settings about: name Settings in English, aka fili-settings", d ? d.name : "null");
                 ok(d.rows[0][0] === "Also known as" && d.rows.every(r => r[1] !== ""), "fili-settings about: aka row and no empty value");
                 FiliSettings.close();
             },

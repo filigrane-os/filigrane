@@ -51,6 +51,7 @@ from="$(awk -v s="$(cat "$RUN/film-start")" -v e="$ended" -v d="$(ffprobe -v err
 mkdir -p "$(dirname "$out")"
 # wf-recorder writes BT.601 in the limited range but says "full range": read as it says, the colours are washed out
 colours="setparams=range=tv:colorspace=smpte170m,scale=in_color_matrix=bt601:in_range=tv:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
+# The music is mastered close to the maximum: once encoded again its peaks pass 0 dB and crackle, hence 5 dB less (-14 LUFS)
 ffmpeg -v error -nostdin -y -ss "$from" -i "$raw" -t "$LENGTH" -vf "$colours" -c:v libx264 -preset slow -crf 14 \
-    -af "afade=t=out:st=$((LENGTH - 2)):d=2" -c:a aac -b:a 256k -movflags +faststart "$out"
+    -af "volume=-5dB,afade=t=out:st=$((LENGTH - 2)):d=2" -c:a aac -b:a 256k -movflags +faststart "$out"
 echo "film: $out"; echo "recording: $raw (from $from s)"
