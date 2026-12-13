@@ -21,6 +21,8 @@ group metrics:   cpu bg-cpu rss read write rx tx procs focus own swap threads fd
 machine metrics: cpu mem swap psi-cpu psi-mem psi-mem-full psi-io rx tx battery temp freq locked";
 
 fn main() {
+    // `fili-stats top | head` ends quietly: Rust ignores SIGPIPE, and println! then panics
+    unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
     let args: Vec<String> = env::args().skip(1).collect();
     let rest = args.get(1..).unwrap_or(&[]);
     let code = match args.first().map(String::as_str) {
