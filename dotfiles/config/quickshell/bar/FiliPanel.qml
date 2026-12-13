@@ -88,6 +88,7 @@ Singleton {
     readonly property bool hangVertical: hangEdge === "left" || hangEdge === "right"
     readonly property int hangSize: hang !== "" ? FiliTheme.taskbarThickness : FiliTheme.barThickness
 
+    property double switchedAt: 0
     function toggle(item, name, win) {
         FiliTooltip.hide();
         hang = "";
@@ -96,6 +97,9 @@ Singleton {
             return;
         }
         FiliShell.popupOpened("panel");
+        // Switching from another open panel: the old window loses its focus right after (click on the bar), which must not close the new one
+        if (open)
+            switchedAt = Date.now();
         arg = "";
         anchorX = item.mapToItem(null, item.width / 2, 0).x;
         anchorY = item.mapToItem(null, 0, item.height / 2).y;
@@ -303,6 +307,8 @@ Singleton {
             Window.onActiveChanged: {
                 if (Window.active)
                     held = true;
+                else if (held && Date.now() - panel.switchedAt < 500)
+                    held = false;
                 else if (held)
                     panel.close();
                 if (!Window.active)
