@@ -112,7 +112,8 @@ stop)
         # shellcheck disable=SC2086
         kill -KILL $all 2> /dev/null || true
     fi
-    if [ -f "$DEMO/cage.pid" ]; then kill "$(cat "$DEMO/cage.pid")" 2> /dev/null || true; fi
+    # cage waits for its program when it gets TERM: both are killed
+    if [ -f "$DEMO/cage.pid" ]; then c="$(cat "$DEMO/cage.pid")"; pkill -KILL -P "$c" || true; kill -KILL "$c" 2> /dev/null || true; fi
     rm -f "$DEMO/pid" "$DEMO/cage.pid" ;;
 status) running && echo running || { echo stopped; exit 1; } ;;
 *) sed -n '6,10p' "$0"; exit 2 ;;
