@@ -1,7 +1,7 @@
 # Plan: Sismographe (fili-stats), the resource history of every application
 
 Status: scope accepted on 2026-12-08. P1 (collector) written on 2026-12-13, see « P1 as built »; its 24 h measurement is
-still to do. Next step: P2 (cgroups).
+still to do. P3 (analysis) written the same day, before P2, see « P3 as built ». Next step: P4 (window), then P2 (cgroups).
 
 ## What it is
 
@@ -41,7 +41,42 @@ Where this section and the rest of the plan differ, this section is right.
 - **Wakeups** are the time slices of `schedstat`, all threads, every 10 min.
 - **Measured cost** (2026-12-13, 8 cores, about 400 processes, 10 min with a keyframe and a write): 0.066 % of one CPU and
   3.1 MB of RSS. Slightly above the two ceilings (0.05 %, 3 MB); to be judged on the 24 h measurement.
-- Package versions and `app_id` aliases are left to P3, where they are used.
+- **Network**: the bytes of `tcp_info` are payload only, so the headers are added from the segment counts (66 bytes per IPv4
+  segment, 86 per IPv6 one). Connections closed between two reads are announced by the kernel (multicast groups of
+  `sock_diag`, no root needed) with their final counters; one that was never seen open goes to the last program that
+  talked to the same address (kept in memory only, never written). Over 21 minutes of use about half of the bytes were
+  still `other-traffic`: UDP and QUIC, and short connections to an address never seen before.
+- `app_id` aliases are left to P4, where names are shown.
+
+## P3 as built
+
+P3 came before P2: the rules work on what P1 records, while P2 needs a root hook at login (the session lives in one cgroup
+owned by root) and mostly adds the pressure and the exact memory peak of each application.
+
+- **Commands**: `findings`, `report` (top consumers, change since the period before, findings), `compare APP [VERSION...]`,
+  `release APP` (a README table line), `check`. `--json` for the first three.
+- **Versions**: the collector writes a `version` event when an application or a service starts, read from the xbps package
+  database; `dev` for a program run from the home folder.
+- **`check`** is started by the collector every hour, in a process of its own (the history it reads would stay in the memory
+  of the collector). A *warning* becomes an incident (`fili-incident usage`), at most once a week for the same rule and
+  application (`notified`, next to the data); a *notice* is only listed. Cost on seven days of raw samples (23 MB, more than
+  compaction ever leaves): 0.4 s of CPU, 19 MB.
+- **Rules** (`src/analysis.rs`), on the last 24 h unless said otherwise, « background » = without the focus:
+
+| Rule | Notice | Warning |
+|---|---|---|
+| busy | 10 % of a core for an hour in the background | 80 % for 20 min, still going |
+| locked | 5 % of a core while the screen is locked (30 min at least) | |
+| leak | memory only goes up for 6 h, by 30 % and 100 MiB | by 500 MiB; or open files, threads (by 50 %) |
+| wakeups | 300 per second, application never focused | |
+| writes | 4 GiB in the background | |
+| unusual | background CPU or network twice the median of the days before (4 days at least) and 5 deviations above | |
+| regression | a version against the one before, 4 h each: background CPU +50 %, memory +30 % | |
+| pressure | programs waited 30 min for the CPU, 5 min for memory, 15 min for the disk | |
+
+- **Compacted rows keep the background part** of CPU and writes (`bg_cpu`, `bg_wr`): a 5-minute bucket with 30 s of focus
+  counted as fully in use otherwise, and the days before looked quieter than today.
+- The network per application of a regression, and the automatic weekly report, are left for the window (P4).
 
 ## Cost rules
 
@@ -134,9 +169,9 @@ Qt Quick, kit `Fili.UI`, anatomy of Casier (`app-window.md`), menu shared with t
    started by niri (`spawn-at-startup`), `/proc` + `sock_diag` + interface counters + PSI + machine sensors, storage
    and downsampling, `fili-stats top` and `fili-stats series`. Done when `budget diff` shows it under the
    ceilings after 24 h and `series` returns a day of data.
-2. **P2, cgroups**: `fili-cg`, niri `spawn` lines and runit run scripts, collector reading cgroups when present (falls
+2. **P2, cgroups** (after P3 and P4): `fili-cg`, niri `spawn` lines and runit run scripts, collector reading cgroups when present (falls
    back to `/proc`), PSI and OOM per application.
-3. **P3, analysis**: findings, incidents, weekly report, `release`. Optional eBPF network accounting in a tiny root
+3. **P3, analysis** (written): findings, incidents, report, `release`. Optional eBPF network accounting in a tiny root
    service (UDP and QUIC included: Chrome uses QUIC a lot, which `sock_diag` does not see), off by default.
 4. **P4, window and bar**: the window in its own repository (`filigrane-os/fili-stats`, pinned by `apps/fili-stats/upstream`
    like the other window applications; the collector moves with it), bar sparklines, about card, Lia brief.

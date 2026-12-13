@@ -5,12 +5,13 @@
 //                                             keyframe, every live group follows (otherwise only the ones that changed)
 //   M <cpu_busy> <cpu_total> <mem_kb> <swap_kb> <psi_cpu> <psi_mem> <psi_mem_full> <psi_io> <rx> <tx> <bat_mw>
 //     <temp_c> <freq_mhz> <locked_s>         whole machine (counters are deltas over the sample)
-//   G <kind> <name> <cpu_ticks> <rss_kb> <rd> <wr> <rx> <tx> <procs> <focus_s> [<rss_max_kb>]
+//   G <kind> <name> <cpu_ticks> <rss_kb> <rd> <wr> <rx> <tx> <procs> <focus_s> [<rss_max_kb> <bg_cpu> <bg_wr>]
 //                                             one group; procs 0 = it ended. Not written = no activity, same memory
 //   K <kind> <name> <own_kb> <swap_kb> <threads> <fds> <wake> <gpu_ms>
 //                                             keyframe detail (wake, gpu_ms: deltas since the previous keyframe)
-//   E <unix_s> <event> <detail...>            start, end, sleep, collector
+//   E <unix_s> <event> <detail...>            start, end, sleep, collector, version (<kind>:<name> <version>)
 // Downsampled files have the same lines, one T per bucket, every group written, rss = mean and rss_max = peak.
+// bg_cpu, bg_wr: the part of cpu_ticks and wr of the samples without the focus, lost otherwise in a bucket half in use.
 use crate::procs::GroupId;
 use std::{
     collections::BTreeMap,
@@ -40,6 +41,8 @@ pub struct GroupRow {
     pub procs: u64,
     pub focus_s: u64,
     pub rss_max: u64,
+    pub bg_cpu: u64, // not written in raw samples: all or nothing, from focus_s
+    pub bg_wr: u64,
 }
 
 impl GroupRow {
@@ -153,13 +156,13 @@ pub fn line_m(out: &mut String, m: &Machine) {
     out.push('\n');
 }
 
-pub fn line_g(out: &mut String, g: &GroupId, r: &GroupRow, with_max: bool) {
+pub fn line_g(out: &mut String, g: &GroupId, r: &GroupRow, bucket: bool) {
     out.push_str(&format!(
         "G {} {} {} {} {} {} {} {} {} {}",
         g.kind, g.name, r.cpu, r.rss, r.rd, r.wr, r.rx, r.tx, r.procs, r.focus_s
     ));
-    if with_max {
-        out.push_str(&format!(" {}", r.rss_max));
+    if bucket {
+        out.push_str(&format!(" {} {} {}", r.rss_max, r.bg_cpu, r.bg_wr));
     }
     out.push('\n');
 }
@@ -281,6 +284,7 @@ impl Reader {
                 let (Some(kind), Some(name)) = (w.next(), w.next()) else { return };
                 let v: Vec<u64> = w.map(|x| x.parse().unwrap_or(0)).collect();
                 let g = |i: usize| v.get(i).copied().unwrap_or(0);
+                let bg = |i: usize, all: u64| v.get(i).copied().unwrap_or(if g(7) == 0 { all } else { 0 });
                 let r = GroupRow {
                     cpu: g(0),
                     rss: g(1),
@@ -291,6 +295,8 @@ impl Reader {
                     procs: g(6),
                     focus_s: g(7),
                     rss_max: v.get(8).copied().unwrap_or(g(1)),
+                    bg_cpu: bg(9, g(0)),
+                    bg_wr: bg(10, g(3)),
                 };
                 let id = GroupId { kind: kind.chars().next().unwrap_or('a'), name: name.to_string() };
                 if r.procs == 0 && !matches!(id.kind, 'u' | 'o') {
@@ -427,6 +433,8 @@ pub fn downsample(text: &str, step: u64) -> String {
             a.row.rx += row.rx;
             a.row.tx += row.tx;
             a.row.focus_s += row.focus_s;
+            a.row.bg_cpu += row.bg_cpu;
+            a.row.bg_wr += row.bg_wr;
             a.row.procs = a.row.procs.max(row.procs);
             a.row.rss_max = a.row.rss_max.max(row.rss_max.max(row.rss));
             a.rss_dt += row.rss as u128 * w as u128;
@@ -587,5 +595,27 @@ mod tests {
         assert_eq!(t.groups[&gid("b")].cpu, 1);
         assert_eq!(t.detail[&gid("a")].own, 80);
         assert!(d.contains("E 1030 end a:b"));
+    }
+
+    #[test]
+    fn buckets_keep_the_background_part() {
+        let mut s = String::new();
+        header(&mut s, 100, 0);
+        for (t, focus_s) in [(930, 0), (960, 30)] {
+            line_t(&mut s, t, 30000, false);
+            line_m(&mut s, &Machine::default());
+            line_g(&mut s, &gid("a"), &GroupRow { cpu: 10, wr: 7, procs: 1, focus_s, ..Default::default() }, false);
+        }
+        // Twice: 5-minute buckets are themselves gathered into hourly ones
+        let d = downsample(&downsample(&s, 300), 3600);
+        let mut rows = Vec::new();
+        let mut r = Reader::new();
+        let mut f = |t: &Tick| rows.push(t.groups[&gid("a")]);
+        for l in d.lines() {
+            r.line(l, &mut f, &mut |_| {});
+        }
+        r.finish(&mut f);
+        assert_eq!(rows.len(), 1);
+        assert_eq!((rows[0].cpu, rows[0].bg_cpu, rows[0].wr, rows[0].bg_wr), (20, 10, 14, 7));
     }
 }

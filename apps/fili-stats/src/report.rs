@@ -35,7 +35,7 @@ pub fn json_str(s: &str) -> String {
     o
 }
 
-fn num(v: f64) -> String {
+pub fn num(v: f64) -> String {
     if v.is_finite() { format!("{:.3}", v).trim_end_matches('0').trim_end_matches('.').to_string() } else { "null".into() }
 }
 
@@ -94,7 +94,7 @@ pub struct Totals {
 
 impl Totals {
     // Memory the programs allocated themselves; the resident size when no keyframe saw the group
-    fn own_avg_mib(&self) -> f64 {
+    pub fn own_avg_mib(&self) -> f64 {
         if self.own_n > 0 { self.own_sum as f64 / self.own_n as f64 / 1024.0 } else { self.mem_avg_mib() }
     }
     fn mem_avg_mib(&self) -> f64 {
@@ -264,7 +264,7 @@ pub fn top(args: &[String]) -> i32 {
     0
 }
 
-fn human(s: u64) -> String {
+pub fn human(s: u64) -> String {
     if s >= 86400 {
         format!("{:.1} d", s as f64 / 86400.0)
     } else if s >= 3600 {
