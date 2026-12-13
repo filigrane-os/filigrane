@@ -5,7 +5,7 @@ args = sys.argv[1:]
 def out(o): print(json.dumps(o), flush=True)
 ANSWERS = [
     (("is playing", "this song"), "music|Music for the opening",
-     "You are listening to **Play to Win** by Bensound, in Baladeur.\n\nIt fits the opening well: 1:31, upbeat, no vocals. Three tracks of "
+     "You are listening to **arbitrary** by sdacfn, in Baladeur.\n\nIt fits the opening well: a calm start, then it lifts, no vocals. Three tracks of "
      "your library have the same energy:\n\n1. *Harbour Lights*, The Low Tides\n2. *Signal Red*, Ada Voss\n3. *Keeper's Waltz*, Northern Choir\n\n"
      "I can queue them after this one."),
     (("",), "calendar|Northlight, this week",

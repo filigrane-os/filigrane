@@ -8,7 +8,7 @@
 <p align="center"><em>The OS, discreetly.</em></p>
 
 <p align="center">
-  <img src="docs/img/film.webp" alt="Film of the Filigrane desktop, without sound: the bar and its panels, each application, the settings and the themes" width="860">
+  <img src="docs/img/film.webp" alt="Film of the Filigrane desktop, without sound: the bar and its panels, each application opened from the launcher, the settings and the themes" width="860">
 </p>
 
 **Filigrane** is a light, modern Linux desktop built on Void Linux and the niri compositor, with a Quickshell shell (the *fili-shell*) and a handful of small native apps. The whole machine is described by this git repository, so any x86_64 machine can replay it: a virtual machine, a PC or an Intel Mac.

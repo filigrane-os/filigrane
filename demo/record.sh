@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Films the demo: a fresh session on a full workspace of its own, Cassette records the screen and the sound that comes out,
-# scenario.py plays, then the film is cut to its 1:32. Keep your hands off the mouse and the keyboard meanwhile.
+# scenario.py plays, then the film is cut to its 3:00. Keep your hands off the mouse and the keyboard meanwhile.
 #
 # Usage: record.sh [--keep-home] [--keep-session] [OUT.mp4]      (default: ~/Videos/filigrane-demo.mp4)
 #   --keep-home      do not rebuild the fake data    --keep-session   leave the demo session open at the end
@@ -8,7 +8,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 DEMO="${FILI_DEMO_DIR:-$HOME/.cache/filigrane-demo}"; RUN="$DEMO/run"
-LENGTH=92; home=1; keep=""; out="$HOME/Videos/filigrane-demo.mp4"
+LENGTH=180; home=1; keep=""; out="$HOME/Videos/filigrane-demo.mp4"
 for a in "$@"; do case "$a" in --keep-home) home="" ;; --keep-session) keep=1 ;; -*) sed -n '5,7p' "$0"; exit 2 ;; *) out="$a" ;; esac; done
 die() { echo "record.sh: $*" >&2; exit 1; }
 for c in fili-recorder ffmpeg ffprobe jq niri; do command -v "$c" > /dev/null || die "$c is missing"; done

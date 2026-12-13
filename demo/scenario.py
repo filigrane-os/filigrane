@@ -6,14 +6,14 @@ Usage: scenario.py [--shots DIR] [--from SECONDS] [--to SECONDS]
   --from/--to   play only a part (the steps before --from are skipped: open what they need by hand)
 
 at(T, ...) plans a step at T seconds after the first frame. A step is a shell command, or a pointer line (P.move...).
-An application is started a little before its section (open_app), so that its window slides in on time.
+Every application is opened from the launcher (app), shows its About card, then plays its section; `t` is the running time.
 """
 import argparse, heapq, itertools, json, os, subprocess, sys, threading, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--shots"); ap.add_argument("--from", dest="start", type=float, default=0); ap.add_argument("--to", type=float, default=999)
 opt = ap.parse_args()
-LENGTH = 92                       # 1:32
+LENGTH = 180                      # 3:00, also in record.sh
 _o = next(iter(json.loads(subprocess.check_output(["niri", "msg", "-j", "outputs"])).values()))["logical"]
 W, H = _o["width"], _o["height"]  # logical size of the screen
 HOME = os.path.expanduser("~")
@@ -62,89 +62,145 @@ def panels_off(t):
     at(t, "fili-shell panel close"); glide(t, W / 2, H / 2, 350)
 
 
-def open_app(t, name, args="", lead=.7):
-    at(t - lead, f"exec fili-{name} {args}")
-
-
 def ctl(t, name, *action):
     at(t, f"fili-{name} ctl " + " ".join(action))
 
 
-# 0:00 Baladeur starts the music -----------------------------------------------------------------------------------------
-open_app(.7, "music"); ctl(1.2, "music", "action view-albums"); ctl(1.35, "music", "action play-track 1")
-look(2.6, "01-baladeur"); press_bar(3.4, "music", 700); look(4.6, "02-baladeur-bar")
+def key(t, *args):
+    """Keys for the focused window of the demo session (its own compositor, never the one of the host)."""
+    at(t, "wtype " + " ".join(args))
 
-# 0:05 the fili-bar and its panels ---------------------------------------------------------------------------------------
-t = 5.4
+
+def launch(t, query):
+    """Opens an application as a person does: the launcher, its name, Enter. Its window is there LAUNCH later."""
+    at(t, "exec menu apps"); glide(t, W / 2, H * .72, 500)
+    key(t + .6, f"-d 45 '{query}'"); look(t + 1.25, f"{int(t):03d}-launch-{query}"); key(t + 1.35, "-k Return")
+
+
+LAUNCH = 2.1
+
+
+def app(t, name, query, about=True, leave=None, click_away=False):
+    """The launcher, the window, its About card. Returns the time when the section of the application can start.
+    `leave`: the application shown before, closed behind the launcher. `click_away`: its card has no focus, Escape does nothing."""
+    launch(t, query)
+    if leave: ctl(t + .55, leave, "action close")
+    t += LAUNCH
+    if about:
+        ctl(t + .35, name, "action about"); look(t + 1.6, f"{int(t):03d}-about-{name}"); 
+        if click_away: glide(t + 1.6, W / 2 + 157, H / 2 - 215, 400); at(t + 2.1, point("click"))
+        else: key(t + 2.1, "-k Escape")
+        t += 2.4
+    return t
+
+
+def album(title):
+    return f"""$(sqlite3 ~/.config/tornade/library.db "select id from albums where title='{title}'")"""
+
+
+# Baladeur starts the music -----------------------------------------------------------------------------------------
+t = app(.5, "music", "Baladeur", about=False)
+ctl(t + .3, "music", "action view-albums"); ctl(t + .5, "music", "action play-track 1"); look(t + 1.6, "002-baladeur")
+ctl(t + 1.9, "music", "action about"); look(t + 3.2, "004-about-music"); key(t + 3.8, "-k Escape")
+at(t + 4.3, "fili-music ctl action open-album " + album("Harbour Lights")); look(t + 5.4, "007-baladeur-album")
+ctl(t + 6, "music", "action view-tracks"); look(t + 7, "008-baladeur-tracks")
+ctl(t + 7.5, "music", "action view-albums"); press_bar(t + 8, "music", 600); look(t + 9, "010-baladeur-bar"); t += 9.7
+
+# the fili-bar and its panels ---------------------------------------------------------------------------------------
 for item in ("sound", "bluetooth", "wifi", "bell", "battery", "clock"):
     if item == "clock": at(t - .3, "fili-shell panel close")     # the calendar is not a panel: it would close with the previous one
-    press_bar(t, item, 350); look(t + .85, f"03-{item}"); t += 1.35
-press_bar(13.3, "clock", 50)     # the calendar is pinned by a click: a second one closes it
-panels_off(13.6)
-at(13.8, "exec menu apps"); look(14.9, "04-launcher"); at(15.6, "fili-shell launcher close")
+    press_bar(t, item, 350); look(t + .85, f"012-{item}"); t += 1.3
+press_bar(t - .1, "clock", 50)   # the calendar is pinned by a click: a second one closes it
+panels_off(t + .1); t += .5
 
-# 0:16 Casier ------------------------------------------------------------------------------------------------------------
-open_app(16.2, "file", f"'{N}'"); glide(16.2, 800, 420, 500)
-ctl(16.9, "file", "action view-icons"); look(17.8, "05-casier"); ctl(18, "file", "action split-right")
-ctl(18.5, "file", f"goto '{D}'"); ctl(18.8, "file", "action view-list"); look(19.5, "06-casier-panes")
-ctl(19.7, "file", f"goto '{HOME}/Pictures'"); ctl(20, "file", "action view-columns"); ctl(20.2, "file", "action toggle-preview"); look(21, "07-casier-columns")
+# Casier: icons, two panes, columns ---------------------------------------------------------------------------------
+t = app(t, "file", "Casier")
+ctl(t, "file", f"goto '{N}'"); ctl(t + .3, "file", "action view-icons"); look(t + 1.4, "024-casier")
+ctl(t + 1.8, "file", "action quick-look"); look(t + 3, "025-casier-quick-look"); key(t + 3.5, "-k space")
+ctl(t + 4, "file", "action split-right"); ctl(t + 4.5, "file", f"goto '{D}'"); ctl(t + 4.8, "file", "action view-list"); look(t + 6, "026-casier-panes")
+ctl(t + 6.6, "file", "action close-pane"); ctl(t + 6.9, "file", "action view-columns"); ctl(t + 7.1, "file", "action toggle-preview")
+ctl(t + 7.5, "file", f"reveal '{N}/Golden hour.jpg'"); look(t + 8.8, "029-casier-columns"); t += 9.3
 
-# 0:21 Épreuve -----------------------------------------------------------------------------------------------------------
-open_app(19, "preview", f"'{D}/Northlight brochure.pdf'", 0); at(21.5, "niri msg action focus-column-right")   # opens unfocused (niri.kdl)
-ctl(20.4, "preview", "action layout-two"); ctl(21.1, "preview", "action zoom-fit-page"); ctl(22, "preview", "action zoom-fit-page"); look(23, "08-epreuve")
-ctl(23.6, "preview", "action markup"); look(24.6, "09-epreuve-markup")
-ctl(24.7, "preview", f"open '{N}/Golden hour.jpg'"); ctl(25.1, "preview", "action inspector"); look(25.8, "10-epreuve-image")
+# Épreuve: a PDF, its annotations, a picture ------------------------------------------------------------------------
+t = app(t, "preview", "Epreuve", click_away=True)
+ctl(t, "preview", f"open '{D}/Northlight brochure.pdf'"); ctl(t + .5, "preview", "action layout-two")
+ctl(t + .9, "preview", "action zoom-fit-page")     # once: each zoom draws the pages again, about 2 s
+look(t + 3.3, "038-epreuve"); ctl(t + 4, "preview", "action next-page"); ctl(t + 4.5, "preview", "action markup"); look(t + 5.4, "040-epreuve-markup")
+ctl(t + 5.8, "preview", f"open '{N}/Golden hour.jpg'"); ctl(t + 6.3, "preview", "action inspector"); look(t + 7.4, "042-epreuve-image"); t += 8
 
-# 0:26 Cinema ------------------------------------------------------------------------------------------------------------
-open_app(26.2, "video", f"'{HOME}/Videos/Northlight - short film.mp4'"); ctl(27, "video", "action mute"); ctl(27.2, "video", "action seek-forward"); look(28.6, "11-cinema")
+# Cinema ------------------------------------------------------------------------------------------------------------
+t = app(t, "video", "Cinema", leave="preview")
+at(t, f"""fili-video ctl open '["{HOME}/Videos/Northlight - short film.mp4"]'"""); ctl(t + .4, "video", "action mute"); glide(t + .3, W / 2 + 60, H * .6, 500)
+ctl(t + 1.8, "video", "action seek-forward"); look(t + 2.4, "049-cinema"); ctl(t + 3.2, "video", "action seek-forward"); look(t + 3.9, "050-cinema"); t += 4.3
 
-# 0:30 Facteur -----------------------------------------------------------------------------------------------------------
-press_bar(30, "mail", 500); look(30.9, "12-mail-bar"); glide(31, W / 2, H / 2, 400)
-ctl(32, "mail", "action next-message"); look(33, "13-facteur"); ctl(33.4, "mail", "action next-message"); ctl(34.2, "mail", "action reply"); look(35, "14-facteur-reply")
+# Facteur -----------------------------------------------------------------------------------------------------------
+t = app(t, "mail", "Facteur", leave="video")
+ctl(t, "mail", "action next-message"); look(t + 1, "058-facteur"); ctl(t + 1.5, "mail", "action next-message"); look(t + 2.4, "059-facteur-next"); ctl(t + 2.9, "mail", "action reply"); look(t + 4, "061-facteur-reply"); key(t + 4, "-d 35 'Perfect, see you on Friday.'"); look(t + 5.4, "062-facteur-typed"); t += 6
 
-# 0:35 Conversations -----------------------------------------------------------------------------------------------------
-open_app(35.6, "im"); ctl(36.3, "im", "action next-conversation"); look(37.2, "15-conversations")
-at(37.3, """echo '{"chat":"studio","sender":"noah","text":"The doors open at 18:30. See you all there!"}' > ~/.local/share/demo/incoming-whatsapp""")
-look(38.4, "16-conversations-live"); at(38.6, "fili-shell notification dismiss-all"); press_bar(39, "messages", 500); look(39.8, "17-messages-bar"); panels_off(40.2)
+# Conversations -----------------------------------------------------------------------------------------------------
+t = app(t, "im", "Conversations")
+ctl(t, "im", "action next-conversation"); look(t + .9, "068-conversations")
+at(t + 1.1, """echo '{"chat":"studio","sender":"noah","text":"The doors open at 18:30. See you all there!"}' > ~/.local/share/demo/incoming-whatsapp""")
+look(t + 2.3, "070-conversations-live"); at(t + 2.8, "fili-shell notification dismiss-all"); press_bar(t + 3.2, "messages", 450); look(t + 4.1, "072-messages-bar"); at(t + 4.5, "fili-shell panel close"); t += 4.6
 
-# 0:40 Agenda, Rolodex ---------------------------------------------------------------------------------------------------
-open_app(40.6, "cal"); look(41.5, "18-agenda"); ctl(41.9, "cal", "action view-month"); look(42.7, "19-agenda-month"); ctl(43.2, "cal", "action view-list"); look(43.8, "20-agenda-list"); ctl(44, "cal", "action view-week")
-open_app(44.5, "contact"); ctl(45.2, "contact", "action next-person"); ctl(45.6, "contact", "action next-person"); look(46.1, "21-rolodex"); ctl(46.4, "contact", "action next-person"); ctl(46.8, "contact", "action next-person"); look(47.3, "22-rolodex-next")
+# Agenda ------------------------------------------------------------------------------------------------------------
+t = app(t, "cal", "Agenda", leave="im")
+look(t + .5, "078-agenda"); ctl(t + 1.1, "cal", "action view-month"); look(t + 2.1, "079-agenda-month"); ctl(t + 2.5, "cal", "action view-year"); look(t + 3.3, "080-agenda-year"); ctl(t + 3.7, "cal", "action view-week"); t += 4.3
 
-# 0:47 Carnet ------------------------------------------------------------------------------------------------------------
-open_app(47.7, "notes", f"'{HOME}/Notes/Northlight/Northlight.md'"); look(49, "23-carnet"); glide(49.2, 71, 549, 500); at(49.8, point("click")); look(50.6, "24-carnet-table")
+# Rolodex -----------------------------------------------------------------------------------------------------------
+t = app(t, "contact", "Rolodex")
+ctl(t, "contact", "action next-person"); ctl(t + .6, "contact", "action next-person"); look(t + 1.1, "087-rolodex"); ctl(t + 1.4, "contact", "action next-person"); ctl(t + 2.2, "contact", "action next-person"); ctl(t + 2.8, "contact", "action next-person"); look(t + 3.4, "088-rolodex-next"); t += 4
 
+# Carnet ------------------------------------------------------------------------------------------------------------
+t = app(t, "notes", "Carnet", leave="contact")
+ctl(t, "notes", f"open '{HOME}/Notes/Northlight/Northlight.md'"); look(t + 1.6, "095-carnet"); glide(t + 1.6, 71, 549, 400); at(t + 2.2, point("click")); look(t + 3.3, "097-carnet-table"); t += 4.1
+
+# Aéroport: what each pane runs is read from a list -----------------------------------------------------------------
 SHELLS = ["git log --graph --oneline --all --color | head -24", "make check", "htop"]
-at(50, "printf '%s\\n' " + " ".join(f"'{c}'" for c in SHELLS) + " > ~/.local/share/demo/shells")
-# 0:51 Aéroport, Aiguillage ----------------------------------------------------------------------------------------------
-open_app(51.6, "term", "--new", .6); ctl(52.6, "term", "action split-right"); ctl(53.6, "term", "action split-down"); look(55.3, "25-aeroport")
-open_app(56, "branch"); look(57, "26-aiguillage"); ctl(57.2, "branch", "action next-branch"); ctl(57.6, "branch", "action run-tests"); look(58.7, "27-aiguillage-tests")
+at(t, "printf '%s\\n' " + " ".join(f"'{c}'" for c in SHELLS) + " > ~/.local/share/demo/shells")
+t = app(t, "term", "Aeroport")
+ctl(t, "term", "action split-right"); ctl(t + 1, "term", "action split-down"); look(t + 2.6, "104-aeroport"); t += 3.5
 
-# 0:59 Cassette, Arrivage ------------------------------------------------------------------------------------------------
-open_app(59.2, "recorder"); ctl(60, "recorder", "action next"); look(60.6, "28-cassette"); ctl(60.8, "recorder", "action mode-record"); look(61.8, "29-cassette-record")
-press_bar(62.2, "updates", 500); look(63, "30-updates-bar"); panels_off(63.3); open_app(63.7, "update"); ctl(64.4, "update", "action next"); look(65, "31-arrivage")
+# Aiguillage --------------------------------------------------------------------------------------------------------
+t = app(t, "branch", "Aiguillage", leave="file")
+ctl(t, "branch", "action next-branch"); ctl(t + .7, "branch", "action run-tests"); look(t + 2.2, "111-aiguillage-tests"); t += 3
 
-# 0:65 Lia ---------------------------------------------------------------------------------------------------------------
-press_bar(65.6, "agent", 450); at(66.1, "fili-shell panel close; fili-ai ask 'What is planned for Northlight this week?'"); look(69.6, "32-lia"); at(70.4, "fili-ai hide")
+# Cassette ----------------------------------------------------------------------------------------------------------
+t = app(t, "recorder", "Cassette")
+ctl(t, "recorder", "action next"); look(t + .7, "118-cassette"); ctl(t + 1, "recorder", "action mode-record"); look(t + 2, "119-cassette-record"); t += 2.5
 
-# 0:71 Settings ----------------------------------------------------------------------------------------------------------
+# Sismographe -------------------------------------------------------------------------------------------------------
+t = app(t, "stats", "Sismographe", leave="recorder")
+ctl(t - .1, "stats", "action day"); look(t + .8, "125-sismographe"); ctl(t + 1.2, "stats", "action applications"); look(t + 2, "126-sismographe-apps"); ctl(t + 2.5, "stats", "action network"); look(t + 3.2, "127-sismographe-network")
+ctl(t + 3.5, "stats", "action week"); ctl(t + 3.6, "stats", "action overview"); look(t + 4.4, "128-sismographe-week"); t += 4.8
+
+# Arrivage ----------------------------------------------------------------------------------------------------------
+t = app(t, "update", "Arrivage")
+ctl(t, "update", "action next"); look(t + .8, "135-arrivage"); ctl(t + 1, "update", "action next"); t += 2
+
+# Lia ---------------------------------------------------------------------------------------------------------------
+launch(t, "Lia"); ctl(t + .55, "update", "action close"); t += LAUNCH + .2
+at(t + .3, "fili-ai ctl action about"); look(t + 1.4, "141-about-ai"); key(t + 1.9, "-k Escape"); t += 2.2
+at(t, "fili-ai ask 'What is planned for Northlight this week?'"); look(t + 4.2, "145-lia"); at(t + 5.2, "fili-ai hide"); t += 5.3
+
+# Settings ----------------------------------------------------------------------------------------------------------
 # The pages are clicked in the list of the window, which the compositor centres
 PAGES = ["display", "workspaces", "appearance", "wallpaper", "notifications", "language", "region", "defaults", "assistant", "power", "lock", "login",
          "firewall", "bar", "quai", "files", "term", "about"]
-at(70.7, "fili-shell settings display"); look(71.3, "33-settings-display"); t = 71.5
+at(t, "fili-shell settings display"); look(t + .7, "147-settings-display"); t += .9
 for page in ("wallpaper", "workspaces", "notifications", "language", "assistant", "power", "firewall", "bar", "quai", "about", "appearance"):
-    glide(t - .3, W / 2 - 274, H / 2 - 254 + 28 * PAGES.index(page), 250); at(t, point("click")); look(t + .42, f"33-settings-{page}"); t += .72
-at(79.5, "fili-shell settings"); glide(79.6, W / 2, H - 120, 500)
+    glide(t - .3, W / 2 - 274, H / 2 - 254 + 28 * PAGES.index(page), 250); at(t, point("click")); look(t + .5, f"148-settings-{page}"); t += .8
+at(t, "fili-shell settings"); glide(t + .1, W / 2, H - 120, 500)
 
-# 1:20 the themes, sliding from application to application ---------------------------------------------------------------
-at(79.6, "niri msg action focus-column-first")
-t = 80.2
-LOOKS = ["use luxe", None, "light", None, "use graphite", None, "dark", None, "use contraste", None, "light", None, "use filigrane; fili-theme dark"]
+# the themes, sliding from application to application ---------------------------------------------------------------
+at(t + .1, "niri msg action focus-column-first")
+SLIDE = max(.7, (LENGTH - 3.6 - t - .8) / 14); t += .8; print(f"themes at {t:.1f}, {SLIDE:.2f} s each", flush=True)
+LOOKS = ["use luxe", None, "light", None, "use graphite", None, "dark", None, "use contraste", None, "light", None, "use filigrane; fili-theme dark", None]
 for i, l in enumerate(LOOKS):
     if l: at(t, f"fili-theme {l}")
-    if i: at(t - .05, "niri msg action focus-column-right")
-    look(t + .62, f"34-theme-{i:02d}"); t += .72
-at(89.8, "niri msg action open-overview"); look(90.9, "35-overview")
+    if i: at(t - .05, "niri msg action focus-column-" + ("right" if i % 12 < 7 else "left"))
+    look(t + SLIDE - .1, f"160-theme-{i:02d}"); t += SLIDE
+at(t, "niri msg action open-overview"); look(t + 1.3, "175-overview")
 at(LENGTH, "true")
 
 # ------------------------------------------------------------------------------------------------------------------------

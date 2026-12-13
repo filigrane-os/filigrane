@@ -1,5 +1,5 @@
-"""Baladeur: the film's music (Bensound, read from the user's Downloads, never committed) and a silent library of invented records."""
-import os, subprocess
+"""Baladeur: the film's music (CC0, downloaded once and kept out of the repository) and a silent library of invented records."""
+import os, subprocess, urllib.request
 from pathlib import Path
 import art
 
@@ -12,10 +12,24 @@ ALBUMS = [("Harbour Lights", "The Low Tides", "Indie", "arcs", "#1f2a44", "#e9b8
     ("Salt and Cedar", "Ines Alma", "Folk", "waves", "#dfe3d6", "#54735f", "#2c3d33", ["Salt and Cedar", "The Orchard Gate", "Stone Boats"]),
     ("Glass Weather", "Polar Days", "Electronic", "arcs", "#dcebf0", "#3b7c98", "#1d3f4e", ["Glass Weather", "Cold Front", "Clear Spell"])]
 
+# "arbitrary" by sdacfn, CC0 1.0: https://opengameart.org/content/arbitrary
+MUSIC, TITLE, ARTIST = "https://opengameart.org/sites/default/files/arbitrary_2.mp3", "arbitrary", "sdacfn"
+
+def music(home):
+    """The file to play, its title and its artist: FILI_DEMO_MUSIC (read in its tags), or the track above."""
+    if own := os.environ.get("FILI_DEMO_MUSIC"):
+        tag = lambda k: subprocess.run(["ffprobe", "-v", "error", "-show_entries", f"format_tags={k}", "-of", "csv=p=0", own], check=True, capture_output=True, text=True).stdout.strip()
+        return Path(own), tag("title") or Path(own).stem, tag("artist") or "Unknown Artist"
+    kept = home.parent / "music.mp3"
+    if not kept.exists():
+        part = kept.with_suffix(".part")
+        urllib.request.urlretrieve(MUSIC, part); part.rename(kept)
+    return kept, TITLE, ARTIST
+
 def build(home, root, IN):
-    src = Path(os.environ.get("FILI_DEMO_MUSIC", Path.home() / "Downloads/bensound-playtowin.mp3")); tmp = home / ".local/share/demo/covers"; procs = []
-    art.render(art.cover("sun", "#16213a", "#f2b544", "#fff", "Play to Win", "Bensound"), tmp / "0.jpg")
-    jobs = [(src, tmp / "0.jpg", home / "Music/Bensound/Play to Win.mp3", dict(title="Play to Win", artist="Bensound", album="Play to Win", genre="Electronic", track="1", date="2024"), None)]
+    src, title, artist = music(home); tmp = home / ".local/share/demo/covers"; film = home / "Music/film.mp3"
+    art.render(art.cover("sun", "#16213a", "#f2b544", "#fff", title, artist), tmp / "0.jpg")
+    jobs = [(src, tmp / "0.jpg", film, dict(title=title, artist=artist, album=title, genre="Electronic", track="1", date="2026"), None)]
     for i, (album, artist, genre, kind, a, b, ink, tracks) in enumerate(ALBUMS, 1):
         art.render(art.cover(kind, a, b, ink, album, artist), tmp / f"{i}.jpg")
         for n, t in enumerate(tracks, 1):
@@ -26,5 +40,5 @@ def build(home, root, IN):
         code = ["-c:a", "copy"] if s else ["-c:a", "libmp3lame", "-b:a", "64k"]
         subprocess.run(["ffmpeg", "-v", "error", "-y", *inp, "-i", str(cov), "-map", "0:a", "-map", "1:v", *code, "-c:v", "copy", "-id3v2_version", "3", "-map_metadata", "-1", "-disposition:v", "attached_pic", *sum((["-metadata", f"{k}={v}"] for k, v in tags.items()), []), str(out)], check=True)
     # setup.sh runs this once the library has been read: each record gets its cover
-    sql = [("Play to Win", 0)] + [(a[0], i) for i, a in enumerate(ALBUMS, 1)]
+    sql = [(title, 0)] + [(a[0], i) for i, a in enumerate(ALBUMS, 1)]
     (home / ".local/share/demo/covers.sql").write_text("".join("UPDATE albums SET artwork_path='%s/.local/share/demo/covers/%d.jpg' WHERE title='%s';\n" % (IN, i, t.replace("'", "''")) for t, i in sql))

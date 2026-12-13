@@ -18,6 +18,26 @@ RUN="$DEMO/run"                   # the demo one, on the host
 die() { echo "demo: $*" >&2; exit 1; }
 running() { [ -f "$DEMO/pid" ] && kill -0 "$(cat "$DEMO/pid")" 2>/dev/null; }
 
+power() {
+    local b="$DEMO/power/BAT0" k v
+    mkdir -p "$b" "$DEMO/power/ADP1"; echo 0 > "$DEMO/power/ADP1/online"; echo Mains > "$DEMO/power/ADP1/type"
+    while read -r k v; do
+        echo "$v" > "$b/$k"; echo "POWER_SUPPLY_${k^^}=$v"
+    done > "$b/uevent" <<< "type Battery
+status Discharging
+present 1
+technology Li-ion
+cycle_count 120
+voltage_min_design 11440000
+voltage_now 11900000
+current_now 700000
+current_avg 700000
+charge_full_design 5088000
+charge_full 4900000
+charge_now 4116000
+capacity 84"
+}
+
 inside() {
     local kit apps args=()
     kit="$(readlink -f "$HOME/.local/share/fili-ui")"
@@ -40,8 +60,12 @@ inside() {
     # Stand-ins at the place of the real programs
     for p in whatsapp gmessages; do [ -e "/usr/bin/fili-im-$p" ] && args+=(--ro-bind "$ROOT/demo/services/im-connector" "/usr/bin/fili-im-$p"); done
     args+=(--ro-bind "$ROOT/demo/bin/xbps-install" /usr/bin/xbps-install)
+    # A quiet battery: the real one would show its level and raise its alerts in the film
+    power; args+=(--ro-bind "$DEMO/power" /sys/class/power_supply)
     # An application built from a working copy: link its binary in $DEMO/apps, it replaces the installed one
-    for p in "$DEMO"/apps/*; do [ -x "$p" ] && [ -x "/usr/bin/${p##*/}" ] && args+=(--ro-bind "$(readlink -f "$p")" "/usr/bin/${p##*/}"); done
+    for p in "$DEMO"/apps/*; do for d in /usr/bin /usr/local/bin; do
+        [ -x "$p" ] && [ -x "$d/${p##*/}" ] && args+=(--ro-bind "$(readlink -f "$p")" "$d/${p##*/}")
+    done; done
     [ -f "$ROOT/.user-layer" ] && { echo none > "$DEMO/user-layer"; args+=(--ro-bind "$DEMO/user-layer" "$IN/.filigrane/.user-layer"); }
     # Sound and the host compositor: the only two things shared with the real session
     for s in pipewire-0 pipewire-0-manager pulse/native; do

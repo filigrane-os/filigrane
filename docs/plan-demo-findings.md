@@ -31,15 +31,16 @@ Found on 2026-12-13 while filming the demo session (`demo/README.md`). In order:
 - **Fix, shell**: 29 instances come from one watcher per file; see whether the 24 `watchChanges` can share a few.
 - **Fix, kit**: when the watcher cannot be created, write it to the journal of the application.
 
-## 4. `demo/record.sh`: not run from end to end
+## 4. About cards and small things seen in the 3:00 film
 
-- The final cut was made by hand after an error now fixed in the script. Run it once in full, and after step 1.
-- For the next take: plug the computer in (the bar shows 83 % on battery), name the sound output of the demo (Cassette
-  shows the one of the machine), show the six pages of Settings left out if time allows.
+- **Kit, `FiliAboutCard.qml`**: the line under the name has no width, so a long one leaves the card (Baladeur, Rolodex).
+  Give it the width of the card and wrap it.
+- **Épreuve**: without a document, Escape does not close the About card (nothing has the focus).
+- **Settings**: the About page says "Réglages" in an English session.
+- **Arrivage**: the release notes open the browser, which is slow and takes the screen on its first start.
+- Local builds show a version such as `v0.2.0-4-g...-dirty` in their card: build from a tag before filming.
 
-## 5. Music of the film
+## 5. Film: done
 
-- The film uses "Play to Win" by Bensound. Before publishing it **with sound**: find the page of the track, check that it is
-  in the free section, keep the attribution text of the download (one text per video), or buy the licence of the track.
-- Until then the README shows the film without sound (`docs/img/film.webp`).
-- Alternative without any condition: a CC0 track, set with `FILI_DEMO_MUSIC`, and a new take.
+- `demo/record.sh` ran from end to end; the film lasts 3:00.
+- Music: "arbitrary" by sdacfn, CC0, free for any use: the film can be published with its sound.
