@@ -18,7 +18,8 @@ Singleton {
     property string kind: "volume"
     property int level: 0
     property bool muted: false
-    readonly property bool open: hide.running
+    // Own flag, not hide.running: Timer.restart() flips running off and on, which made the window blink
+    property bool open: false
     property var queue: []
 
     // Shell command of an action: changes the level, then prints "KIND PERCENT MUTED" (MUTED = 0|1)
@@ -62,6 +63,7 @@ Singleton {
         kind = m[1];
         level = Math.max(0, Math.min(100, parseInt(m[2])));
         muted = m[3] === "1";
+        open = true;
         hide.restart();
     }
 
@@ -73,6 +75,7 @@ Singleton {
     Timer {
         id: hide
         interval: 1400
+        onTriggered: osd.open = false
     }
 
     // Glyph of the shown kind (Material Design icons of the Nerd Font)
