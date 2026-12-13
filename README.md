@@ -119,14 +119,14 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 | Casier | 1.30.0 | ~185 MB | 115-135 MB | ~70 MB | < 1 % | column view; optional resident mode |
 | Agenda | 0.7.1 | ~100 MB | 71 MB | 64 MB | < 0.1 % | offscreen, empty profile; the bar runs `fili-cal tick` once a minute |
 | Carnet | 0.9.0 | ~97 MB | 53 MB | 47 MB | none measurable | offscreen, one text note; media playback not measured |
-| Épreuve | 1.9.0 | ~90 MB | 61 MB | 54 MB | none | offscreen, no document |
+| Épreuve | 1.9.2 | ~92 MB | 43 MB | 35 MB | none | offscreen, no document |
 | Facteur | 1.20.0 | ~231 MB | | 101 MB | 0.4 % | a message with two attachments open; plus its daemon |
 | Aéroport | 3.17.0 | ~71 MB | 33 MB | | ~0.1 % | offscreen, one tab; session daemon not included |
 | Conversations | 0.13.0 | ~211 MB | ~108 MB | 83 MB | close to none (under 1 s of CPU to open) | daemon and two connectors (~62 MB) stay resident for notifications |
 | Cassette | 0.10.0 | ~153 MB | 59 MB | 41 MB | ~0.2 % | on screen (OpenGL), not recording; 110 MB PSS and ~3 % while watching a 720p video |
 | Cinema | 0.6.0 | ~106 MB | 59 MB | 47 MB | none measurable | offscreen, no video |
-| Baladeur | 0.8.0 | ~88 MB | 59 MB | 52 MB | none measurable | offscreen, not playing |
-| Rolodex | 0.2.0 | ~80 MB | 50 MB | 44 MB | < 0.1 % | offscreen, empty profile |
+| Baladeur | 0.9.2 | ~91 MB | 47 MB | 43 MB | none measurable | offscreen, not playing |
+| Rolodex | 0.2.2 | ~82 MB | 35 MB | 28 MB | < 0.1 % | offscreen, empty profile |
 | Lia | 0.6.0 | ~161 MB | ~68 MB | 50 MB | < 1 % | drawer open; its daemon ~1 MB |
 | Aiguillage | | | | | | not measured yet |
 | Sismographe | 0.1.0 | ~91 MB | | 40 MB | none measurable | offscreen; its collector stays resident: ~3 MB, 0.05 % of a core |
