@@ -89,6 +89,13 @@ Singleton {
     readonly property int hangSize: hang !== "" ? FiliTheme.taskbarThickness : FiliTheme.barThickness
 
     property double switchedAt: 0
+    // True for a moment while the window is mapped again (switch from one panel to another)
+    property bool remap: false
+    Timer {
+        id: remapTimer
+        interval: 40
+        onTriggered: panel.remap = false
+    }
     function toggle(item, name, win) {
         FiliTooltip.hide();
         hang = "";
@@ -97,9 +104,14 @@ Singleton {
             return;
         }
         FiliShell.popupOpened("panel");
-        // Switching from another open panel: the old window loses its focus right after (click on the bar), which must not close the new one
-        if (open)
+        // Switching from another open panel: the click on the bar takes the focus from the old window, and that loss must
+        // not close the new view. The window is mapped again so that the new view starts with the focus, as when opening
+        // (otherwise a click elsewhere would not be noticed any more).
+        if (open) {
             switchedAt = Date.now();
+            remap = true;
+            remapTimer.restart();
+        }
         arg = "";
         anchorX = item.mapToItem(null, item.width / 2, 0).x;
         anchorY = item.mapToItem(null, 0, item.height / 2).y;
@@ -254,14 +266,6 @@ Singleton {
             panel.screensChanged();
         }
     }
-    // After a switch from another panel the window got no focus to lose: another window being focused closes it
-    Connections {
-        target: Niri
-        function onFocusedIdChanged() {
-            if (panel.open && Date.now() - panel.switchedAt > 500)
-                panel.close();
-        }
-    }
     Connections {
         target: FiliShell
         function onPopupOpened(who) {
@@ -274,7 +278,7 @@ Singleton {
     // Click elsewhere: niri gives the focus to another window, this one loses its own and the panel closes.
     PanelWindow {
         id: win
-        visible: panel.open && !FiliTheme.testing
+        visible: panel.open && !panel.remap && !FiliTheme.testing
         screen: panel.screen
         // Beside the bar: under it (top), above it (bottom), or next to the clicked item (left, right)
         anchors {
