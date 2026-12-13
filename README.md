@@ -1,9 +1,5 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/filigrane-empile-sombre.svg">
-    <img src="brand/filigrane-empile-clair.svg" alt="Filigrane" width="420">
-  </picture>
-</p>
+https://github.com/user-attachments/assets/0bea72e3-b602-4c35-a0ef-6e2396f19c00
+
 
 <p align="center"><em>The OS, discreetly.</em></p>
 
