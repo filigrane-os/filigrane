@@ -1,7 +1,7 @@
 # Plan: Sismographe (fili-stats), the resource history of every application
 
 Status: scope accepted on 2026-12-08. P1 (collector) written on 2026-12-13, see « P1 as built »; its 24 h measurement is
-still to do. P3 (analysis) written the same day, before P2, see « P3 as built ». Next step: P4 (window), then P2 (cgroups).
+still to do. P3 (analysis) written the same day, before P2, see « P3 as built ». P2 became a network counter in the kernel (0.2.0).
 
 ## What it is
 
@@ -20,7 +20,7 @@ The first rule is that measuring costs nothing visible: the OS must stay out of 
 | TCP bytes per process through netlink `sock_diag`, no privilege | `apps/bar-stats/src/traffic.rs` | network per application (P1) |
 | OOM kills read from socklog, turned into incidents | `apps/bar-stats/src/oom.rs` | events on the graphs |
 | Incidents, events, `ctl` catalogue, context | `docs/api.md` | output of the analysis, queries by Lia or scripts |
-| Kernel: `PSI`, `TASKSTATS`, `TASK_IO_ACCOUNTING`, `BPF_SYSCALL`, `CGROUP_BPF` | running kernel | P2 and P3 |
+| Kernel: `PSI`, `TASKSTATS`, `TASK_IO_ACCOUNTING`, `BPF_SYSCALL`, `CGROUP_BPF` | running kernel | network counter |
 
 ## P1 as built
 
@@ -82,7 +82,7 @@ owned by root) and mostly adds the pressure and the exact memory peak of each ap
 
 1. **Cumulative counters, not snapshots.** CPU time, bytes read and written, network bytes are totals in the kernel:
    one sample every 30 s loses nothing between two samples, the collector stores the difference. A process that ends
-   between two samples is caught through the `cutime`/`cstime` of its parent (P1) or exactly by its cgroup (P2).
+   between two samples is caught through the `cutime`/`cstime` of its parent.
 2. **Adaptive rate.** 30 s by default, 5 s while the window is open (it asks through a control file), no sample while
    the machine is suspended; memory every 30 s from `statm` (cheap), details at most every 10 min.
    File descriptors and threads every 10 min.
@@ -103,23 +103,23 @@ owned by root) and mostly adds the pressure and the exact memory peak of each ap
   terminals (counted under the terminal, with the command as detail). Chrome, Electron and their helpers collapse into
   one entry. The `app_id` of niri windows (`niri msg -j windows`, read on change only) gives the displayed name and the
   alias (`fili-file` = Casier).
-- P2, cgroups v2: each application started by niri or the launcher and each runit service runs in its own cgroup
-  (`fili-cg run <name> -- cmd`, a few lines in the run scripts and the `spawn` lines). The kernel then keeps exact
-  accounting, short processes included, and the collector reads a handful of files per application.
+- Cgroups were planned (P2) and dropped: for services they would only add the disk writes of root, and that needs the memory
+  controller on for the whole machine. `/proc` already gives their CPU and memory. The real gap was the network, closed by
+  the counter in the kernel (below). Applications are not moved to cgroups either.
 - Versions: the xbps package version of each application (`xbps-query`, read at start and after an update) is stored
   with its samples, so two versions can be compared.
 
 ## Measures
 
-| Measure | Source (P1 / P2) | What it shows |
+| Measure | Source | What it shows |
 |---|---|---|
-| CPU time | `/proc/PID/stat` / `cpu.stat` | load, by application |
-| Memory (RSS, PSS, swap) | `statm`, `smaps_rollup`, `status` / `memory.current`, `memory.peak`, `memory.swap.current` | leaks, peaks |
-| Disk read and write | `/proc/PID/io` / `io.stat` | programs rewriting files in a loop |
-| Network down and up | `sock_diag` TCP per process + interface counters (rest = "other traffic") / eBPF `cgroup_skb` (P3) | heavy or unexpected traffic |
+| CPU time | `/proc/PID/stat` | load, by application |
+| Memory (RSS, PSS, swap) | `statm`, `smaps_rollup`, `status` | leaks, peaks |
+| Disk read and write | `/proc/PID/io` | programs rewriting files in a loop |
+| Network down and up | `sock_diag` TCP per process + interface counters (rest = "other traffic") / eBPF `cgroup_skb` on the root cgroup | heavy or unexpected traffic |
 | Wakeups | `voluntary_ctxt_switches` + `nonvoluntary_ctxt_switches` | battery drain without visible CPU |
 | GPU per application | `/proc/PID/fdinfo` (`drm-engine-*`, `drm-memory-*`) | costly rendering |
-| Pressure | `/proc/pressure/{cpu,memory,io}` / `cgroup.pressure` per application | "the machine is slow", and who causes it |
+| Pressure | `/proc/pressure/{cpu,memory,io}` | "the machine is slow", and who causes it |
 | Threads, file descriptors | `status`, `/proc/PID/fd` (every 10 min) | handle and thread leaks |
 | Machine | battery power (`power_supply`), CPU temperature and frequency (`hwmon`, `cpufreq`) | heat, throttling, drain |
 | State | screen locked, focused application (`fili-context`), suspended | "idle" vs "in use" |
@@ -169,15 +169,16 @@ Qt Quick, kit `Fili.UI`, anatomy of Casier (`app-window.md`), menu shared with t
    started by niri (`spawn-at-startup`), `/proc` + `sock_diag` + interface counters + PSI + machine sensors, storage
    and downsampling, `fili-stats top` and `fili-stats series`. Done when `budget diff` shows it under the
    ceilings after 24 h and `series` returns a day of data.
-2. **P2, cgroups** (after P3 and P4): `fili-cg`, niri `spawn` lines and runit run scripts, collector reading cgroups when present (falls
-   back to `/proc`), PSI and OOM per application.
-3. **P3, analysis** (written): findings, incidents, report, `release`. Optional eBPF network accounting in a tiny root
-   service (UDP and QUIC included: Chrome uses QUIC a lot, which `sock_diag` does not see), off by default.
+2. **P2, network counter** (written, 0.2.0; replaces the cgroups): three eBPF programs loaded at boot by the runit service
+   `fili-stats` (`fili-stats traffic on`), nothing resident as root but `pause`. Bytes per socket with the process that opened
+   it, UDP and QUIC included; readable by every user, no address kept. Without it the collector uses `sock_diag`. Tested in
+   a virtual machine: attribution of TCP, UDP and ended programs, removal, no measurable slowdown. A program that lives
+   less than one sample stays in "other traffic".
+3. **P3, analysis** (written): findings, incidents, report, `release`.
 4. **P4, window and bar**: the window in its own repository (`filigrane-os/fili-stats`, pinned by `apps/fili-stats/upstream`
    like the other window applications; the collector moves with it), bar sparklines, about card, Lia brief.
 
 ## Open questions
 
-- Root services (`/proc/PID/io` unreadable as the user): P1 shows them for CPU and memory only; full detail needs P2
-  (cgroup files are world-readable) or the P3 root service.
-- Containers (podman): one entry per container through their cgroup in P2; one "containers" entry in P1.
+- Root services (`/proc/PID/io` unreadable as the user): CPU, memory and network; not their disk writes.
+- Containers (podman): one "containers" entry.
