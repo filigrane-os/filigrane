@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Demo stand-in of the agent behind Lia: canned answers in the stream-json format. Nothing leaves the machine."""
+import json, subprocess, sys, time
+args = sys.argv[1:]
+def out(o): print(json.dumps(o), flush=True)
+ANSWERS = [
+    (("is playing", "this song"), "music|Music for the opening",
+     "You are listening to **Play to Win** by Bensound, in Baladeur.\n\nIt fits the opening well: 1:31, upbeat, no vocals. Three tracks of "
+     "your library have the same energy:\n\n1. *Harbour Lights*, The Low Tides\n2. *Signal Red*, Ada Voss\n3. *Keeper's Waltz*, Northern Choir\n\n"
+     "I can queue them after this one."),
+    (("",), "calendar|Northlight, this week",
+     "Here is where **Northlight** stands:\n\n| When | What | With |\n|---|---|---|\n| Today 14:00 | Print proofs | Elin |\n"
+     "| Tomorrow 10:00 | Hanging the prints | Noah, Priya |\n| Friday 18:30 | **Opening night** | 64 guests |\n\n"
+     "One thing needs you: Elin is waiting for your approval of the poster. The answer is ready in Facteur, as a draft."),
+]
+def pick(text):
+    t = text.lower()
+    return next(a for a in ANSWERS if any(k in t for k in a[0]))
+if "--version" in args: print("2.0.0 (Claude Code)"); sys.exit()
+if "stream-json" not in args:
+    print(pick(" ".join(args) + ("" if sys.stdin.isatty() else sys.stdin.read()))[1]); sys.exit()
+sid = "demo-session"
+for line in sys.stdin:
+    try: m = json.loads(line)
+    except ValueError: continue
+    if m.get("type") == "control_request":
+        out({"type": "control_response", "response": {"subtype": "success", "request_id": m.get("request_id"), "response": {}}}); continue
+    if m.get("type") != "user": continue
+    c = m["message"]["content"]
+    text = c if isinstance(c, str) else " ".join(b.get("text", "") for b in c)
+    answer = pick(text.strip().splitlines()[-1] if text.strip() else "")[2]
+    out({"type": "system", "subtype": "init", "session_id": sid, "model": "demo", "tools": []})
+    time.sleep(0.4)
+    for i in range(0, len(answer), 9):
+        out({"type": "stream_event", "session_id": sid, "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": answer[i:i+9]}}})
+        time.sleep(0.02)
+    out({"type": "assistant", "session_id": sid, "message": {"role": "assistant", "content": [{"type": "text", "text": answer}]}})
+    out({"type": "result", "subtype": "success", "is_error": False, "session_id": sid, "result": answer})

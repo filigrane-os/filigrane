@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Demo mail server: IMAP (STARTTLS, 127.0.0.1:1143) and SMTP (1025) over invented messages, any password accepted.
+Messages: ~/.local/share/demo/mail/<box>/<uid>.<flags>.eml, flags among S (seen), F (flagged), R (answered)."""
+import email, email.utils, os, re, socketserver, ssl, subprocess, sys, threading, time
+BASE = os.path.expanduser("~/.local/share/demo")
+CERT = BASE + "/cert.pem"
+if not os.path.exists(CERT):
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650", "-subj", "/CN=127.0.0.1", "-addext",
+                    "subjectAltName=IP:127.0.0.1", "-keyout", CERT, "-out", BASE + "/crt.tmp"], check=True, capture_output=True)
+    open(CERT, "a").write(open(BASE + "/crt.tmp").read())
+CTX = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); CTX.load_cert_chain(CERT)
+FLAG = {"S": "\\Seen", "F": "\\Flagged", "R": "\\Answered"}
+SPECIAL = {"Sent": "\\Sent", "Trash": "\\Trash", "Drafts": "\\Drafts", "Archive": "\\Archive", "Junk": "\\Junk"}
+BOXES, lock = {}, threading.RLock()
+class Msg:
+    def __init__(s, uid, flags, raw):
+        s.uid, s.flags, s.raw = uid, set(flags), raw
+        s.head, _, s.body = raw.partition(b"\r\n\r\n")
+        s.msg = email.message_from_bytes(raw)
+        s.date = time.strftime("%d-%b-%Y %H:%M:%S +0000", time.gmtime(email.utils.parsedate_to_datetime(s.msg["Date"]).timestamp()))
+for box in ["INBOX", *SPECIAL]:
+    BOXES[box] = []
+    d = f"{BASE}/mail/{box}"
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        uid, flags = f.split(".")[:2]
+        BOXES[box].append(Msg(int(uid), [FLAG[c] for c in flags if c in FLAG], open(f"{d}/{f}", "rb").read()))
+def nextuid(box): return max([m.uid for m in BOXES[box]] + [0]) + 1
+def uidset(spec, msgs, key):
+    top = max([key(m) for m in msgs] + [0]); want = []
+    for part in spec.split(","):
+        a, _, b = part.partition(":")
+        a = top if a == "*" else int(a); b = a if not b else top if b == "*" else int(b)
+        want.append((min(a, b), max(a, b)))
+    return [m for m in msgs if any(a <= key(m) <= b for a, b in want)]
+def part(m, sec):
+    if sec == "": return m.raw
+    if sec == "HEADER": return m.head + b"\r\n\r\n"
+    if sec == "TEXT": return m.body
+    f = re.match(r"HEADER\.FIELDS \((.*)\)", sec)
+    if f:
+        names = {n.strip('"').lower() for n in f[1].split()}
+        lines, keep = [], False
+        for l in m.head.split(b"\r\n"):
+            if not l[:1].isspace(): keep = l.split(b":")[0].decode().lower() in names
+            if keep: lines.append(l)
+        return b"\r\n".join(lines) + b"\r\n\r\n"
+    p = m.msg
+    for n in sec.replace(".MIME", "").split("."):
+        if n.isdigit() and p.is_multipart(): p = p.get_payload()[int(n) - 1]
+    return p.as_bytes().partition(b"\n\n")[2]
+class Imap(socketserver.StreamRequestHandler):
+    def w(s, b): s.wfile.write(b.encode() if isinstance(b, str) else b); s.wfile.flush()
+    def handle(s):
+        s.box = None; s.w("* OK demo IMAP ready\r\n")
+        while True:
+            line = s.rfile.readline()
+            if not line: return
+            buf = line.rstrip(b"\r\n")
+            while (lit := re.search(rb"\{(\d+)(\+?)\}$", buf)):
+                if not lit[2]: s.w("+ go on\r\n")
+                buf = buf[:lit.start()] + b'"' + s.rfile.read(int(lit[1])) + b'"' + s.rfile.readline().rstrip(b"\r\n")
+            text = buf.decode(errors="replace")
+            if os.environ.get("DEMO_MAIL_LOG"): print(text[:200], file=sys.stderr, flush=True)
+            tag, _, rest = text.partition(" ")
+            cmd, _, arg = rest.partition(" "); cmd = cmd.upper()
+            if cmd == "STARTTLS":
+                s.w(f"{tag} OK go\r\n")
+                s.request = s.connection = CTX.wrap_socket(s.request, server_side=True); s.setup(); continue
+            if cmd == "LOGOUT": s.w(f"* BYE\r\n{tag} OK\r\n"); return
+            uid = cmd == "UID"
+            if uid: cmd, _, arg = arg.partition(" "); cmd = cmd.upper()
+            try:
+                with lock: r = getattr(s, "do_" + cmd, lambda *a: None)(arg, uid)
+            except Exception as e:
+                print("demo mail:", text[:160], repr(e), file=sys.stderr, flush=True); s.w(f"{tag} BAD {e!r}\r\n"); continue
+            if cmd == "IDLE":
+                s.w("+ idling\r\n"); s.rfile.readline()
+            s.w(f"{tag} {r or 'OK done'}\r\n")
+    def do_CAPABILITY(s, a, u):
+        s.w("* CAPABILITY IMAP4rev1 IDLE UIDPLUS MOVE SPECIAL-USE AUTH=PLAIN" + ("" if isinstance(s.request, ssl.SSLSocket) else " STARTTLS") + "\r\n")
+    def do_AUTHENTICATE(s, a, u):
+        if " " not in a: s.w("+ \r\n"); s.rfile.readline()
+    def do_LIST(s, a, u):
+        for b in BOXES: s.w(f'* LIST (\\HasNoChildren{" " + SPECIAL[b] if b in SPECIAL else ""}) "/" "{b}"\r\n')
+    do_XLIST = do_LIST
+    def do_SELECT(s, a, u):
+        s.box = re.match(r'"?([^"]*?)"?( \(.*)?$', a)[1]; s.box = "INBOX" if s.box.upper() == "INBOX" else s.box
+        if s.box not in BOXES: return "NO no such mailbox"
+        s.w(f"* FLAGS (\\Seen \\Flagged \\Answered \\Deleted \\Draft)\r\n* {len(BOXES[s.box])} EXISTS\r\n* 0 RECENT\r\n"
+            f"* OK [UIDVALIDITY 1] ok\r\n* OK [UIDNEXT {nextuid(s.box)}] ok\r\n* OK [PERMANENTFLAGS (\\*)] ok\r\n")
+        return "OK [READ-WRITE] done"
+    do_EXAMINE = do_SELECT
+    def do_STATUS(s, a, u):
+        b = re.match(r'"?([^"(]*?)"? \(', a)[1]; m = BOXES.get(b, [])
+        s.w(f'* STATUS "{b}" (MESSAGES {len(m)} UNSEEN {sum(chr(92) + "Seen" not in x.flags for x in m)} UIDNEXT {nextuid(b) if b in BOXES else 1} UIDVALIDITY 1)\r\n')
+    def pick(s, spec, uid):
+        box = BOXES[s.box]
+        return uidset(spec, box, (lambda m: m.uid) if uid else (lambda m: box.index(m) + 1))
+    def do_FETCH(s, a, uid):
+        spec, _, items = a.partition(" ")
+        for m in s.pick(spec, uid):
+            r = f"* {BOXES[s.box].index(m) + 1} FETCH (UID {m.uid}".encode()
+            if "FLAGS" in items.replace("HEADER", ""): r += f" FLAGS ({' '.join(sorted(m.flags))})".encode()
+            if "INTERNALDATE" in items: r += f' INTERNALDATE "{m.date}"'.encode()
+            if "RFC822.SIZE" in items: r += f" RFC822.SIZE {len(m.raw)}".encode()
+            for peek, sec, rng in re.findall(r"BODY(\.PEEK)?\[([^\]]*)\](<[\d.]+>)?", items):
+                d = part(m, sec); at = ""
+                if rng: o, n = map(int, rng[1:-1].split(".")); d = d[o:o + n]; at = f"<{o}>"
+                r += f" BODY[{sec}]{at} {{{len(d)}}}\r\n".encode() + d
+                if not peek: m.flags.add("\\Seen")
+            s.w(r + b")\r\n")
+    def do_SEARCH(s, a, uid):
+        box = BOXES[s.box]; res = list(box); up = a.upper()
+        if (x := re.search(r"\bUID ([\d:,*]+)", up)): res = uidset(x[1], box, lambda m: m.uid)
+        if (x := re.search(r"HEADER \"?MESSAGE-ID\"? \"?([^\" ]+)", a, re.I)): res = [m for m in res if x[1] in (m.msg["Message-ID"] or "")]
+        for k, f in (("SEEN", "\\Seen"), ("FLAGGED", "\\Flagged")):
+            if re.search(rf"\bUN{k}\b|NOT {k}\b", up): res = [m for m in res if f not in m.flags]
+            elif re.search(rf"\b{k}\b", up): res = [m for m in res if f in m.flags]
+        for x in re.findall(r'(?:TEXT|SUBJECT|FROM|TO|BODY) "([^"]+)"', a): res = [m for m in res if x.lower().encode() in m.raw.lower()]
+        s.w("* SEARCH " + " ".join(str(m.uid if uid else box.index(m) + 1) for m in res) + "\r\n")
+    def do_STORE(s, a, uid):
+        spec, op, flags = a.split(" ", 2); f = set(flags.strip("()").split())
+        for m in s.pick(spec, uid):
+            m.flags = m.flags | f if op[0] == "+" else m.flags - f if op[0] == "-" else f
+            if "SILENT" not in op.upper(): s.w(f"* {BOXES[s.box].index(m) + 1} FETCH (UID {m.uid} FLAGS ({' '.join(m.flags)}))\r\n")
+    def do_COPY(s, a, uid, move=False):
+        spec, _, to = a.partition(" "); to = to.strip('"'); ms = s.pick(spec, uid); new = []
+        for m in ms: c = Msg(nextuid(to), m.flags, m.raw); BOXES[to].append(c); new.append(c.uid)
+        code = f"[COPYUID 1 {','.join(str(m.uid) for m in ms)} {','.join(map(str, new))}]" if ms else ""
+        if move:
+            if code: s.w(f"* OK {code} moved\r\n")
+            s.drop(ms)
+        return f"OK {code} done"
+    def drop(s, ms):
+        for m in ms: n = BOXES[s.box].index(m) + 1; BOXES[s.box].remove(m); s.w(f"* {n} EXPUNGE\r\n")
+    def do_MOVE(s, a, uid): return s.do_COPY(a, uid, True)
+    def do_EXPUNGE(s, a, uid): s.drop([m for m in BOXES[s.box] if "\\Deleted" in m.flags])
+    def do_APPEND(s, a, uid):
+        x = re.match(r'"?([^"]*?)"? (?:\((.*?)\) )?(?:"[^"]*" )?"(.*)"$', a, re.S)
+        BOXES[x[1]].append(Msg(nextuid(x[1]), (x[2] or "").split(), x[3].encode()))
+class Smtp(socketserver.StreamRequestHandler):
+    def handle(s):
+        w = lambda t: (s.wfile.write((t + "\r\n").encode()), s.wfile.flush()); w("220 demo")
+        while (l := s.rfile.readline()):
+            c = l.strip().upper()
+            if c.startswith(b"EHLO"): w("250-demo\r\n" + ("" if isinstance(s.request, ssl.SSLSocket) else "250-STARTTLS\r\n") + "250 AUTH PLAIN LOGIN")
+            elif c == b"STARTTLS": w("220 go"); s.request = s.connection = CTX.wrap_socket(s.request, server_side=True); s.setup()
+            elif c.startswith(b"AUTH"):
+                if len(c.split()) < 3: w("334 "); s.rfile.readline()
+                w("235 ok")
+            elif c == b"DATA":
+                w("354 go")
+                while s.rfile.readline().strip() != b".": pass
+                w("250 sent")
+            elif c == b"QUIT": w("221 bye"); return
+            else: w("250 ok")
+class Server(socketserver.ThreadingTCPServer): allow_reuse_address = daemon_threads = True
+smtp = Server(("127.0.0.1", 1025), Smtp); threading.Thread(target=smtp.serve_forever, daemon=True).start()
+Server(("127.0.0.1", 1143), Imap).serve_forever()

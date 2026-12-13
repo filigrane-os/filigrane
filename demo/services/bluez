@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Demo BlueZ: an adapter and a few invented devices on the private system bus of the demo session."""
+import gi
+from gi.repository import Gio, GLib
+NAME, A = "org.bluez", "/org/bluez/hci0"
+PROPS = {A: {"org.bluez.Adapter1": dict(Address="00:00:5E:00:53:01", Name="filigrane", Alias="filigrane", Powered=True, Discoverable=False,
+             DiscoverableTimeout=0, Pairable=True, PairableTimeout=0, Discovering=False)}}
+for n, (name, icon, paired, conn, bat) in enumerate([("Studio Headphones", "audio-headphones", 1, 1, 84), ("Travel Mouse", "input-mouse", 1, 1, 62),
+        ("Kitchen Speaker", "audio-card", 1, 0, 0), ("Camille's Phone", "phone", 1, 0, 0), ("Projector Room 2", "video-display", 0, 0, 0)]):
+    mac = f"00:00:5E:00:53:1{n}"
+    o = {"org.bluez.Device1": dict(Address=mac, Name=name, Alias=name, Icon=icon, Paired=bool(paired), Bonded=bool(paired), Connected=bool(conn),
+         Trusted=bool(paired), Blocked=False, WakeAllowed=False, Adapter=GLib.Variant("o", A))}
+    if bat: o["org.bluez.Battery1"] = dict(Percentage=GLib.Variant("y", bat))
+    PROPS[f"{A}/dev_{mac.replace(':', '_')}"] = o
+def v(x): return x if isinstance(x, GLib.Variant) else GLib.Variant({bool: "b", int: "u", str: "s"}[type(x)], x)
+def vals(d): return {k: v(x) for k, x in d.items()}
+METHODS = {"org.bluez.Adapter1": ["StartDiscovery", "StopDiscovery"], "org.bluez.Device1": ["Connect", "Disconnect", "Pair", "CancelPairing"], "org.bluez.Battery1": []}
+OM = """<node><interface name='org.freedesktop.DBus.ObjectManager'><method name='GetManagedObjects'><arg type='a{oa{sa{sv}}}' direction='out'/></method>
+<signal name='InterfacesAdded'><arg type='o'/><arg type='a{sa{sv}}'/></signal><signal name='InterfacesRemoved'><arg type='o'/><arg type='as'/></signal></interface></node>"""
+def iface(name, props):
+    return Gio.DBusNodeInfo.new_for_xml(f"<node><interface name='{name}'>" + "".join(f"<method name='{m}'/>" for m in METHODS[name]) +
+        "".join(f"<property name='{k}' type='{v(x).get_type_string()}' access='readwrite'/>" for k, x in props.items()) + "</interface></node>").interfaces[0]
+bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+def change(path, i, k, val):
+    PROPS[path][i][k] = val
+    bus.emit_signal(None, path, "org.freedesktop.DBus.Properties", "PropertiesChanged", GLib.Variant("(sa{sv}as)", (i, {k: v(val)}, [])))
+def call(c, sender, path, i, method, params, inv):
+    if method == "GetManagedObjects":
+        inv.return_value(GLib.Variant("(a{oa{sa{sv}}})", ({p: {n: vals(d) for n, d in o.items()} for p, o in PROPS.items()},))); return
+    inv.return_value(None)
+    what = {"StartDiscovery": ("Discovering", True), "StopDiscovery": ("Discovering", False), "Connect": ("Connected", True),
+            "Disconnect": ("Connected", False), "Pair": ("Paired", True)}.get(method)
+    if what: change(path, i, *what)
+bus.register_object("/", Gio.DBusNodeInfo.new_for_xml(OM).interfaces[0], call, None, None)
+for p, o in PROPS.items():
+    for n, d in o.items():
+        bus.register_object(p, iface(n, d), call, lambda c, s, path, i, k: v(PROPS[path][i][k]),
+                            lambda c, s, path, i, k, val: (GLib.idle_add(change, path, i, k, val.unpack()), True)[1])
+bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName", GLib.Variant("(su)", (NAME, 4)), None, 0, -1, None)
+GLib.MainLoop().run()

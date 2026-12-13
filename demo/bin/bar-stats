@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""Demo stand-in of bar-stats: the real one, with the network lines replaced by an invented connection."""
+import json, subprocess, sys
+NET = {"text": "\U000F0928 Northlight Studio", "class": "wifi", "tooltip": "Northlight Studio (92%)  5.2 GHz\n192.0.2.24\n↓ 1.4 MB/s  ↑ 86 KB/s"}
+CARD = {"title": "Northlight Studio", "hint": "", "rows": [["Signal", "92 % (-54 dBm)"], ["Band", "5 GHz, channel 44"],
+        ["Link rate", "866.7 MBit/s ↓  780.0 MBit/s ↑"], ["IP address", "192.0.2.24/24"], ["Gateway", "192.0.2.1"],
+        ["Gateway ping", "3 ms"], ["Received", "1.8 GB"], ["Sent", "214 MB"]]}
+if sys.argv[1:] == ["info", "network"]:
+    print("info network " + json.dumps(CARD, ensure_ascii=False)); sys.exit()
+p = subprocess.Popen(["/usr/bin/bar-stats", *sys.argv[1:]], stdout=subprocess.PIPE, text=True)
+try:
+    for line in p.stdout:
+        if line.startswith("stat net "):
+            line = "stat net " + json.dumps(NET, ensure_ascii=False) + "\n"
+        elif line.startswith("info network "):
+            line = "info network " + json.dumps(CARD, ensure_ascii=False) + "\n"
+        sys.stdout.write(line); sys.stdout.flush()
+finally:
+    p.terminate()

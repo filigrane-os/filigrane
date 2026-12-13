@@ -1,0 +1,20 @@
+// Demo session: added at the end of the distribution's niri config (demo/home.py)
+output "winit" {
+    scale 1.75
+}
+spawn-at-startup "dbus-update-activation-environment" "WAYLAND_DISPLAY" "XDG_CURRENT_DESKTOP" "XDG_SESSION_TYPE" "LANG" "NIRI_SOCKET" "PATH" "HOME"
+spawn-sh-at-startup "$HOME/.local/bin/fili-theme apply; $HOME/.local/bin/wallpaper"
+spawn-sh-at-startup "while :; do quickshell > $XDG_RUNTIME_DIR/quickshell.log 2>&1; sleep 1; done"
+spawn-sh-at-startup "$HOME/.filigrane/demo/setup.sh > $XDG_RUNTIME_DIR/setup.log 2>&1; exec fili-mail daemon"
+spawn-sh-at-startup "$HOME/.local/bin/fili-bar autostart"
+spawn-sh-at-startup "sleep 1; pgrep -x fili-im > /dev/null || exec fili-im daemon"
+spawn-sh-at-startup "wl-paste --type text --watch cliphist store"
+// Every application fills the screen: one column at a time in the video
+layout {
+    default-column-width { proportion 1.0; }
+}
+// Started ahead, beside the window on screen: it has drawn its pages when the film goes there
+window-rule {
+    match app-id="fili-preview"
+    open-focused false
+}
