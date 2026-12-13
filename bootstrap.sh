@@ -353,6 +353,7 @@ setup_system_files() {
     log 'Kernel settings (sysctl), earlyoom and zram'
     $SUDO install -d /etc/sysctl.d
     $SUDO install -m 644 "$ROOT/system/sysctl/90-hardening.conf" /etc/sysctl.d/
+    $SUDO install -m 644 "$ROOT/system/sysctl/90-limits.conf" /etc/sysctl.d/
     [ "$IMAGE" = 1 ] || $SUDO sysctl -q --system || warn 'sysctl --system failed'
     [ -d /etc/sv/earlyoom ] && $SUDO install -m 644 "$ROOT/system/earlyoom.conf" /etc/sv/earlyoom/conf
     [ -d /etc/sv/zramen ] && $SUDO install -m 644 "$ROOT/system/zramen.conf" /etc/sv/zramen/conf
@@ -535,8 +536,8 @@ setup_apps() {
             continue
         fi
         command -v cargo >/dev/null || { warn 'cargo missing (packages/dev.txt): apps/ not built'; return 0; }
-        # build.rs, qml/, fonts/, i18n/ and theme.toml (fili-file: embedded in the binary); daemon/: second crate of fili-term; third_party/: litehtml (fili-mail); connectors/: Go programs (fili-im)
-        sum="$(cd "$src" && { find Cargo.toml Cargo.lock src build.rs qml fonts i18n theme.toml daemon crates bin data third_party connectors -type f 2>/dev/null || true; } | sort | xargs cat | sha256sum | cut -c1-12)"
+        # build.rs, qml/, fonts/, i18n/ and theme.toml (fili-file: embedded in the binary); daemon/: second crate of fili-term; core/: collector of fili-stats; third_party/: litehtml (fili-mail); connectors/: Go programs (fili-im)
+        sum="$(cd "$src" && { find Cargo.toml Cargo.lock src build.rs qml fonts i18n theme.toml daemon core crates bin data third_party connectors -type f 2>/dev/null || true; } | sort | xargs cat | sha256sum | cut -c1-12)"
         dir="$TARGET_HOME/.local/opt/$name-$sum"
         # Programs of the tool (BINS in package.env, e.g. fili-term and its session daemon), default: the one named like it
         bins="$(BINS=""; [ -f "$src/package.env" ] && . "$src/package.env"; echo "$BINS")"; bins="${bins:-$name}"

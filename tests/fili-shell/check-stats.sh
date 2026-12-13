@@ -1,15 +1,16 @@
 #!/bin/sh
-# Sismographe: the rules (unit tests of fili-stats), then a made-up history where `looper` keeps a core busy:
+# Sismographe, the pinned version (its unit tests run in its own CI): a made-up history where `looper` keeps a core busy:
 # `findings` names it, `check` turns it into one incident that follows the format, once, without a GitHub report.
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 fail() { echo "not ok - $1"; shift; cat "$@" 2>/dev/null; exit 1; }
-cargo test -q --manifest-path "$ROOT/apps/fili-stats/Cargo.toml" >"$T/log" 2>&1 || fail "fili-stats: unit tests" "$T/log"
-echo "ok - fili-stats: unit tests"
-for a in fili-stats fili-incident; do
-    cargo build -q --manifest-path "$ROOT/apps/$a/Cargo.toml" --target-dir "$T/target" >"$T/log" 2>&1 || fail "$a: build" "$T/log"
+# The pinned version (or FILI_SRC_FILI_STATS); its core crate alone, the window needs Qt
+stats=$("$ROOT/scripts/upstream-dir" fili-stats) || fail "fili-stats: pinned source"
+for m in "$stats/core" "$ROOT/apps/fili-incident"; do
+    a=$(basename "$m")
+    cargo build -q --manifest-path "$m/Cargo.toml" --target-dir "$T/target" >"$T/log" 2>&1 || fail "$a: build" "$T/log"
 done
 mkdir -p "$T/bin" "$T/state/filigrane/fili-stats"
 printf '#!/bin/sh\nprintf "%%s\\n" "$@" >> "%s/sent"\n' "$T" > "$T/bin/notify-send"

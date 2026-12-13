@@ -102,6 +102,7 @@ Small native programs (Rust and Qt Quick), built on one shared kit, [`fili-ui`](
 | **Cinema** | [`fili-video`](https://github.com/filigrane-os/fili-video) | Video player (libmpv) that resumes where you stopped. |
 | **Cassette** | [`fili-recorder`](https://github.com/filigrane-os/fili-recorder) | Sound and screen recorder and player. |
 | **Aiguillage** | [`fili-branch`](https://github.com/filigrane-os/fili-branch) | The git branches of the machine: conflicts, tests, merge with undo. |
+| **Sismographe** | [`fili-stats`](https://github.com/filigrane-os/fili-stats) | What each application and service uses over time: processor, memory, network, disk, and what looks wrong. |
 | **PhotoCraft** | [`fili-photocraft`](https://github.com/filigrane-os/fili-photocraft) | Image editor on the PhotoCraft engine (young, not part of the distribution yet). |
 | **Lia** | [`fili-ai`](https://github.com/filigrane-os/fili-ai) | The optional AI assistant, [below](#the-ai). |
 
@@ -128,6 +129,7 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 | Rolodex | 0.2.0 | ~80 MB | 50 MB | 44 MB | < 0.1 % | offscreen, empty profile |
 | Lia | 0.6.0 | ~161 MB | ~68 MB | 50 MB | < 1 % | drawer open; its daemon ~1 MB |
 | Aiguillage | | | | | | not measured yet |
+| Sismographe | 0.1.0 | ~91 MB | | 40 MB | none measurable | offscreen; its collector stays resident: ~3 MB, 0.05 % of a core |
 
 ## The AI
 
