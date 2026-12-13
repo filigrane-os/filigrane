@@ -31,6 +31,7 @@ ShellRoot {
         FiliAudioSwitch.open;
         FiliPolkit.open;
         FiliSwitcher.open;
+        FiliOsd.open;
         FiliShell.fifo;
         FiliHotkeys.startup();
     }
@@ -58,6 +59,8 @@ ShellRoot {
             }
             else if (target === "switcher")
                 FiliSwitcher.step(action, args[0] === "app");
+            else if (target === "osd")
+                FiliOsd.step(action, args[0] ?? "", args[1] === "fine");
             else if (target === "reload")
                 Quickshell.reload(false);
         }

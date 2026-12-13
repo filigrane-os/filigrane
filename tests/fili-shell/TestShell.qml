@@ -2282,6 +2282,18 @@ ShellRoot {
                 Niri.setWindows(saved);
             },
             // fili-switcher (Mod+Tab): most recently used first, the first press picks the previous window, presses walk on,
+            // fili-osd: coarse step by default, fine with Alt; the printed level is shown, a bad line is ignored
+            () => {
+                const up = FiliOsd.script("volume", "up", false), fine = FiliOsd.script("volume", "down", true);
+                ok(up.indexOf("10%+") > 0 && fine.indexOf("2%-") > 0 && FiliOsd.script("brightness", "up", false).indexOf("set 8%+") > 0
+                    && FiliOsd.script("keyboard", "down", true).indexOf("set 5%-") > 0, "fili-osd: coarse steps, fine steps with Alt", up + " | " + fine);
+                FiliOsd.show("brightness 42 0");
+                ok(FiliOsd.kind === "brightness" && FiliOsd.level === 42 && !FiliOsd.muted, "fili-osd: shows the level read back");
+                FiliOsd.show("volume 30 1");
+                ok(FiliOsd.muted, "fili-osd: muted volume");
+                FiliOsd.show("garbage");
+                ok(FiliOsd.level === 30, "fili-osd: ignores a bad line");
+            },
             // the commit focuses the chosen window; "app" keeps the current application; Escape and other popups close it
             () => {
                 const saved = Niri.windows, savedFocus = Niri.focusedId;
