@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+"""Demo stand-in of fili-net: invented Wi-Fi networks (the sandbox has no network card)."""
+import json, sys
+NETS = [("Northlight Studio", "psk", 92, True, True), ("Harbour Cafe", "open", 71, False, True), ("Atelier 12", "psk", 64, False, False),
+        ("Ferry-Guest", "open", 48, False, False), ("Moreau", "psk", 35, False, True)]
+if sys.argv[1:2] == ["list"]:
+    print(json.dumps({"device": "wlan0", "powered": True, "networks": [
+        dict(ssid=s, security=k, signal=q, connected=c, known=n) for s, k, q, c, n in NETS]}))

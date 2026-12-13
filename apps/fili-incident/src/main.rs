@@ -6,6 +6,7 @@
 // fili-incident list [--all]       incidents (the ones still to look at; --all adds ignored and reported)
 // fili-incident show ID            one incident: what happened and the last lines of the log
 // fili-incident notify ID          notification "<app> had a problem" with the buttons of the handler (e.g. Ask Lia), Copy, Report… and Ignore (waits for the answer)
+// fili-incident usage APP MESSAGE    records and notifies an application that uses too much (fili-stats); no report
 // fili-incident oom APP MIB        records and notifies an application closed for lack of memory (bar-stats); no report
 // fili-incident ask ID             asks the assistant (the first incident handler) to look at it; none installed: says so
 // fili-incident handlers           the installed incident handlers
@@ -100,16 +101,26 @@ fn signature(s: &str) -> String {
     format!("{:016x}", s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3)))
 }
 
+// An application that uses too much, found by fili-stats in its history. Recorded and shown, never sent to GitHub: the
+// cause (a bug, or work the user asked for) is still to be found
+fn usage(app: &str, message: &str) -> Result<(), String> {
+    record(app, "usage", message)
+}
+
 // Not a bug of the application: recorded and shown, never sent to GitHub
 fn oom(app: &str, mib: &str) -> Result<(), String> {
-    let when = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let id = format!("{}-{when}-oom", app.replace(['/', '\\', ' '], "_"));
-    let kernel = fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
     let used = mib.parse::<u64>().ok().filter(|m| *m > 0).map(|m| format!(" (it used {m} MiB)")).unwrap_or_default();
+    record(app, "oom", &format!("Closed because the memory was full{used}."))
+}
+
+fn record(app: &str, kind: &str, message: &str) -> Result<(), String> {
+    let when = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let id = format!("{}-{when}-{kind}", app.replace(['/', '\\', ' '], "_"));
+    let kernel = fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
     let incident = json!({
-        "id": id, "app": app, "repo": "filigrane-os/filigrane", "version": "unknown", "kind": "oom",
-        "signature": signature(&format!("oom {app}")),
-        "message": format!("Closed because the memory was full{used}."),
+        "id": id, "app": app, "repo": "filigrane-os/filigrane", "version": "unknown", "kind": kind,
+        "signature": signature(&format!("{kind} {app}")),
+        "message": message,
         "when": when, "state": "new", "system": format!("Void Linux, kernel {}", kernel.trim()), "log": [],
     });
     fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
@@ -264,11 +275,15 @@ fn error_text(incident: &Value) -> String {
     format!("{} {}: {}", text(incident, "app"), text(incident, "version"), redact(text(incident, "message")))
 }
 
+fn reportable(incident: &Value) -> bool {
+    !matches!(text(incident, "kind"), "oom" | "usage")
+}
+
 fn submit(id: &str, yes: bool) -> Result<(), String> {
     let incident = load(id)?;
     let repo = text(&incident, "repo").to_string();
-    if text(&incident, "kind") == "oom" {
-        return Err("an application closed for lack of memory is not reported".into());
+    if !reportable(&incident) {
+        return Err("an incident about memory or usage is not reported".into());
     }
     match find_existing(&incident)? {
         Some(found) => {
@@ -533,11 +548,10 @@ fn notify(id: &str) -> Result<(), String> {
     }
     set_state(id, "notified", None);
     announce(id);
-    let killed = text(&incident, "kind") == "oom";
-    let title = if killed {
-        format!("{} was closed: memory full", text(&incident, "app"))
-    } else {
-        format!("{} had a problem", text(&incident, "app"))
+    let title = match text(&incident, "kind") {
+        "oom" => format!("{} was closed: memory full", text(&incident, "app")),
+        "usage" => format!("{} uses a lot of resources", text(&incident, "app")),
+        _ => format!("{} had a problem", text(&incident, "app")),
     };
     let body = shorten(&redact(first_line(text(&incident, "message"))), 140);
     // The buttons: the assistant's (when a handler is installed), then Copy, Report and Ignore. --wait: notify-send stays until a
@@ -548,7 +562,7 @@ fn notify(id: &str) -> Result<(), String> {
         cmd.args(["-A", &format!("ask={}", h.label)]);
     }
     cmd.args(["-A", "copy=Copy"]);
-    if !killed {
+    if reportable(&incident) {
         cmd.args(["-A", "report=Report…"]);
     }
     let out = cmd
@@ -625,6 +639,7 @@ fn main() {
         ["show", id] => show(id),
         ["notify", id] => notify(id),
         ["oom", app, mib] => oom(app, mib),
+        ["usage", app, message] => usage(app, message),
         ["ask", id] => ask(id),
         ["handlers"] => {
             for h in handlers() {
@@ -650,7 +665,7 @@ fn main() {
             println!("fili-incident {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
-        _ => Err("usage: fili-incident list [--all] | show ID | notify ID | oom APP MIB | ask ID | handlers | check ID | issue ID | submit ID [--yes] [--pr ...] | pr ID [--dir PATH] [--title T] [--body-file F|-] [--yes] | ignore ID | clear".into()),
+        _ => Err("usage: fili-incident list [--all] | show ID | notify ID | oom APP MIB | usage APP MESSAGE | ask ID | handlers | check ID | issue ID | submit ID [--yes] [--pr ...] | pr ID [--dir PATH] [--title T] [--body-file F|-] [--yes] | ignore ID | clear".into()),
     };
     if let Err(e) = result {
         eprintln!("fili-incident: {e}");

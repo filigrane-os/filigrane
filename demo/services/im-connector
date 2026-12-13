@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Demo connector of Conversations: speaks the JSON-lines protocol of fili-im with invented people (~/.local/share/demo/im.json).
+Bound over the real connectors by session.sh; the platform is the end of its program name."""
+import shutil, json, os, random, sys, threading, time
+platform = os.path.basename(sys.argv[0]).rsplit("-", 1)[-1]
+data = sys.argv[sys.argv.index("--data") + 1] if "--data" in sys.argv else "."
+story = json.load(open(os.path.expanduser("~/.local/share/demo/im.json")))[platform]
+lock = threading.Lock()
+def out(o):
+    with lock: print(json.dumps(o), flush=True)
+now = lambda: int(time.time() * 1000)
+def msg(i, chat, sender, ts, text, **kw):
+    m = dict(id=i, chat=chat, from_me=sender == "me", timestamp=ts, kind="text", text={"plain": text, "spans": []}, **kw)
+    if sender != "me": m["sender"] = sender
+    return m
+caps = dict(pairing=["qr"], message_kinds=["text", "image", "file", "audio"], reactions="many", replies=True, typing={"send": True, "receive": True},
+            receipts={"send": True}, history="on_demand", chat_kinds=["direct", "group"], presence=True, avatars=True)
+out(dict(event="hello", protocol=story.get("protocol", 1), platform=platform, name=story["name"], version="demo", capabilities=caps))
+out(dict(event="state", state="connecting"))
+out({"event": "state", "state": "connected", "self": {"id": "me", "name": "Camille Moreau"}})
+for p in story["people"]: out(dict(event="contact.upsert", contact={"id": p["id"], "name": p["name"]}))
+for c in story["chats"]: out(dict(event="chat.upsert", chat=dict(id=c["id"], kind=c["kind"], title=c["title"], unread=0, pinned=c.get("pinned", False))))
+batch, t0 = [], story["now"]
+for c in story["chats"]:
+    for n, (who, ago, text) in enumerate(c["messages"]):
+        batch.append(msg(f"{c['id']}-{n}", c["id"], who, t0 - ago * 60000, text))
+out(dict(event="history.batch", messages=batch, progress={"done": 1, "total": 1}))
+for c in story["chats"]:
+    if c.get("unread"): out(dict(event="chat.upsert", chat=dict(id=c["id"], unread=c["unread"])))
+    for target, emoji in c.get("reactions", []):
+        out(dict(event="reaction", chat=c["id"], message=f"{c['id']}-{target}", sender=c["messages"][0][0], emoji=emoji))
+def live():
+    """A message that arrives during the video: a file written by the scenario, {"chat","sender","text"}."""
+    path = os.path.expanduser("~/.local/share/demo/incoming-" + platform)
+    while True:
+        time.sleep(0.2)
+        if os.path.exists(path):
+            m = json.load(open(path)); os.unlink(path)
+            out(dict(event="typing", chat=m["chat"], sender=m["sender"], active=True))
+            out(dict(event="message.new", live=True, message=msg(f"live-{now()}", m["chat"], m["sender"], now(), m["text"])))
+threading.Thread(target=live, daemon=True).start()
+for line in sys.stdin:
+    try: c = json.loads(line)
+    except ValueError: continue
+    cmd, res = c.get("cmd"), {}
+    if cmd == "send": res = {"id": f"sent-{now()}-{random.randrange(999)}", "timestamp": now()}
+    if cmd == "avatar":
+        who = c.get("contact") or c.get("chat") or c.get("id_") or ""
+        p = os.path.expanduser(f"~/.local/share/demo/faces/{who}.png")
+        if os.path.exists(p): shutil.copyfile(p, c["dest"]); res = {"path": c["dest"]}
+        else:
+            out(dict(reply=c["id"], ok=False, error={"code": "not_found", "message": "no profile picture"})); continue
+    out(dict(reply=c["id"], ok=True, result=res))
+    if cmd == "shutdown": break

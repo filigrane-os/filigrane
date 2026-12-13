@@ -26,6 +26,7 @@ Singleton {
         { id: "workspaces", label: FiliI18n.tr("Workspaces"), source: "SettingsWorkspaces.qml" },
         { id: "appearance", label: FiliI18n.tr("Appearance"), source: "SettingsAppearance.qml" },
         { id: "wallpaper", label: FiliI18n.tr("Wallpaper"), source: "SettingsWallpaper.qml" },
+        { id: "notifications", label: FiliI18n.tr("Notifications"), source: "SettingsNotifications.qml" },
         { id: "language", label: FiliI18n.tr("Language"), source: "SettingsLanguage.qml" },
         { id: "region", label: FiliI18n.tr("Region"), source: "SettingsRegion.qml" },
         { id: "defaults", label: FiliI18n.tr("Default applications"), source: "SettingsDefaults.qml" },
@@ -55,6 +56,8 @@ Singleton {
         else
             show(id);
     }
+    // Every page has to fit in the list of the window
+    readonly property int rowHeight: 28
     function close() {
         open = false;
     }
@@ -100,10 +103,11 @@ Singleton {
                     id: side
                     anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: FiliTheme.space3 }
                     width: 160
-                    spacing: FiliTheme.space1
+                    spacing: 0
                     Repeater {
                         model: settings.pages
                         PanelButton {
+                            implicitHeight: settings.rowHeight
                             required property var modelData
                             objectName: "page-" + modelData.id
                             label: modelData.label

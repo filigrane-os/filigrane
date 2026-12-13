@@ -332,6 +332,8 @@ spawn-at-startup "sh" "-c" "/usr/bin/fili-automount"
 spawn-at-startup "sh" "-c" "/usr/bin/fili-file spare auto"
 // Facteur: watches every mail account, notifies of new mail and feeds the bar's mail module (idle without an account; skipped if fili-mail is not installed)
 spawn-sh-at-startup "command -v fili-mail >/dev/null && exec fili-mail daemon"
+// Sismographe: resource history per application (a sample every 30 s, see docs/plan-fili-stats.md; `fili-stats top`)
+spawn-sh-at-startup "command -v fili-stats >/dev/null && exec fili-stats run"
 spawn-sh-at-startup "$HOME/.local/bin/wallpaper"
 // Notifications of the webapps listed in ~/.config/webapps/notify (...): bar indicator, see ~/.local/bin/webapp-notify
 spawn-sh-at-startup "while :; do $HOME/.local/bin/webapp-notify; sleep 30; done"
@@ -524,9 +526,13 @@ binds {
     // The allow-when-locked=true property makes them work even when the session is locked.
     // Using spawn-sh allows to pass multiple arguments together with the command.
     // "-l 1.0" limits the volume to 100%.
-    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1+ -l 1.0"; }
-    XF86AudioLowerVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1-"; }
-    XF86AudioMute        allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
+    // Volume, display and keyboard backlight: coarse steps (a long press gets somewhere), Alt held = fine steps;
+    // fili-shell osd changes the level and shows it in a small modal (FiliOsd)
+    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd volume up"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd volume down"; }
+    Alt+XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd volume up fine"; }
+    Alt+XF86AudioLowerVolume allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd volume down fine"; }
+    XF86AudioMute allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd volume mute"; }
     XF86AudioMicMute     allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
 
     // Power button: the system panel (lock, sleep, log out, reboot, power off)
@@ -543,8 +549,10 @@ binds {
     // You can use regular spawn with multiple arguments too (to avoid going through "sh"),
     // but you need to manually put each argument in separate "" quotes.
     // Keyboard backlight (Mac T2: apple::kbd_backlight); no effect if it does not exist
-    XF86KbdBrightnessUp   allow-when-locked=true { spawn "brightnessctl" "-d" "*kbd_backlight" "set" "+10%"; }
-    XF86KbdBrightnessDown allow-when-locked=true { spawn "brightnessctl" "-d" "*kbd_backlight" "set" "10%-"; }
+    XF86KbdBrightnessUp allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd keyboard up"; }
+    XF86KbdBrightnessDown allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd keyboard down"; }
+    Alt+XF86KbdBrightnessUp allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd keyboard up fine"; }
+    Alt+XF86KbdBrightnessDown allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd keyboard down fine"; }
     // Window switcher (fili-switcher), as on macOS and Windows: hold Mod (or Alt), press Tab to walk the windows from the
     // most recently used, release to go there; Shift goes back, Escape cancels. Mod+` walks the current application only.
     Mod+Tab hotkey-overlay-title="Windows: switch (hold Mod, Tab, release)" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher next"; }
@@ -592,11 +600,11 @@ binds {
     Mod+Shift+B hotkey-overlay-title="Notifications: close all" { spawn-sh "$HOME/.local/bin/fili-shell notification dismiss-all"; }
     Mod+Alt+B hotkey-overlay-title="Notifications: open the newest (copies a code)" { spawn-sh "$HOME/.local/bin/fili-shell notification act"; }
     Mod+Shift+Space hotkey-overlay-title="Shortcuts help" { spawn-sh "$HOME/.local/bin/menu keys"; }
-    // Display: 1% steps, Shift for a fine step of 30 units (~0.17%, max 17777)
-    XF86MonBrightnessUp allow-when-locked=true { spawn-sh "brightnessctl -q -d intel_backlight set +1%; $HOME/.local/bin/fili-shell bar refresh 23"; }
-    XF86MonBrightnessDown allow-when-locked=true { spawn-sh "brightnessctl -q -d intel_backlight set 1%-; $HOME/.local/bin/fili-shell bar refresh 23"; }
-    Shift+XF86MonBrightnessUp allow-when-locked=true { spawn-sh "brightnessctl -q -d intel_backlight set +30; $HOME/.local/bin/fili-shell bar refresh 23"; }
-    Shift+XF86MonBrightnessDown allow-when-locked=true { spawn-sh "brightnessctl -q -d intel_backlight set 30-; $HOME/.local/bin/fili-shell bar refresh 23"; }
+    // Display: 8% steps, Alt for fine 1% steps (never fully black)
+    XF86MonBrightnessUp allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd brightness up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd brightness down"; }
+    Alt+XF86MonBrightnessUp allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd brightness up fine"; }
+    Alt+XF86MonBrightnessDown allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd brightness down fine"; }
 
     // Open/close the Overview: a zoomed-out view of workspaces and windows.
     // Four-finger swipe up on a touchpad does it too (the hot corner is turned off).

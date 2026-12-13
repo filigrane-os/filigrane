@@ -12,7 +12,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 
 # t2bce drivers (keyboard, trackpad, audio): successor of apple-bce, pinned for reproducibility
 T2BCE_REPO="https://github.com/AdityaGarg8/t2bce"
-T2BCE_REF="d493b0696b133ef2a3e2192790758180d62886b0"
+T2BCE_REF="5733d01d5d9bf9beb1f92840bcd5ac2a89dcd36d"
 T2BCE_VER="0.0+git${T2BCE_REF:0:7}"
 # Out-of-tree Touch Bar drivers (hid-appletb-kbd/bl, appletbdrm), see appletb/: increment if SHA256SUMS changes
 APPLETB_VER="5"
@@ -125,16 +125,35 @@ EOF
 
     dkms status -m t2bce -v "$T2BCE_VER" 2>/dev/null | grep -E 'added|built|installed' >/dev/null \
         || dkms add -m t2bce -v "$T2BCE_VER"
-    local found=0
+    # Upgrade: only the newest kernel gets the new driver. The older kernels keep the one they
+    # boot with (the internal keyboard depends on it): they are the way back in the boot menu.
+    local newest others v upgraded=""
+    newest="$(installed_kernels | sort -V | tail -n 1)"
+    [ -n "$newest" ] || { warn "no kernel with headers found (linux-headers package?)"; return 0; }
     for k in $(installed_kernels); do
-        found=1
         if dkms status -m t2bce -v "$T2BCE_VER" -k "$k" 2>/dev/null | grep -E 'installed' >/dev/null; then
             echo "t2bce already installed for $k"
-        else
-            dkms install -m t2bce -v "$T2BCE_VER" -k "$k"
+            continue
         fi
+        others="$(dkms status -m t2bce -k "$k" 2>/dev/null | grep 'installed' | sed -nE 's|^t2bce/([^,]+),.*|\1|p')"
+        if [ -n "$others" ] && [ "$k" != "$newest" ]; then
+            echo "$k keeps t2bce $others (fallback)"
+            continue
+        fi
+        for v in $others; do
+            # a single version may build itself for the next kernels
+            sed -i 's/^AUTOINSTALL=.*/AUTOINSTALL="no"/' "/usr/src/t2bce-$v/dkms.conf"
+            dkms uninstall -m t2bce -v "$v" -k "$k"
+            upgraded="$k"
+        done
+        dkms install -m t2bce -v "$T2BCE_VER" -k "$k"
     done
-    [ "$found" -eq 1 ] || warn "no kernel with headers found (linux-headers package?)"
+    # the keyboard modules are in the initramfs: rebuild the one of the upgraded kernel
+    if [ -n "$upgraded" ] && command -v dracut >/dev/null; then
+        dracut --force --kver "$upgraded"
+        if [ -x /usr/local/sbin/limine-void ]; then /usr/local/sbin/limine-void sync || warn "limine-void sync failed"; fi
+        echo "t2bce $T2BCE_VER installed for $upgraded: reboot to use it"
+    fi
 }
 
 cmdline_add() { # cmdline_add PARAM : adds to GRUB_CMDLINE_LINUX_DEFAULT if missing

@@ -133,11 +133,11 @@ list_apps() {
                 gsub(/%c/, name, cmd)
                 gsub(/ ?%[fFuUdDnNikvm]/, "", cmd)
                 prog = cmd; sub(/ .*/, "", prog); sub(/.*\//, "", prog)
-                print name "\t" cmd "\t" term "\t" icon "\t" kw " " prog
+                print name "\t" cmd "\t" term "\t" icon "\t" kw " " prog "\t" tolower(wmc " " id " " prog)
             }
-            name = ""; cmd = ""; term = "false"; type = ""; nodisplay = ""; hidden = ""; icon = ""; kw = ""
+            name = ""; cmd = ""; term = "false"; type = ""; nodisplay = ""; hidden = ""; icon = ""; kw = ""; wmc = ""
         }
-        FNR == 1 { flush(); ing = 0 }
+        FNR == 1 { flush(); ing = 0; id = FILENAME; sub(/.*\//, "", id); sub(/\.desktop$/, "", id) }
         /^\[/ { ing = ($0 == "[Desktop Entry]"); next }
         !ing { next }
         {
@@ -146,6 +146,7 @@ list_apps() {
             if (key == "Name" && name == "") name = val
             else if (key == "Exec" && cmd == "") cmd = val
             else if (key == "Icon" && icon == "") icon = val
+            else if (key == "StartupWMClass") wmc = val
             else if (key == "Terminal") term = val
             else if (key == "Type") type = val
             else if (key == "NoDisplay") nodisplay = val
@@ -177,6 +178,14 @@ run_app() { # run_app NOM : retourne 1 si aucune application de ce nom
     line="$(list_apps | awk -F'\t' -v n="$1" '$1 == n { print; exit }')"
     [ -n "$line" ] || return 1
     count_app "$1"
+    # Already open but minimized: bring it back (to its workspace, focused) instead of starting another instance
+    ids="$(printf '%s' "$line" | cut -f6)"
+    if [ -n "$ids" ]; then
+        for w in $("$(dirname "$0")/fili-window" list 2>/dev/null); do
+            aid="$(niri msg --json windows | jq -r --argjson w "$w" '.[] | select(.id == $w) | .app_id // empty' | tr 'A-Z' 'a-z')"
+            case " $ids " in *" $aid "*) [ -n "$aid" ] && { "$(dirname "$0")/fili-window" restore "$w"; exit 0; } ;; esac
+        done
+    fi
     cmd="$(printf '%s' "$line" | cut -f2)"
     istty="$(printf '%s' "$line" | cut -f3)"
     if [ "$istty" = "true" ]; then

@@ -35,6 +35,8 @@ BarModule {
 
     property string text: ""
     property string cls: ""
+    // "stack" of the state: up to two small lines [name, value, warn] after the icon (plan limits of the AI agent)
+    property var stack: []
     // Text or card of the fili-tooltip (see FiliTooltip)
     property var tip: ""
     // Help line of the fili-tooltip (what the clicks do)
@@ -79,6 +81,7 @@ BarModule {
     }
     function apply(j) {
         mod.text = j.text ?? "";
+        mod.stack = Array.isArray(j.stack) ? j.stack.slice(0, 2) : [];
         mod.cls = Array.isArray(j["class"]) ? (j["class"][0] ?? "") : (j["class"] ?? "");
         mod.tip = j.tooltip ?? "";
     }
@@ -148,7 +151,7 @@ BarModule {
         id: content
         anchors.centerIn: parent
         flow: Grid.LeftToRight
-        columns: mod.vertical ? 1 : 3
+        columns: mod.vertical ? 1 : 4
         spacing: mod.vertical ? 1 : FiliTheme.labelGap
         horizontalItemAlignment: Grid.AlignHCenter
         verticalItemAlignment: Grid.AlignVCenter
@@ -174,6 +177,25 @@ BarModule {
             color: mod.colors[mod.cls] ?? mod.colors[""] ?? mod.color
             font.family: FiliTheme.font
             font.pixelSize: mod.vertical ? FiliTheme.sizeSmall : FiliTheme.size
+        }
+        // Two lines in the height of the bar: names on the left, values aligned on the right
+        Grid {
+            objectName: "stack"
+            visible: mod.stack.length > 0 && mod.display !== "icon"
+            columns: 2
+            columnSpacing: 3
+            horizontalItemAlignment: Grid.AlignRight
+            Repeater {
+                model: mod.stack.reduce((cells, line) => cells.concat([{ text: line[0], name: true }, { text: line[1], warn: line[2] }]), [])
+                Text {
+                    required property var modelData
+                    text: modelData.text
+                    height: Math.floor(FiliTheme.barHeight / 2) - 1
+                    verticalAlignment: Text.AlignVCenter
+                    color: modelData.name ? FiliTheme.barMuted : modelData.warn ? FiliTheme.barWarn : FiliTheme.barText2
+                    font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall - 2; features: ({ "tnum": 1 }) }
+                }
+            }
         }
     }
     // Blinking (backup running): opacity toggled every second, two renders per cycle instead of a continuous

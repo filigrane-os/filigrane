@@ -8,7 +8,7 @@
 <p align="center"><em>The OS, discreetly.</em></p>
 
 <p align="center">
-  <img src="docs/img/desktop.png" alt="The Filigrane desktop: the bar, Casier, Aéroport and the Lia chat drawer over a misty forest, with the Quai at the bottom" width="860">
+  <img src="docs/img/film.webp" alt="Film of the Filigrane desktop, without sound: the bar and its panels, each application opened from the launcher, the settings and the themes" width="860">
 </p>
 
 **Filigrane** is a light, modern Linux desktop built on Void Linux and the niri compositor, with a Quickshell shell (the *fili-shell*) and a handful of small native apps. The whole machine is described by this git repository, so any x86_64 machine can replay it: a virtual machine, a PC or an Intel Mac.
@@ -102,6 +102,7 @@ Small native programs (Rust and Qt Quick), built on one shared kit, [`fili-ui`](
 | **Cinema** | [`fili-video`](https://github.com/filigrane-os/fili-video) | Video player (libmpv) that resumes where you stopped. |
 | **Cassette** | [`fili-recorder`](https://github.com/filigrane-os/fili-recorder) | Sound and screen recorder and player. |
 | **Aiguillage** | [`fili-branch`](https://github.com/filigrane-os/fili-branch) | The git branches of the machine: conflicts, tests, merge with undo. |
+| **Sismographe** | [`fili-stats`](https://github.com/filigrane-os/fili-stats) | What each application and service uses over time: processor, memory, network, disk, and what looks wrong. |
 | **PhotoCraft** | [`fili-photocraft`](https://github.com/filigrane-os/fili-photocraft) | Image editor on the PhotoCraft engine (young, not part of the distribution yet). |
 | **Lia** | [`fili-ai`](https://github.com/filigrane-os/fili-ai) | The optional AI assistant, [below](#the-ai). |
 
@@ -126,8 +127,9 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 | Cinema | 0.6.0 | ~106 MB | 59 MB | 47 MB | none measurable | offscreen, no video |
 | Baladeur | 0.8.0 | ~88 MB | 59 MB | 52 MB | none measurable | offscreen, not playing |
 | Rolodex | 0.2.0 | ~80 MB | 50 MB | 44 MB | < 0.1 % | offscreen, empty profile |
-| Lia | 0.5.0 | ~161 MB | ~67 MB | 52 MB | < 1 % | drawer open; its daemon ~1 MB |
+| Lia | 0.6.0 | ~161 MB | ~68 MB | 50 MB | < 1 % | drawer open; its daemon ~1 MB |
 | Aiguillage | | | | | | not measured yet |
+| Sismographe | 0.1.0 | ~91 MB | | 40 MB | none measurable | offscreen; its collector stays resident: ~3 MB, 0.05 % of a core |
 
 ## The AI
 

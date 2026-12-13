@@ -258,6 +258,14 @@ ShellRoot {
                 expectClick("ai", L, "fili-ai-session focus");
                 t.find(t.bar.contentItem, "ai").hover.meta = false;
                 expectMenu("ai", "fili-ai pick", false);
+                const aiMod = t.find(t.bar.contentItem, "ai");
+                const bare = aiMod.implicitWidth;
+                aiMod.apply({ text: "x", stack: [["5h", "34%", false], ["7d", "12%", false]] });
+                const lines = t.find(aiMod, "stack");
+                lines.forceLayout();
+                lines.parent.forceLayout();
+                ok(lines.visible && lines.implicitHeight <= FiliTheme.barHeight && aiMod.implicitWidth > bare, "fili-bar script module: two stacked lines fit in the bar", lines.implicitHeight + " " + aiMod.implicitWidth);
+                aiMod.apply(aiMod.value);
                 expectMenu("recorder", "fili-recorder", true);
                 expectMenu("baladeur", "fili-music", true);
                 // Global theme (~/.config/filigrane/theme.toml): the mode takes precedence over [theme], invalid value ignored, # inside quotes
@@ -543,6 +551,11 @@ ShellRoot {
                    && busy.tooltip.rows.some(r => r[0] === "5-hour limit" && r[1].startsWith("34 %") && Math.abs(r[2].value - 0.344) < 1e-6 && Math.abs(r[2].mark - 0.8) < 0.01), "BarState: AI agent working, card (title, context, limits and gauges)", JSON.stringify(busy));
                 const ask = probeAgent.aiFor({ sessions: [{ id: "a", state: "waiting", attention: true, window: 7, message: "Bash?" }] }, null, {});
                 ok(ask.text.endsWith(" ASK") && ask["class"] === "waiting" && ask.tooltip.rows.some(r => r[1] === "Bash?"), "BarState: AI agent waiting (ASK)", JSON.stringify(ask));
+                // From the version of Lia that shows the plan limits next to the icon (none in the older pinned ones)
+                if (probeAgent.aiStack) {
+                    const plan = probeAgent.aiStack({ five_hour: { used_percentage: 93.4, resets_at: 2000 }, seven_day: { used_percentage: 12, resets_at: 500 } }, 1000);
+                    ok(JSON.stringify(plan) === JSON.stringify([["5h", "93%", true], ["7d", "0%", false]]), "BarState: AI agent, both plan limits next to the icon (warning at 90, window over = 0)", JSON.stringify(plan));
+                }
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "waiting", attention: true, window: 7 }] }, 7, {})["class"] === "idle", "BarState: AI agent looked at, no longer highlighted");
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "done", attention: true, window: 7 }, { id: "b", state: "idle" }] }, null, {}).text.endsWith(" DONE"), "BarState: AI agent, turn finished (DONE)");
             },
@@ -717,13 +730,19 @@ ShellRoot {
                 FiliNotification.history = FiliNotification.history.slice(2);
             },
             () => ok(FiliNotification.history.length === 3, "fili-shell notification dismiss-all"),
-            // A notification naming a panel hangs under its module and opens it on its argument
-            wait(() => t.shell("notify-send -a test --hint=string:x-fili-panel:network --hint=string:x-fili-panel-arg:7 'Anchored' 'b'"), () => FiliNotification.anchor !== null),
+            // A notification naming a panel hangs under its module and opens it on its argument. The bubble goes to the screen
+            // that has the focus and the bench has a bar on the first one only: the focus is put there
+            wait(() => {
+                t.niriWas = Niri.workspaces;
+                Niri.workspaces = Niri.workspaces.map(w => Object.assign({}, w, { output: Quickshell.screens[0].name }));
+                t.shell("notify-send -a test --hint=string:x-fili-panel:network --hint=string:x-fili-panel-arg:7 'Anchored' 'b'");
+            }, () => FiliNotification.anchor !== null),
             () => ok(FiliNotification.anchor.panel === "network" && FiliNotification.groups(true).length === 1 && FiliNotification.groups(false).every(g => g.items.every(p => p.n.summary !== "Anchored")), "fili-notification hangs under the module of its panel", JSON.stringify(FiliNotification.anchor?.panel)),
             () => {
                 FiliNotification.activate(FiliNotification.popups.find(p => p.n.summary === "Anchored").n);
                 ok(FiliPanel.view === "network" && FiliPanel.arg === "7" && !FiliNotification.popups.some(p => p.n.summary === "Anchored"), "fili-notification: a click opens the panel on the argument", FiliPanel.view + " " + FiliPanel.arg);
                 FiliPanel.close();
+                Niri.workspaces = t.niriWas;
                 // The history is counted by the next checks
                 FiliNotification.history = FiliNotification.history.slice(1);
             },
@@ -1375,6 +1394,44 @@ ShellRoot {
                 FiliSettings.close();
             },
             // fili-settings Bar: modules of the manifests, switch, move up / down and to the other side by fili-bar
+            // Settings > Notifications: per application, shown or not and which sound
+            () => {
+                FiliSound.read('[sound]\ndefault = "bell"\n[apps."Facteur"]\nsound = "drop"\n[apps."Bavard"]\nenabled = false\n');
+                ok(FiliSound.soundOf("Facteur") === "drop" && FiliSound.soundOf("Other") === "bell" && FiliSound.soundOf("niri") === "none"
+                    && !FiliSound.enabledFor("Bavard") && FiliSound.enabledFor("Facteur"), "notifications.toml: default sound, sound and switch per application", FiliSound.toml());
+                const written = FiliSound.toml();
+                FiliSound.read(written);
+                ok(FiliSound.toml() === written, "notifications.toml: written as read", written);
+                FiliSound.seen = [];
+                FiliSound.saw("Facteur");
+                FiliSound.saw("Bavard");
+                FiliSound.saw("Facteur");
+                FiliSound.declare('["Facteur"]\ncommand = "fili-mail"\n["Absent"]\ncommand = "nope"\n["fili-battery"]\nlabel = "Battery"\ngroup = "system"\nalways = "true"\n');
+                FiliSound.installed = ["Facteur"];
+                ok(FiliSound.listOf("apps").join() === "Bavard,Facteur" && FiliSound.listOf("system").join() === "fili-battery",
+                    "notifications: installed senders listed before their first notification, system apart", FiliSound.listOf("apps").join());
+                FiliSound.setApp("fili-battery", "enabled", false);
+                ok(FiliSound.enabledFor("fili-battery"), "notifications: the battery warnings cannot be turned off");
+                FiliSound.listed("bell.wav\ndrop.wav\n@\nmine.ogg\nnotes.txt\n");
+                ok(FiliSound.seen.join() === "Bavard,Facteur" && FiliSound.sounds.map(s => s.value).join() === "notification,bell,drop,mine.ogg",
+                    "notifications: applications remembered, sounds of the distribution and of the user", JSON.stringify(FiliSound.sounds));
+                ok(FiliSettings.pages.length * FiliSettings.rowHeight <= 560 - 2 * FiliTheme.space3, "fili-settings: every page fits in the list", FiliSettings.pages.length);
+                FiliSettings.show("notifications");
+            },
+            () => {
+                const d = FiliSettings.loaded;
+                const pick = t.find(d, "sound-of-Facteur"), sw = t.find(d, "enable-Bavard");
+                ok(pick !== null && sw !== null && pick.current === "drop" && !sw.checked, "fili-settings notifications: one line per application", pick ? pick.current : "null");
+                FiliTheme.ran = [];
+                pick.pick(pick.model.findIndex(m => m.value === "mine.ogg"));
+                sw.press();
+                ok(FiliSound.soundOf("Facteur") === "mine.ogg" && FiliSound.enabledFor("Bavard") && FiliTheme.ran.join() === "sound mine.ogg",
+                    "fili-settings notifications: choosing a sound plays it, the switch turns the application on", JSON.stringify(FiliTheme.ran));
+                FiliSound.read("");
+                FiliSound.seen = [];
+                FiliSound.declare("");
+                FiliSettings.close();
+            },
             () => {
                 FiliSettings.show("bar");
                 const d = FiliSettings.loaded;
@@ -1471,11 +1528,11 @@ ShellRoot {
                     "fili-settings bar: background, Quai edge, background, screens, autohide and switch go through fili-bar", JSON.stringify(FiliTheme.ran));
                 FiliSettings.close();
             },
-            // fili-settings About: the card of Réglages (alias), aka fili-settings
+            // fili-settings About: named in the language of the session, aka fili-settings
             () => {
                 FiliSettings.show("about");
                 const d = FiliSettings.loaded;
-                ok(d !== null && d.name === "Réglages" && d.aka === "fili-settings", "fili-settings about: name Réglages, aka fili-settings", d ? d.name : "null");
+                ok(d !== null && d.name === "Settings" && d.aka === "fili-settings", "fili-settings about: name Settings in English, aka fili-settings", d ? d.name : "null");
                 ok(d.rows[0][0] === "Also known as" && d.rows.every(r => r[1] !== ""), "fili-settings about: aka row and no empty value");
                 FiliSettings.close();
             },
@@ -1670,6 +1727,28 @@ ShellRoot {
                 ok(FiliSettings.open, "fili-settings: toggle opens");
                 FiliSettings.toggle();
                 ok(!FiliSettings.open, "fili-settings: toggle closes");
+            },
+            // Restart button of a panel: the panel stays open and the button says where the restart is
+            () => {
+                FiliPanel.view = "bluetooth";
+                const button = t.find(FiliPanel.loaded, "restart-service");
+                FiliTheme.ran = [];
+                button.press(Qt.LeftButton);
+                button.press(Qt.LeftButton);
+                ok(FiliTheme.ran.length === 1 && FiliTheme.ran[0] === FiliTheme.bin + "/fili-service-restart --progress bluetooth", "fili-panel restart: one command, a second click ignored while busy", JSON.stringify(FiliTheme.ran));
+                ok(FiliPanel.view === "bluetooth" && button.detail === FiliI18n.tr("Restarting…"), "fili-panel restart: panel open, state next to the button", button.detail);
+                ServiceRestart.report("bluetooth", "waiting", "Bluetooth");
+                ok(button.detail === FiliI18n.tr("Starting…"), "fili-panel restart: waiting for the service", button.detail);
+                ServiceRestart.report("bluetooth", "ready", "Bluetooth");
+                ok(button.detail === FiliI18n.tr("Ready") && FiliTheme.ran.length === 1, "fili-panel restart: ready, no notification while a panel is open", button.detail);
+                ServiceRestart.forget("bluetooth");
+                ok(button.detail === "bluetoothd", "fili-panel restart: ready goes away", button.detail);
+                button.press(Qt.LeftButton);
+                FiliPanel.close();
+                FiliTheme.ran = [];
+                ServiceRestart.report("bluetooth", "failed", "Bluetooth");
+                ok(FiliTheme.ran.join("").indexOf("notify-send -a fili-service -u critical 'Bluetooth'") === 0, "fili-panel restart: panel closed, result notified", JSON.stringify(FiliTheme.ran));
+                ServiceRestart.set("bluetooth", "");
             },
             // fili-panel Bluetooth, sharing: protocols greyed out if unavailable, same interface, send command
             () => {
@@ -2209,6 +2288,18 @@ ShellRoot {
                 Niri.setWindows(saved);
             },
             // fili-switcher (Mod+Tab): most recently used first, the first press picks the previous window, presses walk on,
+            // fili-osd: coarse step by default, fine with Alt; the printed level is shown, a bad line is ignored
+            () => {
+                const up = FiliOsd.script("volume", "up", false), fine = FiliOsd.script("volume", "down", true);
+                ok(up.indexOf("10%+") > 0 && fine.indexOf("2%-") > 0 && FiliOsd.script("brightness", "up", false).indexOf("set 8%+") > 0
+                    && FiliOsd.script("keyboard", "down", true).indexOf("set 5%-") > 0, "fili-osd: coarse steps, fine steps with Alt", up + " | " + fine);
+                FiliOsd.show("brightness 42 0");
+                ok(FiliOsd.kind === "brightness" && FiliOsd.level === 42 && !FiliOsd.muted, "fili-osd: shows the level read back");
+                FiliOsd.show("volume 30 1");
+                ok(FiliOsd.muted, "fili-osd: muted volume");
+                FiliOsd.show("garbage");
+                ok(FiliOsd.level === 30, "fili-osd: ignores a bad line");
+            },
             // the commit focuses the chosen window; "app" keeps the current application; Escape and other popups close it
             () => {
                 const saved = Niri.windows, savedFocus = Niri.focusedId;
@@ -2270,6 +2361,17 @@ ShellRoot {
                 FiliAudioSwitch.candidate = fake;
                 FiliAudioSwitch.answer(false);
                 ok(!FiliAudioSwitch.open && FiliAudioSwitch.choices["AA"] === "keep", "fili-audio-switch: without the checkbox nothing changes");
+            },
+            // Unplugged jack (pactl ports): not listed by the sound panel, unless in use
+            () => {
+                const dev = (name, availability) => ({ name: name, active_port: "p", ports: [{ name: "p", availability: availability }] });
+                FiliAudioSwitch.readPorts([dev("jack.out", "not available"), { name: "dsp", ports: [] }], [dev("jack.in", "not available"), dev("mic", "availability unknown")]);
+                ok(JSON.stringify(FiliAudioSwitch.unplugged) === '["jack.out","jack.in"]', "audio: unplugged outputs and inputs read from the ports", JSON.stringify(FiliAudioSwitch.unplugged));
+                FiliPanel.view = "audio";
+                const view = FiliPanel.loaded;
+                ok(!view.listed({ id: 1, name: "jack.in" }, { id: 2 }) && view.listed({ id: 2, name: "mic" }, { id: 2 }) && view.listed({ id: 1, name: "jack.in" }, { id: 1 }), "fili-panel audio: unplugged device hidden unless in use");
+                FiliPanel.close();
+                FiliAudioSwitch.unplugged = [];
             },
             // FiliI18n: tests in English (LANG=C.UTF-8, run.sh); French catalog loaded by hand
             () => {

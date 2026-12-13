@@ -108,6 +108,10 @@ An application closed for lack of memory is an incident too (`kind` `oom`): `bar
 of the kernel in the system log and runs `fili-incident oom APP MIB`. It is not a bug of the application, so it is never
 offered as a GitHub report.
 
+An application that uses too much is one as well (`kind` `usage`): `fili-stats check`, started every hour by the collector of
+Sismographe, runs `fili-incident usage APP MESSAGE` for its warnings (a core kept busy in the background, a leak), once a week at
+most for the same cause. Never offered as a GitHub report either.
+
 ### Incident handlers
 
 A package that can *treat* an incident (the assistant) registers a handler, `shell/incident/<name>.toml` (or

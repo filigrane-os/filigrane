@@ -244,7 +244,7 @@ The root of the module is one of:
 
 - **`BarModule`**: the base. A bar window and an optional panel (`panel: "name"`, `panelSource: Qt.resolvedUrl("<Name>Panel.qml")`, `togglePanel()` on click).
 - **`BarItem`**: a glyph and a value, in the standard look: slate icon or label, then the value in mist. A state colours the whole module.
-- **`BarScript`**: an item fed by a script. The script prints one JSON line `{"text": "...", "class": "...", "tooltip": "..."}` (the protocol of the custom Waybar modules); an empty `text` hides the module.
+- **`BarScript`**: an item fed by a script. The script prints one JSON line `{"text": "...", "class": "...", "tooltip": "..."}` (the protocol of the custom Waybar modules); an empty `text` hides the module. An optional `"stack": [["5h", "34%", false], ["7d", "12%", false]]` draws up to two small lines (name, value, warning) after the icon.
 
 `BarScript` properties:
 

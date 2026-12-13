@@ -1,0 +1,17 @@
+#!/bin/sh
+# Demo stand-in of xbps-install: an invented dry run (each version is one step after the installed one), never installs anything.
+case "$*" in *n*) ;; *) exit 0 ;; esac
+R=https://repo.example/current
+while read -r pkg size dl; do
+    now=$(xbps-query -p pkgver "$pkg" 2> /dev/null) || continue
+    v=${now##*-}; v=${v%_*}                                  # 1.32.0
+    echo "$pkg-${v%.*}.$((${v##*.} + 1))_1 update x86_64 $R $size $dl"
+done <<L
+firefox 284164096 92405760
+pipewire 9437184 2621440
+mesa 41943040 11534336
+ffmpeg6 25165824 7340032
+fili-file 14680064 5033164
+fili-music 18874368 6606028
+git 31457280 7864320
+L

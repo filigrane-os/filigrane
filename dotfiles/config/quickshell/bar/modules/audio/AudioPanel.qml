@@ -12,13 +12,17 @@ ColumnLayout {
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var source: Pipewire.defaultAudioSource
     readonly property var nodes: Pipewire.nodes.values
-    readonly property var sinks: nodes.filter(n => n.audio && n.isSink && !n.isStream)
-    readonly property var sources: nodes.filter(n => n.audio && !n.isSink && !n.isStream)
+    readonly property var sinks: nodes.filter(n => n.audio && n.isSink && !n.isStream && listed(n, sink))
+    readonly property var sources: nodes.filter(n => n.audio && !n.isSink && !n.isStream && listed(n, source))
     readonly property var streams: nodes.filter(n => n.audio && n.isStream && n.isSink && !n.properties["node.link-group"])
     readonly property var captures: nodes.filter(n => n.audio && n.isStream && !n.isSink && !n.properties["node.link-group"])
     readonly property bool hasDsp: nodes.some(n => n.name === "audio_effect.t2-speakers")
     PwObjectTracker { objects: view.nodes }
 
+    // An unplugged jack keeps its node: not offered, unless it is the device in use
+    function listed(n, used) {
+        return n.id === used?.id || FiliAudioSwitch.unplugged.indexOf(n.name) < 0;
+    }
     function name(n) {
         return n.description || n.nickname || n.name;
     }

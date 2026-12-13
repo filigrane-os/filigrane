@@ -11,6 +11,7 @@ Rectangle {
     property string icon
     property string label
     property string detail
+    property color detailColor: FiliTheme.ardoise
     property bool sel: false
     property bool dim: false
     property color tint: sel ? FiliTheme.voile : dim ? FiliTheme.ardoise : FiliTheme.brume
@@ -58,7 +59,7 @@ Rectangle {
         Text {
             visible: btn.detail !== ""
             text: btn.detail
-            color: FiliTheme.ardoise
+            color: btn.detailColor
             // A long detail (speed test result) leaves the label some room and is elided
             Layout.maximumWidth: btn.width * 0.6
             elide: Text.ElideRight

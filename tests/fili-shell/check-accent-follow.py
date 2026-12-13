@@ -8,7 +8,7 @@ import pathlib, re, sys
 qml = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".") / "dotfiles/config/quickshell"
 # file -> how many times the warning colour may be used there (low battery; hot CPU and full disk; captive portal; a gauge near its limit; the
 # do-not-disturb mark of the notification centre)
-warn_allowed = {"bar/modules/power/PowerModule.qml": 1, "bar/modules/resources/ResourcesModule.qml": 2, "bar/modules/network/NetworkModule.qml": 1, "bar/FiliTooltip.qml": 1, "FiliNotification.qml": 1}
+warn_allowed = {"bar/modules/power/PowerModule.qml": 1, "bar/modules/resources/ResourcesModule.qml": 2, "bar/modules/network/NetworkModule.qml": 1, "bar/FiliTooltip.qml": 1, "FiliNotification.qml": 1, "bar/BarScript.qml": 1}
 accent_allowed = {"bar/modules/workspaces/WorkspacesModule.qml"}
 bad = []
 for path in list((qml / "bar").rglob("*.qml")) + [qml / "FiliNotification.qml"]:
