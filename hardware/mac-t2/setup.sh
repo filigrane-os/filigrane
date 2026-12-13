@@ -2,7 +2,7 @@
 # Support for Intel Macs with a T2 chip (MacBook Pro/Air 2018-2020, Mac mini 2018, iMac 2020, iMac Pro, Mac Pro 2019).
 # Approach inspired by Omarchy (install/hardware/apple/fix-t2.sh), adapted to Void:
 # xbps + DKMS (no linux-t2 kernel), dracut, GRUB or Limine (/etc/kernel/cmdline), runit.
-# ./setup.sh [--check] [--only dkms|touchbar|smc|trackpad|keys|boot|audio|fan|sleeplog|net|tools|clock]
+# ./setup.sh [--check] [--only dkms|touchbar|smc|trackpad|keys|boot|audio|fan|power|sleeplog|net|tools|clock]
 # --check: prints whether a T2 chip is detected (code 0 = yes) then exits.
 # Called automatically by bootstrap.sh when the machine is mac-t2 (detected, or forced with --machine).
 set -euo pipefail
@@ -36,6 +36,10 @@ FIRMWARE_URL="https://wiki.t2linux.org/tools/firmware.sh"
 KERNEL_PARAMS=(intel_iommu=on iommu=pt pm_async=off mem_sleep_default=deep rd.luks.allow-discards)
 # wpa_supplicant >= 2.11 breaks Broadcom Wi-Fi (t2linux): workaround on the driver side
 WIFI_PARAM="brcmfmac.feature_disable=0x82000"
+
+# Power limits of the 13" MacBook Pro (28 W chip), in watts: sustained, then bursts (see setup_power)
+POWER_LONG_W="${POWER_LONG_W:-25}"
+POWER_SHORT_W="${POWER_SHORT_W:-30}"
 
 log() { printf '\n[t2] %s\n' "$*"; }
 warn() { printf '[t2] WARNING: %s\n' "$*" >&2; }
@@ -390,6 +394,28 @@ EOF
     ln -sfn /etc/sv/t2fanrd /etc/runit/runsvdir/default/t2fanrd
 }
 
+setup_power() {
+    # The Apple firmware leaves the package limits at 100 W / 125 W and lets macOS manage the power. Under
+    # Linux nothing then slows a 28 W chip down before 100 °C, where the hardware cuts the clock by 17 for
+    # up to 86 ms, every few seconds: longer than an audio buffer, so the sound breaks whatever its priority.
+    local model
+    model="$(cat /sys/class/dmi/id/product_name 2>/dev/null)"
+    case "$model" in
+        MacBookPro15,2|MacBookPro16,2) ;;   # 13" with a 28 W chip, the only ones the values below fit
+        *) warn "no power limit known for $model, left as is"; return 0 ;;
+    esac
+    log "Processor power limit: ${POWER_LONG_W} W sustained, ${POWER_SHORT_W} W in bursts"
+    mkdir -p /etc/udev/rules.d
+    cat > /etc/udev/rules.d/73-t2-power-limit.rules <<EOF
+# filigrane (hardware/mac-t2/setup.sh --only power): stay below the thermal cut-off, which breaks the sound
+SUBSYSTEM=="powercap", KERNEL=="intel-rapl:0", ATTR{constraint_0_power_limit_uw}="${POWER_LONG_W}000000", ATTR{constraint_1_power_limit_uw}="${POWER_SHORT_W}000000"
+EOF
+    udevadm control --reload
+    udevadm trigger --action=change --subsystem-match=powercap --sysname-match=intel-rapl:0   # eudev: no --settle
+    udevadm settle --timeout=10
+    cat /sys/class/powercap/intel-rapl:0/constraint_[01]_power_limit_uw
+}
+
 setup_sleeplog() {
     log "Suspend log (battery before/after, in the socklog log)"
     local ev
@@ -484,6 +510,7 @@ want keys && setup_keys
 want audio && setup_audio
 want boot && setup_boot
 want fan && setup_fan
+want power && setup_power
 want sleeplog && setup_sleeplog
 want net && setup_net
 want tools && setup_tools

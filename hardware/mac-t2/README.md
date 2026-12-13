@@ -12,6 +12,7 @@ Omarchy uses a patched `linux-t2` kernel (Arch). Void has none: we keep the Void
 | Broadcom Wi-Fi, Bluetooth, NVMe, `hid-apple` | Void 6.18 kernel (already enabled). Keyboard: Fn and left Ctrl swapped on the internal keyboard only (`HID_APPLE_OPTS` in `setup.sh`, patch 9002 of the `t2-trackpad` DKMS) |
 | Wi-Fi: firmware | official t2linux script, run by hand (`t2-wifi-firmware`) |
 | Fans | DKMS `applesmc-t2`: `applesmc.c` from v6.18.7 + the `30xx-applesmc` fixes of t2linux (pinned revision, checked against `applesmc/SHA256SUMS`, 6.18 series only). The `applesmc` of the Void kernel blocks the boot on T2: it is blacklisted, and the `t2fanrd` service (Rust, Omarchy values) loads the DKMS version after the boot, or stops if it is missing |
+| Processor power | udev rule `73-t2-power-limit.rules` (13" models with a 28 W chip): 25 W sustained, 30 W in bursts. The Apple firmware leaves 100 W / 125 W; the chip then reached 100 °C under load and the hardware cut its clock by 17 for up to 86 ms every few seconds, which broke the sound. Other values: `POWER_LONG_W=28 POWER_SHORT_W=35 sudo -E ./setup.sh --only power` |
 | Audio: speakers / headphones | ALSA UCM profiles of the t2bce repository; on MacBookPro16,2, macOS-like speaker DSP (`audio/`): asahi-audio FIR of the 13" M1 MacBook Pro (j293, same chassis) + bankstown + lsp-plugins, loaded by WirePlumber (~10 % of one core while playing) |
 | Trackpad | DKMS `t2-trackpad`: `hid-apple` and `hid-magicmouse` from v6.18.7 + t2linux fixes (HID part of 4001, 4003-4005, pinned revision) + `9001` (manual port of the stable fixes up to v6.18.57, including a security fix). Without it, the Void kernel sees the trackpad as a mouse (no two-finger scrolling). On wake, the trackpad could stay out of multitouch mode (clicks only, pointer frozen): `/etc/zzz.d/resume/20-t2-trackpad` reloads `hid_magicmouse` after every wake through `/usr/local/bin/t2-trackpad-reset`, which the menu also offers by hand ("Trackpad: Reset", sudo asks for the password) (`setup.sh --only trackpad`). `t2-compat.h` replaces the missing Apple Silicon SPI definitions. 6.18 series only |
 | Keyboard | Command = niri's Mod key (Super), copy/paste = Ctrl+C/V, no keyd remapping. keyd captures the internal keyboard: the `appletb` DKMS (v2, `0001-keyd-virtual-keyboard.patch`) also listens to its virtual keyboard for Fn and waking the Touch Bar. Fn and left Ctrl swapped |
@@ -79,6 +80,6 @@ The ESP is mounted on `/boot/efi`: the kernels stay in `@void`, only `/boot/efi/
 
 In daily use on a MacBookPro16,2 (2020). Not tested on the other T2 models.
 
-Reuse: `./hardware/mac-t2/setup.sh --only dkms|touchbar|smc|trackpad|keys|boot|audio|fan|sleeplog|net|tools|clock` (`T2_FORCE=1` to force it without a detected chip).
+Reuse: `./hardware/mac-t2/setup.sh --only dkms|touchbar|smc|trackpad|keys|boot|audio|fan|power|sleeplog|net|tools|clock` (`T2_FORCE=1` to force it without a detected chip).
 
 Sources: [t2linux](https://wiki.t2linux.org/), [t2bce](https://github.com/AdityaGarg8/t2bce), [Omarchy fix-t2.sh](https://github.com/omacom/omarchy/blob/quattro/install/hardware/apple/fix-t2.sh).
