@@ -1,6 +1,7 @@
 # Plan: Sismographe (fili-stats), the resource history of every application
 
-Status: scope accepted on 2026-12-08, nothing written yet. Next step: P1 (collector).
+Status: scope accepted on 2026-12-08. P1 (collector) written on 2026-12-13, see « P1 as built »; its 24 h measurement is
+still to do. Next step: P2 (cgroups).
 
 ## What it is
 
@@ -21,8 +22,26 @@ The first rule is that measuring costs nothing visible: the OS must stay out of 
 | Incidents, events, `ctl` catalogue, context | `docs/api.md` | output of the analysis, queries by Lia or scripts |
 | Kernel: `PSI`, `TASKSTATS`, `TASK_IO_ACCOUNTING`, `BPF_SYSCALL`, `CGROUP_BPF` | running kernel | P2 and P3 |
 
-The shared code of `budget` and `traffic.rs` moves into one small library crate (`apps/fili-proc`, path dependency)
-instead of being copied a third time.
+## P1 as built
+
+Where this section and the rest of the plan differ, this section is right.
+
+- **No shared crate.** `bootstrap.sh` and `distro/build-repo.sh` treat every folder of `apps/` as one tool and hash only
+  its own files, so the netlink code of `traffic.rs` is copied into `apps/fili-stats/src/net.rs`.
+- **Text files, not binary**: one per UTC day, one letter per line kind (format at the top of `src/store.rs`), readable
+  with `rg`. Only groups that did something are written between two keyframes (every 10 min).
+- **Commands**: `run`, `top`, `series`, `events`, `status` (cost of the collector), `compact`, `fast`; `--json` for
+  programs. They replace the `query` command.
+- **The kernel walks its whole TCP table for each socket read** (about 10 ms here, whatever the number of connections).
+  The sockets are therefore read in one dump for IPv4 and IPv6, and only after 256 KiB on the interface or at a
+  keyframe. Attribution of small traffic can be up to 10 min late; no byte of an open connection is lost.
+- **Memory is `RssAnon`, not PSS**: `smaps_rollup` took 225 ms for 400 processes, three times all the other details.
+  RSS is kept too, but adds shared pages once per process (Chrome: 17 GB of RSS for 6 GB allocated).
+- **Disk counters** are read only for processes that used CPU since the last sample; they are cumulative.
+- **Wakeups** are the time slices of `schedstat`, all threads, every 10 min.
+- **Measured cost** (2026-12-13, 8 cores, about 400 processes, 10 min with a keyframe and a write): 0.066 % of one CPU and
+  3.1 MB of RSS. Slightly above the two ceilings (0.05 %, 3 MB); to be judged on the 24 h measurement.
+- Package versions and `app_id` aliases are left to P3, where they are used.
 
 ## Cost rules
 
@@ -30,12 +49,12 @@ instead of being copied a third time.
    one sample every 30 s loses nothing between two samples, the collector stores the difference. A process that ends
    between two samples is caught through the `cutime`/`cstime` of its parent (P1) or exactly by its cgroup (P2).
 2. **Adaptive rate.** 30 s by default, 5 s while the window is open (it asks through a control file), no sample while
-   the machine is suspended; memory every 30 s from `statm` (cheap), PSS from `smaps_rollup` at most every 10 min.
+   the machine is suspended; memory every 30 s from `statm` (cheap), details at most every 10 min.
    File descriptors and threads every 10 min.
 3. **Rare writes.** Samples stay in memory and go to disk in one block every 10 min (and on exit), so the SSD is not
    woken every 30 s.
 4. **Downsampling with age.** Raw 30 s points for 48 h, mean + max per 5 min for 30 days, per hour for one year.
-   Compact binary records (varint deltas), one file per day, under `~/.local/state/filigrane/fili-stats/`.
+   One text file per day, under `~/.local/state/filigrane/fili-stats/`.
    Target: a few MB per day before downsampling, under 50 MB in total.
 5. **The collector measures itself** and the result is recorded like any other program. Ceilings: under 3 MB of RSS,
    under 0.05 % of one CPU on average, checked with `budget save` / `budget diff` and added to
@@ -92,7 +111,7 @@ Each rule is explainable in one sentence and shown with its graph.
 Outputs:
 - Incidents through `fili-incident` (one per finding, throttled), never a new notification channel.
 - A weekly report (top consumers, changes from last week, findings), shown in the window and readable as JSON.
-- `fili-stats query` (JSON): `apps`, `series APP METRIC --since 7d --step 5m`, `findings`, `compare APP V1 V2`. Lia and
+- JSON commands: `top --json`, `series APP METRIC --since 7d --step 5m`, then `findings` and `compare APP V1 V2` (P3). Lia and
   scripts use it; Sismographe works without Lia.
 - `fili-stats release APP`: the version / CPU / RAM line for the README of an application, measured from real use
   (replaces the hand measurement done at each release).
@@ -111,10 +130,10 @@ Qt Quick, kit `Fili.UI`, anatomy of Casier (`app-window.md`), menu shared with t
 
 ## Phases
 
-1. **P1, collector**: `apps/fili-proc` (shared code from `budget` and `traffic.rs`), `apps/fili-stats` daemon
+1. **P1, collector** (written): `apps/fili-stats` daemon
    started by niri (`spawn-at-startup`), `/proc` + `sock_diag` + interface counters + PSI + machine sensors, storage
-   and downsampling, `fili-stats query` and `fili-stats top --since`. Done when `budget diff` shows it under the
-   ceilings after 24 h and `query` returns a day of data.
+   and downsampling, `fili-stats top` and `fili-stats series`. Done when `budget diff` shows it under the
+   ceilings after 24 h and `series` returns a day of data.
 2. **P2, cgroups**: `fili-cg`, niri `spawn` lines and runit run scripts, collector reading cgroups when present (falls
    back to `/proc`), PSI and OOM per application.
 3. **P3, analysis**: findings, incidents, weekly report, `release`. Optional eBPF network accounting in a tiny root
