@@ -254,6 +254,14 @@ Singleton {
             panel.screensChanged();
         }
     }
+    // After a switch from another panel the window got no focus to lose: another window being focused closes it
+    Connections {
+        target: Niri
+        function onFocusedIdChanged() {
+            if (panel.open && Date.now() - panel.switchedAt > 500)
+                panel.close();
+        }
+    }
     Connections {
         target: FiliShell
         function onPopupOpened(who) {
