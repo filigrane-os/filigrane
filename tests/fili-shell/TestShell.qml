@@ -730,13 +730,19 @@ ShellRoot {
                 FiliNotification.history = FiliNotification.history.slice(2);
             },
             () => ok(FiliNotification.history.length === 3, "fili-shell notification dismiss-all"),
-            // A notification naming a panel hangs under its module and opens it on its argument
-            wait(() => t.shell("notify-send -a test --hint=string:x-fili-panel:network --hint=string:x-fili-panel-arg:7 'Anchored' 'b'"), () => FiliNotification.anchor !== null),
+            // A notification naming a panel hangs under its module and opens it on its argument. The bubble goes to the screen
+            // that has the focus and the bench has a bar on the first one only: the focus is put there
+            wait(() => {
+                t.niriWas = Niri.workspaces;
+                Niri.workspaces = Niri.workspaces.map(w => Object.assign({}, w, { output: Quickshell.screens[0].name }));
+                t.shell("notify-send -a test --hint=string:x-fili-panel:network --hint=string:x-fili-panel-arg:7 'Anchored' 'b'");
+            }, () => FiliNotification.anchor !== null),
             () => ok(FiliNotification.anchor.panel === "network" && FiliNotification.groups(true).length === 1 && FiliNotification.groups(false).every(g => g.items.every(p => p.n.summary !== "Anchored")), "fili-notification hangs under the module of its panel", JSON.stringify(FiliNotification.anchor?.panel)),
             () => {
                 FiliNotification.activate(FiliNotification.popups.find(p => p.n.summary === "Anchored").n);
                 ok(FiliPanel.view === "network" && FiliPanel.arg === "7" && !FiliNotification.popups.some(p => p.n.summary === "Anchored"), "fili-notification: a click opens the panel on the argument", FiliPanel.view + " " + FiliPanel.arg);
                 FiliPanel.close();
+                Niri.workspaces = t.niriWas;
                 // The history is counted by the next checks
                 FiliNotification.history = FiliNotification.history.slice(1);
             },

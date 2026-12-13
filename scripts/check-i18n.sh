@@ -53,13 +53,16 @@ for catalog in lib/i18n/*.sh; do
 done
 # fili-shell: JSON catalogs shared by the QML and bar-stats
 python3 - <<'PY' || rc=1
-import glob, json, re, sys
+import glob, json, os, re, sys
 keys = set()
 for f in glob.glob("dotfiles/config/quickshell/**/*.qml", recursive=True) + glob.glob("users/*/dotfiles/config/quickshell/**/*.qml", recursive=True):
     keys |= {json.loads('"' + k + '"') for k in re.findall(r'\bFili(?:I18n)?\.tr\("((?:[^"\\]|\\.)*)"', open(f).read())}
 # Labels of the default fallback menu (appmenu/_default.json): translated by the bar from the same catalog
 for f in glob.glob("dotfiles/config/filigrane/appmenu/_default.json"):
     keys |= set(re.findall(r'"label":\s*"((?:[^"\\]|\\.)*)"', open(f).read()))
+# Texts translated through a variable (FiliSound.qml): the names of the message senders and those of the alert sounds
+keys |= set(re.findall(r'(?m)^label\s*=\s*"([^"]*)"', open("dotfiles/config/quickshell/notify-senders.toml").read()))
+keys |= {os.path.basename(f)[:-4].replace("-", " ").capitalize() for f in glob.glob("brand/sound/alerts/*.wav")}
 for f in glob.glob("apps/bar-stats/src/*.rs") + glob.glob("apps/fili-automount/src/*.rs"):
     src = open(f).read().split("#[cfg(test)]")[0]
     keys |= {json.loads('"' + k + '"') for k in re.findall(r'\btrf?\("((?:[^"\\]|\\.)*)"', src)}
