@@ -77,6 +77,8 @@ inside() {
         XDG_CURRENT_DESKTOP=niri XDG_SESSION_TYPE=wayland XDG_DATA_DIRS=/usr/local/share:/usr/share
         LANG=en_US.utf8 TZ=Europe/Paris
         XCURSOR_THEME=Adwaita XCURSOR_SIZE=24 FILI_DEMO=1 DBUS_SYSTEM_BUS_ADDRESS="unix:path=$RT/system-bus")
+    # The sound can go to another output, for instance a null sink while pictures are taken off screen
+    [ -z "${FILI_DEMO_SINK:-}" ] || env+=(PULSE_SINK="$FILI_DEMO_SINK" PIPEWIRE_NODE="$FILI_DEMO_SINK")
     exec bwrap "${args[@]}" env -i "${env[@]}" dbus-run-session -- "$IN/.filigrane/demo/inside.sh"
 }
 

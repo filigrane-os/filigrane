@@ -47,4 +47,8 @@ Found on 2026-12-13 while filming the demo session (`demo/README.md`). In order:
 - `demo/record.sh` ran from end to end; the film lasts 3:00.
 - Music: "arbitrary" by sdacfn, CC0, free for any use: the film can be published with its sound.
 - Sound (fixed): the music is mastered close to the maximum and its peaks passed 0 dB once encoded again, which crackled;
-  `demo/record.sh` lowers it by 5 dB (-14 LUFS).
+  `demo/record.sh` now puts the original file under the picture once, 7 dB lower (-16 LUFS, peaks at -6 dB).
+
+## 6. Seen while filming the website
+
+- The launcher finds Proton Mail Bridge, not Facteur, when "mail" is typed: Facteur needs the keyword in its launcher.

@@ -1,6 +1,11 @@
 # Plan: the Filigrane website
 
-Status: proposed 2026-12-13, nothing built yet.
+Status: step 1 done on 2026-12-13 (mock-up in `~/Projects/filigrane-os.github.io/mockup/`, second round after the first
+review: the 14 application pages, moving pictures, alpha notice). Waiting for the approval of the look before step 2.
+
+From the review: the name is written FILIGRANE, in capitals, everywhere on the site; the system is presented as an
+**alpha** (it becomes a beta when someone else can install it alone); the first picture shows two windows side by side
+with Lia on the right.
 
 A static site (Hugo) that presents Filigrane the way Apple presents its desktop system: one idea per screen, the real product
 in large pictures, one page per application, and one page that lists every feature.
