@@ -2,9 +2,9 @@
 
 Status: P1 to P6 done. P1 to P3 released as v0.1.0, P4 (incidents, "Recently", "Troubleshoot…"), P5 (Wi-Fi) and P6
 (Bluetooth) tested live and released as v0.2.0 on 2026-12-14 (filigrane-os/fili-doctor), pinned here in
-apps/fili-doctor/upstream; "Troubleshoot…" in the sound, network and Bluetooth panels of the bar. Next (v0.3.0, Thomas
-found the Wi-Fi and Bluetooth pages poorer than the sound): a "Recently" band for both, an "Internet" box after the
-names, more on the cards without opening them (bitrate, channel, IPv6; battery, kind, signal, codec and profile).
+apps/fili-doctor/upstream; "Troubleshoot…" in the sound, network and Bluetooth panels of the bar. v0.3.0 released and
+pinned on 2026-12-14: "Recently" for the Wi-Fi and the Bluetooth (iwd, bluetoothd and kernel logs from socklog), an
+Internet box, link speed, channel, IPv6, Bluetooth kinds, profiles and an idle sound box. Next: new domains, to choose.
 Display name **Synoptique** (chosen by
 Thomas on 2026-12-14), program `fili-doctor`. A synoptic panel is the wall diagram of a control room (power plant,
 railway): the whole installation at a glance, with the faulty part lit up. That is what this app is.
