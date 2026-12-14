@@ -3,7 +3,7 @@
 Status: look approved and step 2 done on 2026-12-14. <https://filigrane-os.github.io/> is online in English and French:
 hero, what FILIGRANE is, why it does not start from an AI agent, alpha notice, install. Search engines are asked not to list
 it until it is announced (`params.announced` in `hugo.toml`). Step 3 done the same day: 108 pictures in the site's `assets/img/apps/`. Step 4 done the same day: the whole home page and `/desktop/`, checked at 390, 768, 1440 and 2560 px. Next: step 5. The mock-up stays in
-`~/Projects/filigrane-os.github.io/mockup/`, out of git: the source of the styles and of the pages to come.
+`~/Projects/filigrane-website/mockup/`, out of git: the source of the styles and of the pages to come.
 
 From the review: the name is written FILIGRANE, in capitals, everywhere on the site; the system is presented as an
 **alpha** (it becomes a beta when someone else can install it alone); the first picture shows two windows side by side
@@ -16,9 +16,9 @@ in large pictures, one page per application, and one page that lists every featu
 
 | Subject | Choice | Why |
 |---|---|---|
-| Repository | `filigrane-os/filigrane-os.github.io`, public, separate from the distribution | Same split as `tornade.github.io`; served at the root of the domain |
-| Deployment | GitHub Actions to GitHub Pages, on every push to `main` | Same workflow as Tornade, see below |
-| Address | `https://filigraneos.com/` (set in the Pages settings once the DNS records lead to GitHub; records in the README of the site); `filigrane-os.github.io` then redirects to it | Domain chosen on 2026-12-13 |
+| Repositories | `filigrane-os/filigrane-website`, private: the sources. `filigrane-os/filigrane-os.github.io`, public: only the built site, one commit without history | Same split as Tornade; served at the root of the domain |
+| Deployment | GitHub Actions of the private repository, on every push to `main`: build, check, then `scripts/publish.sh` replaces the public repository (secret `DEPLOY_TOKEN`) | Same as Tornade, see below |
+| Address | `https://filigraneos.com/` (`static/CNAME` and `baseURL`, once the DNS records lead to GitHub; records in the README of the site); `filigrane-os.github.io` then redirects to it | Domain chosen on 2026-12-13 |
 | Languages | English at `/`, French at `/fr/` | Same Hugo setup as Tornade; Spanish can follow |
 | Styles | Plain CSS through Hugo Pipes, a little vanilla JavaScript, no Node | Tornade uses Tailwind and daisyUI; here ready-made components would fight the design, and the build is shorter |
 | Fonts | Jost and JetBrains Mono, served by the site | No request to a third party |
@@ -162,14 +162,15 @@ in size and data. All are taken again in the demo session (`demo/`): invented us
 
 ## Deployment
 
-`.github/workflows/hugo.yml`, on the model of `tornade.github.io`: install a pinned Hugo, build with `--minify` and the Pages
-address, `upload-pages-artifact`, `deploy-pages`. Differences:
+`.github/workflows/hugo.yml`, in `filigrane-website`, on the model of `tornade-website`: install a pinned Hugo, build with `--minify`,
+check, then push `public/` to `filigrane-os.github.io` as a single commit (`scripts/publish.sh`). Differences:
 
 - No Node step; Hugo pinned to 0.172.2 with its checksum, the version packaged by Void. The daily build comes with step 5, when the site
   starts to read the applications' repositories.
 - Also runs once a day, so a new application version appears without a commit.
 - On a pull request: build, internal links and page weight are checked, nothing is deployed.
-- Pages source set to "GitHub Actions"; `main` protected with the ruleset of the other repositories.
+- Pages of the public repository serves its `main` branch. `DEPLOY_TOKEN` is a fine-grained token limited to that repository.
+- GitHub does not enforce rulesets on a private repository of a free organization: a change still goes through a pull request, by habit.
 
 ## Steps
 
