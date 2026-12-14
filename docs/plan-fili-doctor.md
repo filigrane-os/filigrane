@@ -1,7 +1,8 @@
-# Plan: the system doctor (program `fili-doctor`, display name to choose)
+# Plan: Synoptique (fili-doctor), the system as live diagrams with repair actions
 
-Status: proposed on 2026-12-14, not started (Sismographe 0.2 comes first). The program name `fili-doctor` is provisional
-until the display name is chosen.
+Status: proposed on 2026-12-14, not started (Sismographe 0.2 comes first). Display name **Synoptique** (chosen by
+Thomas on 2026-12-14), program `fili-doctor`. A synoptic panel is the wall diagram of a control room (power plant,
+railway): the whole installation at a glance, with the faulty part lit up. That is what this app is.
 
 ## Why
 
@@ -119,5 +120,4 @@ three domains.
 
 ## Open choices
 
-- Display name (proposals given to Thomas on 2026-12-14).
 - Whether the audio guard should run `fili-doctor check sound` after each restart and notify with the finding.
