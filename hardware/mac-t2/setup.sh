@@ -463,6 +463,36 @@ EOF
         printf '\n# filigrane: internal T2 interface\ndenyinterfaces t2ncm0\n' >> /etc/dhcpcd.conf
     fi
 
+    log "Broadcom Wi-Fi: power save off while a Bluetooth audio device is connected"
+    # The Wi-Fi and the Bluetooth share the BCM4364 radio: with Wi-Fi power save on, the sound of a
+    # Bluetooth headset skipped (macOS does not suffer from it). Power save is kept the rest of the time.
+    # A Bluetooth link appearing or going away runs a short script (no daemon).
+    mkdir -p /usr/local/libexec
+    cat > /usr/local/libexec/t2-bt-audio-wifi <<'EOF'
+#!/bin/sh
+# Wi-Fi power save off while a Bluetooth audio sink (headset, speaker) is connected, on otherwise.
+# Started by /etc/udev/rules.d/74-t2-bt-audio-wifi.rules; DRY=1 prints the decision only.
+[ -n "${DRY:-}" ] || sleep 4   # let bluetoothd update the connected devices
+mode=on
+for d in $(timeout 5 bluetoothctl devices Connected | cut -d' ' -f2); do
+    timeout 5 bluetoothctl info "$d" | grep -q 'UUID: Audio Sink' && mode=off
+done
+for w in /sys/class/net/*/wireless; do
+    i="${w%/wireless}"; i="${i##*/}"
+    [ "$(basename "$(readlink -f "/sys/class/net/$i/device/driver")")" = brcmfmac ] || continue
+    if [ -n "${DRY:-}" ]; then echo "$i: power_save $mode"; continue; fi
+    iw dev "$i" set power_save "$mode" && logger -t t2-bt-audio-wifi "$i power_save $mode"
+done
+exit 0
+EOF
+    chmod 755 /usr/local/libexec/t2-bt-audio-wifi
+    cat > /etc/udev/rules.d/74-t2-bt-audio-wifi.rules <<'EOF'
+# filigrane (hardware/mac-t2/setup.sh --only net): Wi-Fi power save off while a Bluetooth headset is connected
+SUBSYSTEM=="bluetooth", ENV{DEVTYPE}=="link", ACTION=="add|remove", RUN+="/bin/sh -c 'setsid /usr/local/libexec/t2-bt-audio-wifi </dev/null >/dev/null 2>&1 &'"
+EOF
+    udevadm control --reload
+    setsid /usr/local/libexec/t2-bt-audio-wifi </dev/null >/dev/null 2>&1 &   # current state
+
     log "Broadcom Wi-Fi: no wake from suspend"
     # With the lid closed, the machine woke up by itself ~35 s after going to sleep (ARPT in
     # /proc/acpi/wakeup). The lid (LID0) and the keyboard (T2) always wake the machine.
