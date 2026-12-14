@@ -17,6 +17,7 @@ N, D = "$HOME/Pictures/Northlight", "$HOME/Documents/Northlight"
 FADE = .6
 THEMES = ["filigrane", "luxe", "graphite", "contraste"]
 SCREEN = "2560:1600:0:0"         # the nested compositor in the hidden screen, without the frame cage gives it
+CROPS = {}                       # scene: the part of the screen that its clip shows, when it is not the whole of it
 CALM = "fili-shell notification dismiss-all; fili-shell panel close; fili-ai hide"
 ASIDE = "echo 'move 1279 799 10' | fili-demo-pointer 1280 800"
 # Not for the website: the music of the film (a real artist), and the processes of the sandbox in Sismographe: its
@@ -62,7 +63,7 @@ def record(sh, name, steps, out):
     total = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", raw]))
     start = max(0, total - length - .3)
     # libx264 gets the full range from wf-recorder (VA-API does not, see record.sh). The last FADE seconds fade into the first ones, so that the loop has no cut
-    v = (f"[0:v]crop={SCREEN},setparams=range=pc:colorspace=smpte170m,scale=1600:-2:flags=lanczos:in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv,"
+    v = (f"[0:v]crop={CROPS.get(name, SCREEN)},setparams=range=pc:colorspace=smpte170m,scale=1600:-2:flags=lanczos:in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv,"
          f"format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709,fps=30,split[a][b];"
          f"[a]trim=0:{FADE},setpts=PTS-STARTPTS[head];[b]trim={FADE},setpts=PTS-STARTPTS[body];[body][head]xfade=fade:duration={FADE}:offset={length - 2 * FADE}")
     subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-ss", f"{start:.3f}", "-t", f"{length}", "-i", raw, "-filter_complex", v, "-an",

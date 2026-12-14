@@ -96,7 +96,16 @@ CODE = "notify-send -a Facteur 'Northlight Bank' 'Your verification code is 4829
 SCENES["notification"] = (opened("cal"), [(0, f"screen notification-code {CODE}; sleep 1.5")])
 ROW = f"{CALM}; {CLOSE}; niri msg output winit scale 1.75; {ASIDE}; fili-theme use filigrane; fili-theme dark; " + "".join(
     f"(fili-{a} &); sleep 4; niri msg action set-column-width 66.667%; " for a in ["cal", "notes", "mail", "music"])
-SCENES["quai"] = (f"{ROW}niri msg action focus-column-first; sleep 1", [(0, "screen quai-left fili-bar taskbar edge left; sleep 2"), (0, "screen desktop-four fili-bar taskbar edge bottom; sleep 1.5")])
+SCENES["desktop-four"] = (f"{ROW}niri msg action focus-column-first; sleep 1", [(0, "screen desktop-four fili-bar taskbar edge bottom; sleep 1.5")])
+# The dock close up: three workspaces, then windows reached by their number. The clip is the bottom left of the screen.
+# An empty workspace is left at once: the windows open together, then move (the first workspace of niri holds the minimized ones)
+CROPS["quai"] = "1760:880:0:720"
+TO = "; ".join(f"""niri msg action move-window-to-workspace --focus false --window-id $(niri msg -j windows | jq '.[] | select(.app_id == "fili-{a}") | .id') {w}; sleep .5"""
+    for a, w in [("mail", 3), ("im", 3), ("music", 4)])
+SCENES["quai"] = (f"{CALM}; {CLOSE}; niri msg output winit scale 2; {ASIDE}; fili-theme use filigrane; fili-theme dark; fili-bar taskbar edge bottom; fili-bar taskbar scale 130; "
+    + "".join(f"(fili-{a} &); sleep 5; niri msg action set-column-width 66.667%; " for a in ["cal", "contact", "mail", "im", "music"])
+    + f"{ctl('im', 'next-conversation')}; {ctl('music', 'view-albums', 'play-track 2')}; {TO}; niri msg action focus-workspace 2; niri msg action focus-column-first; sleep 1.5", [
+    (1.4, "niri msg action focus-column-right"), (3, "fili-shell taskbar 4"), (6.2, "fili-shell taskbar 5"), (9.4, "fili-shell taskbar 1"), (12.4, "true")])
 SCENES["menu-still"] = (opened("cal"), [(0, "screen menu-open (exec menu &); sleep 2"), (0, "screen desktop-cal fili-shell launcher close; sleep 1")])
 SCENES["settings"] = (opened("cal"), [(0, "screen settings-window fili-shell settings appearance; sleep 2")])
 # The pages are chosen with the pointer: the command opens the window, and closes it when it is open
