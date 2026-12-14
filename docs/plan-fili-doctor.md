@@ -1,7 +1,9 @@
 # Plan: Synoptique (fili-doctor), the system as live diagrams with repair actions
 
 Status: P1 to P3 done, tested live and released as v0.1.0 on 2026-12-14 (filigrane-os/fili-doctor, with actions on
-every card), pinned here in apps/fili-doctor/upstream; next is P4, then P5 and P6. Display name **Synoptique** (chosen by
+every card), pinned here in apps/fili-doctor/upstream. P4 done on 2026-12-14, waiting for Thomas's live test before
+v0.2.0 ("Troubleshoot…" in the sound panel of the bar, `fili-incident system` incidents with targeted handlers and
+"Repair", the "Recently" band and `fili-doctor recent`); next are P5 and P6. Display name **Synoptique** (chosen by
 Thomas on 2026-12-14), program `fili-doctor`. A synoptic panel is the wall diagram of a control room (power plant,
 railway): the whole installation at a glance, with the faulty part lit up. That is what this app is.
 
@@ -121,4 +123,5 @@ three domains.
 
 ## Open choices
 
-- Whether the audio guard should run `fili-doctor check sound` after each restart and notify with the finding.
+- ~~Whether the audio guard should run `fili-doctor check sound` after each restart and notify with the finding.~~
+  Yes (P4): 10 s after a restart, `fili-doctor check sound --incident`; one notification per finding and hour at most.

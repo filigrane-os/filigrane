@@ -28,3 +28,13 @@ if grep -qx 'The computer is slowed down' "$T/sent"; then
 else
     echo "not ok - fili-incident usage: the whole computer"; cat "$T/sent"; exit 1
 fi
+# fili-doctor about the computer itself (the sound): its own title, no GitHub report, once an hour for the same message
+HOME="$T" XDG_STATE_HOME="$T/state" PATH="$T/bin:$PATH" "$T/target/debug/fili-incident" system sound "No default output."
+HOME="$T" XDG_STATE_HOME="$T/state" PATH="$T/bin:$PATH" "$T/target/debug/fili-incident" system sound "No default output."
+n=$(grep -l '"kind": *"system"' "$T"/state/filigrane/incidents/*.json | wc -l)
+if grep -qx 'The sound has a problem' "$T/sent" && ! grep -q '^report=' "$T/sent" && [ "$n" = 1 ]; then
+    echo "ok - fili-incident system: the sound, once an hour"
+else
+    echo "not ok - fili-incident system: the sound, once an hour ($n incidents)"; cat "$T/sent"; exit 1
+fi
+

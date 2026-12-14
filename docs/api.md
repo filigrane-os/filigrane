@@ -112,6 +112,11 @@ An application that uses too much is one as well (`kind` `usage`): `fili-stats c
 Sismographe, runs `fili-incident usage APP MESSAGE` for its warnings (a core kept busy in the background, a leak), once a week at
 most for the same cause. Never offered as a GitHub report either.
 
+A problem of the computer itself, not of a program (the sound stack, the Wi-Fi), is one too (`kind` `system`, `app` the
+area: `sound`, `wifi`, `bluetooth`): `fili-doctor check sound --incident` (started by `fili-audio-guard` after a restart)
+runs `fili-incident system AREA MESSAGE` with its most serious finding, once an hour at most for the same message. Never
+offered as a GitHub report.
+
 ### Incident handlers
 
 A package that can *treat* an incident (the assistant) registers a handler, `shell/incident/<name>.toml` (or
@@ -120,10 +125,14 @@ A package that can *treat* an incident (the assistant) registers a handler, `she
 ```toml
 label = "Ask Lia"                       # the button of the notification and the menu entry
 command = "fili-ai ask"               # run with the prompt as its last argument
+treats = "system/sound, oom"            # optional: only these incidents ("kind" or "kind/app"); default: every one
+input = "prompt"                        # optional: the last argument, "prompt" (default), "id" (the incident) or "none"
 ```
 
-With a handler, the notification also offers its `label`, and `fili-incident ask <id>` runs it with a prompt that points to
-`fili-incident show <id>`. Without one, `ask` says that no assistant is installed.
+With a handler, the notification also offers its `label` (two handlers at most: the ones made for the incident, such as
+Synoptique's "Repair" for `system/sound`, before the general ones, such as the assistant), and `fili-incident ask <id>
+[NAME]` runs the first one (or the one named) with a prompt that points to `fili-incident show <id>`. Without one, `ask`
+says that no assistant is installed.
 
 ## Contacts: the people an application knows
 
