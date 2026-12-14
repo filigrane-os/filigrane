@@ -118,6 +118,7 @@ if want "$SHELL_RE|^apps/fili-preview/upstream|^apps/fili-file/upstream"; then a
 if want "$SHELL_RE|^apps/fili-video/upstream|^apps/fili-file/upstream"; then app_parity fili-video Cinema; app_anatomy fili-video; fi
 if want "$SHELL_RE|^apps/fili-branch/upstream|^apps/fili-file/upstream"; then app_parity fili-branch Aiguillage; app_anatomy fili-branch; fi
 if want "$SHELL_RE|^apps/fili-stats/upstream|^apps/fili-file/upstream"; then app_parity fili-stats Sismographe; app_anatomy fili-stats; fi
+if want "$SHELL_RE|^apps/fili-doctor/upstream|^apps/fili-file/upstream"; then app_parity fili-doctor Synoptique; app_anatomy fili-doctor; fi
 if want "$SHELL_RE|^apps/fili-contact/upstream|^apps/fili-file/upstream"; then app_parity fili-contact Rolodex; app_anatomy fili-contact; fi
 if want "$SHELL_RE|^apps/fili-notes/upstream|^apps/fili-file/upstream"; then app_parity fili-notes Carnet; app_anatomy fili-notes; fi
 if want "$SHELL_RE|^apps/fili-ai/upstream|^apps/fili-file/upstream"; then app_parity fili-ai Lia; fi
@@ -133,6 +134,7 @@ app_suite fili-preview Epreuve test
 app_suite fili-video Cinema test
 app_suite fili-branch Aiguillage test
 app_suite fili-stats Sismographe test
+app_suite fili-doctor Synoptique test
 app_suite fili-contact Rolodex test
 app_suite fili-notes Carnet test
 # Agenda (fili-cal), pinned in apps/fili-cal/upstream: the command line the fili-bar and Lia use (tick, list, add...)
