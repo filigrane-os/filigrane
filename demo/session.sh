@@ -108,8 +108,11 @@ start)
         echo $! > "$DEMO/cage.pid"; rm -f "$DEMO/display"
         for _ in $(seq 50); do [ -s "$DEMO/display" ] && break; sleep 0.1; done
         WAYLAND_DISPLAY="$(cat "$DEMO/display")"; export WAYLAND_DISPLAY
-        wlr-randr --output HEADLESS-1 --custom-mode 2560x1600 || true
+        wlr-randr --output HEADLESS-1 --custom-mode 2568x1632      # 2560x1600 for the session, once the frame cage gives it is taken off || true
     fi
+    # An audio device plugged in meanwhile would open a question in the middle of the screen: answered in advance
+    pactl -f json list cards 2> /dev/null | jq -c '[.[].properties | (."api.bluez5.address", ."device.name") // empty | {(.): "keep"}] | add // {}' \
+        > "$DEMO/home/.local/state/filigrane/audio-switch.json" || true
     rm -rf "$RUN"; mkdir -p "$RUN/pulse"; chmod 700 "$RUN"
     mkfifo "$RUN/demo-cmd"
     ( trap "" HUP; inside ) > "$DEMO/session.log" 2>&1 < /dev/null &

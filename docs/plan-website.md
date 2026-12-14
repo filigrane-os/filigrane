@@ -2,7 +2,7 @@
 
 Status: look approved and step 2 done on 2026-12-14. <https://filigrane-os.github.io/> is online in English and French:
 hero, what FILIGRANE is, why it does not start from an AI agent, alpha notice, install. Search engines are asked not to list
-it until it is announced (`params.announced` in `hugo.toml`). Next: step 3. The mock-up stays in
+it until it is announced (`params.announced` in `hugo.toml`). Step 3 done the same day: 108 pictures in the site's `assets/img/apps/`. Next: step 4. The mock-up stays in
 `~/Projects/filigrane-os.github.io/mockup/`, out of git: the source of the styles and of the pages to come.
 
 From the review: the name is written FILIGRANE, in capitals, everywhere on the site; the system is presented as an
@@ -152,8 +152,10 @@ Arrivage joins once its repository is published.
 Five applications have no screenshot on `main` (Conversations, Carnet, Cinema, Aiguillage, Sismographe), and the others differ
 in size and data. All are taken again in the demo session (`demo/`): invented user, invented data, no account.
 
-- A new scenario, `demo/site.py`, takes every picture in light and dark: whole screen 2560×1600, and the window alone.
-- Theme switcher: the same screen in five or six named themes.
+- `demo/website.py --stills` takes every picture in light and dark: whole screen 2560×1600, and the window alone. The site keeps
+  them as WebP: `NAME.webp`, `NAME-light.webp`, and `NAME-screen*.webp` for one view of each application.
+- Not taken yet, for the pages of step 5: comparing and reducing a PDF (Épreuve), Nearby with devices, the extended screen, Arrivage.
+- Theme switcher: the same screen in the four themes there are (`theme-<id>`), dark and light.
 - Short silent clips (5 to 8 s) cut from the film for Casier, Aéroport, Agenda and Themes.
 - The film: the existing 7.5 MB cut, not the 43 MB master. Check its colours: Cassette's range tag is wrong and washes them out.
 - Hugo makes the WebP sizes. A page loads under 1.5 MB before scrolling, the film only on click.
@@ -175,7 +177,7 @@ address, `upload-pages-artifact`, `deploy-pages`. Differences:
 |---|---|---|
 | 1 | Read and install the skills; mock-up of the home page and of Casier with existing pictures | Thomas approves the look |
 | 2 | Repository, Hugo skeleton, styles, navigation, English and French, workflow | An empty site is online |
-| 3 | `demo/site.py` and all the pictures | Every application in light and dark |
+| 3 | `demo/website.py` and all the pictures | Every application in light and dark |
 | 4 | Home and `/desktop/` | Checked at 390, 768, 1440 and 2560 px |
 | 5 | Application template, Casier first, then the others | 16 pages in both languages |
 | 6 | `/features/`, `/together/`, `/light/`, `/sidecar/`, `/install/`, `/changelog/` | Every README feature is listed |

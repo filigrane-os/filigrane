@@ -70,7 +70,7 @@ from="$(awk -v s="$(cat "$RUN/film-start")" -v e="$ended" -v d="$(ffprobe -v err
 mkdir -p "$(dirname "$out")"
 # By VA-API (Cassette) wf-recorder writes BT.601 in the limited range but says "full range": read as it says, the colours are
 # washed out. By libx264 it does write the full range. The hidden screen has the frame of cage around the session.
-range=tv; crop=""; [ -z "$hidden" ] || { range=pc; crop="crop=2552:1568:0:0,"; }
+range=tv; crop=""; [ -z "$hidden" ] || { range=pc; crop="crop=2560:1600:0:0,"; }
 colours="${crop}setparams=range=$range:colorspace=smpte170m,scale=in_color_matrix=bt601:in_range=$range:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
 # MUSIC_AT: when Baladeur starts to play. The music is mastered close to the maximum, and its peaks crackle each time it is
 # encoded again: the original, 7 dB lower (-16 LUFS), encoded once

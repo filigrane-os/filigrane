@@ -27,7 +27,14 @@ whatever makes a sound: the whole output is recorded. The untouched recording st
 The session lives in `~/.cache/filigrane-demo` and sees nothing of the real home, accounts or buses. Its battery is simulated too. It only shares the
 sound and the compositor.
 
-`website.py` and `website-scenes.py` make the short silent clips and the pictures of the website in the same session.
+`website.py` and `website-scenes.py` make the short silent clips and the pictures of the website in the same session, the pictures
+in dark and in light, the window alone and the whole screen:
+
+```
+demo/session.sh home && demo/session.sh start --hidden      # wait 20 s: the daemons read their accounts
+demo/website.py --stills OUT [SCENE...]; demo/website.py --clips OUT [SCENE...]; demo/session.sh stop
+```
+
 `FILI_DEMO_SINK` sends the sound of the session to the named output.
 
 ## Changing the film
