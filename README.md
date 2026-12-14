@@ -29,7 +29,7 @@ A *filigrane* is a watermark: visible when you look for it, invisible when you r
 - **It gets out of the way.** The system is a thin veil. Idle, it takes about 0.8 GB of RAM and almost no CPU, so memory, cycles and battery go to what you actually run: the browser, your tools, containers, AI agents.
 - **Light by construction.** Native Void packages, runit instead of systemd, no resident Electron, JVM or Node. Home-made tools are small Rust binaries. A `budget` tool measures the cost of everything installed.
 - **Modern where it counts.** A scrollable-tiling Wayland compositor (niri), a thin bar you can put on any screen edge, fine-stroke icons, Jost typography, dark and light modes with a configurable accent, and an interface that follows one written guideline (inspired by classic Mac OS X) rather than whatever each toolkit does.
-- **Agentic.** An AI agent is a first-class citizen, not an add-on. `Mod+Y` opens a chat drawer, it knows the machine's rules (xbps, runit, layers, resource budget), sees what you were looking at ("rename these files" works), and every change it makes to your files is one `fili-tx undo` away.
+- **The desktop first, AI if you want it.** No AI agent is installed unless you ask for one, and nothing in the desktop needs one. If you add one, **Lia** works through the same commands as your own scripts: it knows the machine's rules (xbps, runit, layers, resource budget), sees what you were looking at ("rename these files" works), and the changes it makes to your files are one `fili-tx undo` away.
 - **Declarative and yours.** Packages, services, settings and dotfiles live in the repo. `bootstrap.sh` applies them, idempotently. Your personal accounts and tastes sit in their own layer and never fork the distribution.
 - **Universal.** Developed on an Intel MacBook, built for any PC: one x86_64, glibc, UEFI image of the system, with hardware layers (`hardware/<machine>`) for what differs, such as the T2 drivers of recent Macs.
 - **Open.** Everything is public and in English, and the apps work without the distribution.
@@ -142,13 +142,13 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 
 ## The AI
 
-The agent is part of the system, not a window bolted on top.
+Optional, and off until you choose an agent: `fili-ai use claude`, or `codex`, `opencode`, `ollama` for local models. Lia is one client of the applications among others, and the desktop is complete without it. With an agent:
 
 - **`Mod+Y`** opens **Lia**, a chat drawer whose sessions are kept while it is hidden; `Mod+Ctrl+Y` asks about the application you are in; `Mod+Shift+Y` starts the agent in a terminal. Answers are shown as markdown, and Lia can ask structured questions.
 - **It knows the machine.** The rules of this repository (xbps, runit, layers, resource budget) are its working instructions, and it asks before anything weighty (updates, services, system files).
 - **It sees what you were looking at**: the active application and its selection, so "rename these files" works.
 - **It is reversible.** File changes go through `fili-tx`, one transaction per request, undone with `fili-tx undo`.
-- **It is your choice.** Claude Code, Codex, opencode or local models through Ollama. No agent at all is a valid setting: the system works without Lia. Details: [docs/ai-agent.md](docs/ai-agent.md).
+- **It is your choice.** Claude Code, Codex, opencode, local models through Ollama, or none, which is the default. `fili-ai use none` goes back to it. Details: [docs/ai-agent.md](docs/ai-agent.md).
 
 ## Sidecar: a tablet as a second screen
 

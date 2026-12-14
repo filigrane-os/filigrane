@@ -1,6 +1,8 @@
 # AI agent
 
-Filigrane ships with a helper that starts an AI coding agent on your machine. The agent can install packages, enable services, change settings and update the system, following the rules in `AGENTS.md` and the `filigrane` skill.
+**No agent is installed by default**, and the desktop does not need one. To add one, run `fili-ai use <agent>` (or `FILI_AI=<agent> ./bootstrap.sh` when installing); `fili-ai use none` goes back to none.
+
+Filigrane ships with a helper that starts an AI coding agent on your machine. Once chosen, the agent can install packages, enable services, change settings and update the system, following the rules in `AGENTS.md` and the `filigrane` skill.
 
 ## The chat drawer (`Mod+Y`)
 
@@ -29,11 +31,11 @@ fili-ai status            agent, model, working directory, repo, installed agent
 
 | Agent | Provider | Notes |
 |---|---|---|
-| `claude` | Anthropic, Claude Code | Default. Updates itself |
+| `none` | | Default: no agent |
+| `claude` | Anthropic, Claude Code | Updates itself |
 | `codex` | OpenAI, Codex CLI | Runs in a sandbox |
 | `opencode` | Mistral, Gemini, OpenRouter, DeepSeek... | Asks before every shell command |
 | `ollama` | Local models through Codex CLI | Nothing leaves the machine. Heavy: the default model `gpt-oss:20b` needs about 16 GB of RAM. With less, set `FILI_AI_MODEL=qwen3:8b` (about 6 GB). Ollama only runs while `fili-ai` does |
-| `none` | | No agent |
 
 Binaries live in `~/.local/opt/<agent>-<version>` and are linked in `~/.local/bin`. Models for Ollama live in `~/.ollama/models` (`ollama list`, `ollama rm <model>`).
 
