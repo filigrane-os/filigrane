@@ -9,3 +9,5 @@ socklog-unix
 nanoklogd
 earlyoom
 zramen
+# Network counter of Sismographe: loaded in the kernel at boot, then only a paused process stays
+fili-stats
