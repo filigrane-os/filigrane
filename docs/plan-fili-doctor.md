@@ -1,6 +1,7 @@
 # Plan: Synoptique (fili-doctor), the system as live diagrams with repair actions
 
-Status: proposed on 2026-12-14, not started (Sismographe 0.2 comes first). Display name **Synoptique** (chosen by
+Status: P1 to P3 written on 2026-12-14 in filigrane-os/fili-doctor (branch `develop`), waiting for the live test by
+Thomas before v0.1.0 and the pin here; P4 to P6 not started. Display name **Synoptique** (chosen by
 Thomas on 2026-12-14), program `fili-doctor`. A synoptic panel is the wall diagram of a control room (power plant,
 railway): the whole installation at a glance, with the faulty part lit up. That is what this app is.
 
