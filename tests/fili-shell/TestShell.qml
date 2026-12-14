@@ -558,6 +558,16 @@ ShellRoot {
                 }
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "waiting", attention: true, window: 7 }] }, 7, {})["class"] === "idle", "BarState: AI agent looked at, no longer highlighted");
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "done", attention: true, window: 7 }, { id: "b", state: "idle" }] }, null, {}).text.endsWith(" DONE"), "BarState: AI agent, turn finished (DONE)");
+                // From the version of Lia where DONE and ASK fade and leave the plan limits visible
+                if (probeAgent.doneSeconds !== undefined) {
+                    const calling = (state, age) => probeAgent.aiFor({ sessions: [{ id: "a", state: state, attention: true, window: 7, updated: now - age }], limits: lim }, null, {}, now);
+                    const fresh = calling("done", 10);
+                    ok(fresh.text.endsWith(" DONE") && fresh.stack.length === 2, "BarState: AI agent, DONE keeps the plan limits", JSON.stringify(fresh));
+                    ok(calling("done", 300)["class"] === "idle", "BarState: AI agent, DONE fades after 2 minutes");
+                    const asking = calling("waiting", 300);
+                    ok(asking.text.endsWith(" ASK") && asking.stack.length === 2, "BarState: AI agent, ASK keeps the plan limits", JSON.stringify(asking));
+                    ok(calling("waiting", 700)["class"] === "idle", "BarState: AI agent, an old ASK fades after 10 minutes");
+                }
             },
             wait(() => t.shell('echo "S $(( $(date +%s) - 65 ))" > "$XDG_RUNTIME_DIR/bar-timer"'),
                  () => BarState.timerFile.kind === "S"),
