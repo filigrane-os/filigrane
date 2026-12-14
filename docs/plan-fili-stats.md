@@ -73,6 +73,7 @@ owned by root) and mostly adds the pressure and the exact memory peak of each ap
 | unusual | background CPU or network twice the median of the days before (4 days at least) and 5 deviations above | |
 | regression | a version against the one before, 4 h each: background CPU +50 %, memory +30 % | |
 | pressure | programs waited 30 min for the CPU, 5 min for memory, 15 min for the disk | |
+| heat | the processor was slowed down by its heat for 2 min in 24 h, or stayed within 5 °C of its limit for 30 min | slowed down for 10 min, the last time less than 2 h ago |
 
 - **Compacted rows keep the background part** of CPU and writes (`bg_cpu`, `bg_wr`): a 5-minute bucket with 30 s of focus
   counted as fully in use otherwise, and the days before looked quieter than today.

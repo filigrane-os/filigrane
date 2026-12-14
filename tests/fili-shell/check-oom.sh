@@ -21,3 +21,10 @@ if grep -q 'chrome was closed: memory full' "$T/sent" && ! grep -q '^report=' "$
 else
     echo "not ok - fili-incident oom: notification, no GitHub report"; cat "$T/sent"; exit 1
 fi
+# fili-stats about the whole computer (heat): the title does not blame a program called "machine"
+HOME="$T" XDG_STATE_HOME="$T/state" PATH="$T/bin:$PATH" "$T/target/debug/fili-incident" usage machine "Too hot."
+if grep -qx 'The computer is slowed down' "$T/sent"; then
+    echo "ok - fili-incident usage: the whole computer"
+else
+    echo "not ok - fili-incident usage: the whole computer"; cat "$T/sent"; exit 1
+fi

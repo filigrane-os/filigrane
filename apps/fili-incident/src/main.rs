@@ -550,6 +550,8 @@ fn notify(id: &str) -> Result<(), String> {
     announce(id);
     let title = match text(&incident, "kind") {
         "oom" => format!("{} was closed: memory full", text(&incident, "app")),
+        // fili-stats on the whole computer (heat), no program to blame
+        "usage" if text(&incident, "app") == "machine" => "The computer is slowed down".to_string(),
         "usage" => format!("{} uses a lot of resources", text(&incident, "app")),
         _ => format!("{} had a problem", text(&incident, "app")),
     };
