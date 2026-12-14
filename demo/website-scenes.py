@@ -112,3 +112,18 @@ SCENES["settings"] = (opened("cal"), [(0, "screen settings-window fili-shell set
 ROWS = {"wallpaper": 3, "notifications": 4, "language": 5, "power": 9, "appearance": 2}
 SCENES["settings-tour"] = (f"{opened('cal')}; fili-shell settings appearance; sleep 1.5", [(1.2 + 1.4 * i, f"printf 'move {1280 // 2 - 274} {800 // 2 - 254 + 28 * r} 250\\nclick\\n' | fili-demo-pointer 1280 800")
     for i, r in enumerate(ROWS.values())] + [(8.6, "fili-shell settings")])
+
+# Everyone repairs: the report of an application, Lia corrects it, and the fix is shared after a yes (the bug is invented)
+BUG = """mkdir -p ~/.local/state/filigrane/incidents; rm -f ~/.local/state/filigrane/incidents/*; jq -n --argjson t $(date +%s) '{id:"fili-cal-1-5b1e0c9d",app:"fili-cal",repo:"filigrane-os/fili-cal",
+version:"v0.3.0",kind:"qml",signature:"5b1e0c9d7a2f4c31",message:"TypeError: Cannot read property time of null",when:$t,state:"new",system:"Void Linux",log:["WeekView.qml: TypeError: Cannot read property time of null"]}' \
+> ~/.local/state/filigrane/incidents/fili-cal-1-5b1e0c9d.json"""
+NOTIFY = "fili-incident notify fili-cal-1-5b1e0c9d"
+def press(x, y, ms=500): return f"(echo 'move {x} {y} {ms}'; sleep .2; echo click) | fili-demo-pointer 1280 800"
+# Its clip on the site starts 1.5 s later, on the notification
+SCENES["repair"] = (opened("cal") + "; " + BUG, [(.8, NOTIFY), (2.6, press(1005, 124)), (9.5, press(934, 474, 700)), (15.5, "true")])
+# Synoptique on an invented computer (data/doctor.py): the pointer shows the repair, and the repaired state takes the place of the broken one.
+# Nothing is pressed: the sound of the session is that of the real computer
+REPORT = "~/.local/share/demo/sound.json"
+def sound(state): return f"cp ~/.local/share/demo/sound-{state}.json {REPORT}"
+SCENES["synoptique"] = (sound("broken") + f"; export FILI_DOCTOR_REPORT=$(echo {REPORT}); echo side_folded=1 > ~/.local/state/filigrane/fili-doctor-ui; " + opened("doctor"), [
+    (0, "still synoptique-broken sleep 1"), (2.4, "echo 'move 250 190 900' | fili-demo-pointer 1280 800"), (5, sound("repaired") + "; " + ctl("doctor", "refresh") + "; echo 'move 800 600 700' | fili-demo-pointer 1280 800"), (9.5, sound("broken") + "; " + ctl("doctor", "refresh")), (10.5, "true")])

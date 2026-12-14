@@ -3,7 +3,20 @@
 import json, subprocess, sys, time
 args = sys.argv[1:]
 def out(o): print(json.dumps(o), flush=True)
+def form(args):
+    """Asks a question with Lia's own tool (the MCP server `fili` that the daemon passes), and waits for the answer."""
+    srv = json.loads(sys.argv[sys.argv.index("--mcp-config") + 1])["mcpServers"]["fili"]
+    p = subprocess.Popen([srv["command"], *srv["args"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "ask_user", "arguments": args}}) + "\n"); p.stdin.flush()
+    p.stdout.readline(); p.kill()
+SHARE = {"title": "Share this fix with everyone?", "fields": [{"id": "share", "type": "choice", "label": "The report and the fix go to GitHub, without your private details.",
+         "options": ["Share the fix", "Keep it on this computer"], "default": "Share the fix"}]}
+# An answer may hold a form: the text before it, the form, the text after it
 ANSWERS = [
+    (("incident",), "wrench|Agenda had a problem",
+     ["**Found it.** Agenda cannot open an invitation that has no end time.\n\n```diff\n- end: event.end.time\n+ end: event.end?.time ?? oneHour\n```\n\n"
+      "It is corrected on this computer, and the tests pass. Nobody has reported this one yet.", SHARE,
+      "**Shared.** The project has the report and your fix, ready to be reviewed. You already have it."]),
     (("is playing", "this song"), "music|Music for the opening",
      "You are listening to **arbitrary** by sdacfn, in Baladeur.\n\nIt fits the opening well: a calm start, then it lifts, no vocals. Three tracks of "
      "your library have the same energy:\n\n1. *Harbour Lights*, The Low Tides\n2. *Signal Red*, Ada Voss\n3. *Keeper's Waltz*, Northern Choir\n\n"
@@ -28,11 +41,16 @@ for line in sys.stdin:
     if m.get("type") != "user": continue
     c = m["message"]["content"]
     text = c if isinstance(c, str) else " ".join(b.get("text", "") for b in c)
-    answer = pick(text.strip().splitlines()[-1] if text.strip() else "")[2]
+    # The prompt of an incident has several lines
+    parts = pick("incident" if "incident ID" in text or "Incident ID" in text else text.strip().splitlines()[-1] if text.strip() else "")[2]
+    answer = ""
     out({"type": "system", "subtype": "init", "session_id": sid, "model": "demo", "tools": []})
     time.sleep(0.4)
-    for i in range(0, len(answer), 9):
-        out({"type": "stream_event", "session_id": sid, "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": answer[i:i+9]}}})
-        time.sleep(0.02)
-    out({"type": "assistant", "session_id": sid, "message": {"role": "assistant", "content": [{"type": "text", "text": answer}]}})
+    for part in parts if isinstance(parts, list) else [parts]:
+        if isinstance(part, dict): form(part); continue
+        for i in range(0, len(part), 9):
+            out({"type": "stream_event", "session_id": sid, "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": part[i:i+9]}}})
+            time.sleep(0.02)
+        out({"type": "assistant", "session_id": sid, "message": {"role": "assistant", "content": [{"type": "text", "text": part}]}})
+        answer += part
     out({"type": "result", "subtype": "success", "is_error": False, "session_id": sid, "result": answer})

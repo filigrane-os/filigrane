@@ -90,6 +90,7 @@ def main():
     out = pathlib.Path(args[0]).resolve(); out.mkdir(parents=True, exist_ok=True)
     Inside().wait(TIDY)
     runpy.run_path(str(HERE / "data/stats.py"))["build"](DEMO / "home", HERE.parent, None)
+    runpy.run_path(str(HERE / "data/doctor.py"))["build"](DEMO / "home", HERE.parent, None)
     for name in args[1:] or SCENES:
         if only == "--stills" and not any(s[1].startswith(("still ", "screen ", "themes ")) for s in SCENES[name][1]): continue
         setup, steps = SCENES[name]; sh = Inside(); sh.wait(setup)
