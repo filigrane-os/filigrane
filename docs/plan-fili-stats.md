@@ -173,8 +173,10 @@ Qt Quick, kit `Fili.UI`, anatomy of Casier (`app-window.md`), menu shared with t
 2. **P2, network counter** (written, 0.2.0; replaces the cgroups): three eBPF programs loaded at boot by the runit service
    `fili-stats` (`fili-stats traffic on`), nothing resident as root but `pause`. Bytes per socket with the process that opened
    it, UDP and QUIC included; readable by every user, no address kept. Without it the collector uses `sock_diag`. Tested in
-   a virtual machine: attribution of TCP, UDP and ended programs, removal, no measurable slowdown. A program that lives
-   less than one sample stays in "other traffic".
+   a virtual machine: attribution of TCP, UDP and ended programs, removal, no measurable slowdown. The kernel also keeps the
+   name of the program and of its closest parents, so a program that lives less than one sample is counted under the one
+   behind it. Left in "other traffic": UDP sockets opened before the counter, connections accepted by a server that has
+   ended, and packets without a socket. First 53 minutes on a real machine: nothing unnamed received, 0.7 % sent.
 3. **P3, analysis** (written): findings, incidents, report, `release`.
 4. **P4, window and bar**: the window in its own repository (`filigrane-os/fili-stats`, pinned by `apps/fili-stats/upstream`
    like the other window applications; the collector moves with it), bar sparklines, about card, Lia brief.
