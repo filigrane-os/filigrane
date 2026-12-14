@@ -26,7 +26,7 @@
 
 A *filigrane* is a watermark: visible when you look for it, invisible when you read the page. That is the design brief for an operating system.
 
-- **It gets out of the way.** The system is a thin veil. Idle, it takes about 0.8 GB of RAM and almost no CPU, so memory, cycles and battery go to what you actually run: the browser, your tools, containers, AI agents.
+- **It gets out of the way.** The system is a thin veil. Idle, it took about 0.8 GB of RAM in October 2026 ([how it was measured](#where-it-comes-from)) and almost no CPU, so memory, cycles and battery go to what you actually run: the browser, your tools, containers, AI agents.
 - **Light by construction.** Native Void packages, runit instead of systemd, no resident Electron, JVM or Node. Home-made tools are small Rust binaries. A `budget` tool measures the cost of everything installed.
 - **Modern where it counts.** A scrollable-tiling Wayland compositor (niri), a thin bar you can put on any screen edge, fine-stroke icons, Jost typography, dark and light modes with a configurable accent, and an interface that follows one written guideline (inspired by classic Mac OS X) rather than whatever each toolkit does.
 - **The desktop first, AI if you want it.** No AI agent is installed unless you ask for one, and nothing in the desktop needs one. If you add one, **Lia** works through the same commands as your own scripts: it knows the machine's rules (xbps, runit, layers, resource budget), sees what you were looking at ("rename these files" works), and the changes it makes to your files are one `fili-tx undo` away.
@@ -38,7 +38,7 @@ A *filigrane* is a watermark: visible when you look for it, invisible when you r
 
 Filigrane started on an Intel MacBook, with one question: what would an everyday desktop look like if it cost almost nothing?
 
-Measured on the same MacBook (T2), idle, shortly after boot. On the Mac, Spotlight indexing was turned off (otherwise `mds_stores` pushes the load to 40).
+Measured in October 2026 on the same MacBook (T2), idle, shortly after boot, before the background services of Facteur, Conversations and Aéroport, which add to it. On the Mac, Spotlight indexing was turned off (otherwise `mds_stores` pushes the load to 40).
 
 | | Void + niri | macOS (indexing off) |
 |---|---|---|
