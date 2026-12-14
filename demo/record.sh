@@ -34,7 +34,9 @@ trap finish EXIT
 
 [ -z "$home" ] || "$HERE/session.sh" home > "$DEMO/home.log" 2>&1 || die "no fake data, see $DEMO/home.log"
 if [ -n "$hidden" ]; then
-    sink="$(pactl load-module module-null-sink sink_name=fili_film sink_properties=device.description=Speakers)"
+    # A clear name and node.virtual: the shell then never offers to switch to this silent output (fili-audio-switch),
+    # which otherwise stayed in the memory of WirePlumber and took the sound when a headset was turned off
+    sink="$(pactl load-module module-null-sink sink_name=fili_film "sink_properties=\"device.description='Demo film (silent)' node.virtual=true\"")"
     sed -i 's/^output = .*/output = "fili_film"/' "$DEMO/home/.local/state/filigrane/fili-recorder.toml"
     FILI_DEMO_SINK=fili_film "$HERE/session.sh" start --hidden
 else "$HERE/session.sh" start --focus; fi
