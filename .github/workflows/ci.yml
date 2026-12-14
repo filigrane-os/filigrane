@@ -226,12 +226,14 @@ jobs:
         run: |
           broken="$(find "$HOME" -xdev -xtype l -not -path "$HOME/.cache/*" -not -path "$HOME/.local/state/*" 2>/dev/null || true)"
           [ -z "$broken" ] || { echo "$broken"; exit 1; }
-      - name: Agent IA (skills, dossier de travail, réglages)
+      - name: AI agent (skills, working folder, settings; none by default)
         run: |
           for d in .claude/skills .agents/skills; do test -f "$HOME/$d/filigrane/SKILL.md"; done
           for f in AGENTS.md CLAUDE.md; do test -f "$HOME/work/$f"; done
           conf="$HOME/.config/filigrane/ai.env"
-          grep -qx 'FILI_AI=claude' "$conf"
+          grep -qx 'FILI_AI=none' "$conf"
+          # A choice already made is kept, even written with quotes
+          sed -i "s/^FILI_AI=.*/FILI_AI='codex'/" "$conf"
       - name: Fichiers T2
         run: |
           t2="$HOME/.config/t2-audio/tune.conf"
@@ -241,4 +243,6 @@ jobs:
             test ! -e "$t2"
           fi
       - name: Idempotence
-        run: ./bootstrap.sh --dotfiles-only --profile baremetal --machine ${{ matrix.machine }} --cpu other --gpu none --arch x86_64
+        run: |
+          ./bootstrap.sh --dotfiles-only --profile baremetal --machine ${{ matrix.machine }} --cpu other --gpu none --arch x86_64
+          grep -qx 'FILI_AI=codex' "$HOME/.config/filigrane/ai.env"
