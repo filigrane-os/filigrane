@@ -90,3 +90,16 @@ SCENES["overview"] = (FOUR, [(.8, "niri msg action open-overview"), (2.4, "niri 
 SCENES["themes-stills"] = (PAIR, [(0, "themes theme")])
 LOOKS = ["light", "use luxe", "dark", "use graphite", "light", "use contraste", "use filigrane; fili-theme dark"]
 SCENES["themes"] = (PAIR, [(1.4 + 1.6 * i, f"fili-theme {l}") for i, l in enumerate(LOOKS)] + [(14, "true")])
+
+# The desktop page ------------------------------------------------------------------------------------------------------
+CODE = "notify-send -a Facteur 'Northlight Bank' 'Your verification code is 482913'"
+SCENES["notification"] = (opened("cal"), [(0, f"screen notification-code {CODE}; sleep 1.5")])
+ROW = f"{CALM}; {CLOSE}; niri msg output winit scale 1.75; {ASIDE}; fili-theme use filigrane; fili-theme dark; " + "".join(
+    f"(fili-{a} &); sleep 4; niri msg action set-column-width 66.667%; " for a in ["cal", "notes", "mail", "music"])
+SCENES["quai"] = (f"{ROW}niri msg action focus-column-first; sleep 1", [(0, "screen quai-left fili-bar taskbar edge left; sleep 2"), (0, "screen desktop-four fili-bar taskbar edge bottom; sleep 1.5")])
+SCENES["menu-still"] = (opened("cal"), [(0, "screen menu-open (exec menu &); sleep 2"), (0, "screen desktop-cal fili-shell launcher close; sleep 1")])
+SCENES["settings"] = (opened("cal"), [(0, "screen settings-window fili-shell settings appearance; sleep 2")])
+# The pages are chosen with the pointer: the command opens the window, and closes it when it is open
+ROWS = {"wallpaper": 3, "notifications": 4, "language": 5, "power": 9, "appearance": 2}
+SCENES["settings-tour"] = (f"{opened('cal')}; fili-shell settings appearance; sleep 1.5", [(1.2 + 1.4 * i, f"printf 'move {1280 // 2 - 274} {800 // 2 - 254 + 28 * r} 250\\nclick\\n' | fili-demo-pointer 1280 800")
+    for i, r in enumerate(ROWS.values())] + [(8.6, "fili-shell settings")])

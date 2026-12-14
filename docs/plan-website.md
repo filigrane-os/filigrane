@@ -2,7 +2,7 @@
 
 Status: look approved and step 2 done on 2026-12-14. <https://filigrane-os.github.io/> is online in English and French:
 hero, what FILIGRANE is, why it does not start from an AI agent, alpha notice, install. Search engines are asked not to list
-it until it is announced (`params.announced` in `hugo.toml`). Step 3 done the same day: 108 pictures in the site's `assets/img/apps/`. Next: step 4. The mock-up stays in
+it until it is announced (`params.announced` in `hugo.toml`). Step 3 done the same day: 108 pictures in the site's `assets/img/apps/`. Step 4 done the same day: the whole home page and `/desktop/`, checked at 390, 768, 1440 and 2560 px. Next: step 5. The mock-up stays in
 `~/Projects/filigrane-os.github.io/mockup/`, out of git: the source of the styles and of the pages to come.
 
 From the review: the name is written FILIGRANE, in capitals, everywhere on the site; the system is presented as an
