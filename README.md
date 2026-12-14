@@ -138,7 +138,7 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 | Rolodex | 0.2.2 | ~82 MB | 35 MB | 28 MB | < 0.1 % | offscreen, empty profile |
 | Lia | 0.6.0 | ~161 MB | ~68 MB | 50 MB | < 1 % | drawer open; its daemon ~1 MB |
 | Aiguillage | | | | | | not measured yet |
-| Sismographe | 0.1.0 | ~91 MB | | 40 MB | none measurable | offscreen; its collector stays resident: ~3 MB, 0.05 % of a core |
+| Sismographe | 0.2.1 | ~101 MB | 57 MB | 52 MB | none measurable | offscreen; its collector stays resident: ~4.5 MB (2 MB of its own), 0.06 % of a core |
 
 ## The AI
 
