@@ -254,6 +254,10 @@ if want 'bin/bar-update|check-bar-update'; then
 # The old update indicator leaves the place to the module of Arrivage
 "$ROOT/tests/fili-shell/check-bar-update.sh" || exit 1
 fi
+if want 'modules/(audio|network|bluetooth)/|check-bar-troubleshoot'; then
+# "Troubleshoot…" in the sound, network and Bluetooth panels opens Synoptique on its page
+"$ROOT/tests/fili-shell/check-bar-troubleshoot.sh" || exit 1
+fi
 if want 'hardware/mac-t2/(setup.sh|t2-trackpad-reset|dotfiles/config/menu)|check-t2-trackpad-reset'; then
 # T2 Mac: trackpad reset (resume hook and menu entry)
 "$ROOT/tests/fili-shell/check-t2-trackpad-reset.sh" || exit 1

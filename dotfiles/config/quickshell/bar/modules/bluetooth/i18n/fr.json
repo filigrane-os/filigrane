@@ -20,5 +20,6 @@
  "send": "envoyer",
  "Restart Bluetooth": "Redémarrer le Bluetooth",
  "No device found or pairing fails? Connected devices reconnect on their own.": "Aucun appareil trouvé ou appairage en échec ? Les appareils connectés se reconnectent seuls.",
- "TROUBLESHOOTING": "DÉPANNAGE"
+ "TROUBLESHOOTING": "DÉPANNAGE",
+ "Troubleshoot…": "Dépanner…"
 }
