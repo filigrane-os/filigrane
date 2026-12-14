@@ -111,7 +111,8 @@ fi
 # AI agent chosen at installation or with `fili-ai use`, if neither the environment nor the layer sets it
 AI_ENV="$TARGET_HOME/.config/filigrane/ai.env"
 if [ -z "${FILI_AI:-}" ] && [ -f "$AI_ENV" ]; then
-    FILI_AI="$(sed -n 's/^FILI_AI=//p' "$AI_ENV" | tail -n1)"
+    # An agent is one word: the quotes written around it are not part of the value
+    FILI_AI="$(sed -n 's/^FILI_AI=//p' "$AI_ENV" | tail -n1 | tr -cd 'a-z0-9-')"
 fi
 # shellcheck source=config.env
 source "$ROOT/config.env"

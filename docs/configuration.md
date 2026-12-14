@@ -52,7 +52,7 @@ Extra niri settings go in `users/<login>/dotfiles/config/niri/local.kdl`: the ma
 | `LOCALE` | `C.UTF-8` | System language; `fr_FR.UTF-8` gives French messages and menus |
 | `USER_GROUPS` | `wheel audio video input bluetooth socklog lpadmin` | Groups added to the user (missing ones are skipped) |
 | `AUTOLOGIN` | `auto` | Auto-login on `tty1`: `1`, `0`, or `auto` (VMs only) |
-| `FILI_AI` | `claude` | AI agent: `claude`, `codex`, `ollama`, `opencode`, `none`. See [ai-agent.md](ai-agent.md) |
+| `FILI_AI` | `none` | AI agent: `none`, `claude`, `codex`, `ollama`, `opencode`. See [ai-agent.md](ai-agent.md) |
 | `FILI_AI_MODEL` | empty | Agent model (empty = the agent's default) |
 | `FILI_AGENT_MODEL` | `sonnet` | Model of the agent for the requests scoped to an application ("Ask the assistant", short and fast); `default` = `FILI_AI_MODEL` |
 | `FILI_AI_WORKDIR` | `work` | Agent working directory, relative to your home |
