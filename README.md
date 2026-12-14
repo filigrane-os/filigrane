@@ -7,6 +7,15 @@ https://github.com/user-attachments/assets/0bea72e3-b602-4c35-a0ef-6e2396f19c00
   <img src="docs/img/film.webp" alt="Film of the Filigrane desktop, without sound: the bar and its panels, each application opened from the launcher, the settings and the themes" width="860">
 </p>
 
+> [!IMPORTANT]
+> **Filigrane is an alpha.** It is used every day for real work, but it is not ready for everyone yet.
+>
+> - **What you can count on**: the desktop and its applications are used daily and corrected every week.
+> - **What you cannot, yet**: it has been tried on very few computers, things change without notice, and the installation image is a prototype. Keep a copy of your files.
+> - **When it will be a beta**: when someone who did not write it can install it alone, on an ordinary computer, and update it without fear.
+>
+> More: [Known limits](#known-limits).
+
 **Filigrane** is a light, modern Linux desktop built on Void Linux and the niri compositor, with a Quickshell shell (the *fili-shell*) and a handful of small native apps. The whole machine is described by this git repository, so any x86_64 machine can replay it: a virtual machine, a PC or an Intel Mac.
 
 ## The idea
