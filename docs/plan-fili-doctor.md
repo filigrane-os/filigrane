@@ -1,9 +1,11 @@
 # Plan: Synoptique (fili-doctor), the system as live diagrams with repair actions
 
-Status: P1 to P3 done, tested live and released as v0.1.0 on 2026-12-14 (filigrane-os/fili-doctor, with actions on
-every card), pinned here in apps/fili-doctor/upstream. P4 done on 2026-12-14, waiting for Thomas's live test before
-v0.2.0 ("Troubleshoot…" in the sound panel of the bar, `fili-incident system` incidents with targeted handlers and
-"Repair", the "Recently" band and `fili-doctor recent`); next are P5 and P6. Display name **Synoptique** (chosen by
+Status: P1 to P6 done. P1 to P3 released as v0.1.0, P4 (incidents, "Recently", "Troubleshoot…"), P5 (Wi-Fi) and P6
+(Bluetooth) tested live and released as v0.2.0 on 2026-12-14 (filigrane-os/fili-doctor), pinned here in
+apps/fili-doctor/upstream; "Troubleshoot…" in the sound, network and Bluetooth panels of the bar. Next (v0.3.0, Thomas
+found the Wi-Fi and Bluetooth pages poorer than the sound): a "Recently" band for both, an "Internet" box after the
+names, more on the cards without opening them (bitrate, channel, IPv6; battery, kind, signal, codec and profile).
+Display name **Synoptique** (chosen by
 Thomas on 2026-12-14), program `fili-doctor`. A synoptic panel is the wall diagram of a control room (power plant,
 railway): the whole installation at a glance, with the faulty part lit up. That is what this app is.
 
