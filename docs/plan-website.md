@@ -1,7 +1,9 @@
 # Plan: the Filigrane website
 
-Status: step 1 done on 2026-12-13 (mock-up in `~/Projects/filigrane-os.github.io/mockup/`, second round after the first
-review: the 14 application pages, moving pictures, alpha notice). Waiting for the approval of the look before step 2.
+Status: look approved and step 2 done on 2026-12-14. <https://filigrane-os.github.io/> is online in English and French:
+hero, what FILIGRANE is, why it does not start from an AI agent, alpha notice, install. Search engines are asked not to list
+it until it is announced (`params.announced` in `hugo.toml`). Next: step 3. The mock-up stays in
+`~/Projects/filigrane-os.github.io/mockup/`, out of git: the source of the styles and of the pages to come.
 
 From the review: the name is written FILIGRANE, in capitals, everywhere on the site; the system is presented as an
 **alpha** (it becomes a beta when someone else can install it alone); the first picture shows two windows side by side
@@ -16,7 +18,7 @@ in large pictures, one page per application, and one page that lists every featu
 |---|---|---|
 | Repository | `filigrane-os/filigrane-os.github.io`, public, separate from the distribution | Same split as `tornade.github.io`; served at the root of the domain |
 | Deployment | GitHub Actions to GitHub Pages, on every push to `main` | Same workflow as Tornade, see below |
-| Address | `https://filigraneos.com/` (`static/CNAME`, `baseURL`), DNS records to GitHub Pages; `filigrane-os.github.io` then redirects to it | Domain chosen on 2026-12-13 |
+| Address | `https://filigraneos.com/` (set in the Pages settings once the DNS records lead to GitHub; records in the README of the site); `filigrane-os.github.io` then redirects to it | Domain chosen on 2026-12-13 |
 | Languages | English at `/`, French at `/fr/` | Same Hugo setup as Tornade; Spanish can follow |
 | Styles | Plain CSS through Hugo Pipes, a little vanilla JavaScript, no Node | Tornade uses Tailwind and daisyUI; here ready-made components would fight the design, and the build is shorter |
 | Fonts | Jost and JetBrains Mono, served by the site | No request to a third party |
@@ -77,19 +79,33 @@ When a skill and `brand.md` disagree, `brand.md` wins.
 
 `/lia/` is also Lia's application page; `/apps/` links to it.
 
+### The argument
+
+Why FILIGRANE is not one more agentic distribution (asked on 2026-12-14). Others start from the agent: agents installed and
+wired in advance, a desktop arranged around them. FILIGRANE starts from the desktop, and the claim can be tested: **take the AI
+away, everything is still there** (`FILI_AI=none ./bootstrap.sh`).
+
+1. Nothing waits for an AI: sharing, printing, contacts and control are files and commands (`docs/api.md`).
+2. The assistant is a client of the applications (`ctl`), like a script: no picture of the screen, no simulated pointer.
+3. Its file changes are undone with one command (`fili-tx undo`); files only, and this is said in a note.
+4. The agent is chosen: Claude Code, Codex, opencode, or a local model.
+
+No competitor is named, and nothing is claimed that the documentation does not back.
+
 ### Home, in order
 
 1. Hero: the logo, "The OS, discreetly.", the desktop under the veils. Two links: *Watch the film*, *Install*.
-2. The film (3:00, with sound, on click).
-3. Light: about 0.8 GB at idle, with its note.
-4. The desktop: bar, menu, scrolling windows.
-5. Themes: the same screen, changed by the visitor.
-6. The applications: strip of icons, then four large ones (Casier, Facteur, Aéroport, Carnet).
-7. Together: a file going from Casier to Facteur, a message to Agenda.
-8. Lia, optional, and `fili-tx undo`.
-9. Sidecar.
-10. "And so much more": grid to `/features/`.
-11. Open: one git repository describes the machine. Link to Install, then the notes.
+2. What it is, then the argument above (online); the alpha notice before Install.
+3. The film (3:00, with sound, on click).
+4. Light: about 0.8 GB at idle, with its note.
+5. The desktop: bar, menu, scrolling windows.
+6. Themes: the same screen, changed by the visitor.
+7. The applications: strip of icons, then four large ones (Casier, Facteur, Aéroport, Carnet).
+8. Together: a file going from Casier to Facteur, a message to Agenda.
+9. Lia, optional, and `fili-tx undo`.
+10. Sidecar.
+11. "And so much more": grid to `/features/`.
+12. Open: one git repository describes the machine. Link to Install, then the notes.
 
 ### An application page
 
@@ -147,7 +163,8 @@ in size and data. All are taken again in the demo session (`demo/`): invented us
 `.github/workflows/hugo.yml`, on the model of `tornade.github.io`: install a pinned Hugo, build with `--minify` and the Pages
 address, `upload-pages-artifact`, `deploy-pages`. Differences:
 
-- No Node step; Hugo pinned to 0.170.1, the version packaged by Void.
+- No Node step; Hugo pinned to 0.172.2 with its checksum, the version packaged by Void. The daily build comes with step 5, when the site
+  starts to read the applications' repositories.
 - Also runs once a day, so a new application version appears without a commit.
 - On a pull request: build, internal links and page weight are checked, nothing is deployed.
 - Pages source set to "GitHub Actions"; `main` protected with the ruleset of the other repositories.
