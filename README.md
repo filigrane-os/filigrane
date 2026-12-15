@@ -112,6 +112,7 @@ Small native programs (Rust and Qt Quick), built on one shared kit, [`fili-ui`](
 | **Cassette** | [`fili-recorder`](https://github.com/filigrane-os/fili-recorder) | Sound and screen recorder and player. |
 | **Aiguillage** | [`fili-branch`](https://github.com/filigrane-os/fili-branch) | The git branches of the machine: conflicts, tests, merge with undo. |
 | **Sismographe** | [`fili-stats`](https://github.com/filigrane-os/fili-stats) | What each application and service uses over time: processor, memory, network, disk, and what looks wrong. |
+| **Arrivage** | [`fili-update`](https://github.com/filigrane-os/fili-update) | The updates of the computer by source (packages, Filigrane), installed in one click. |
 | **PhotoCraft** | [`fili-photocraft`](https://github.com/filigrane-os/fili-photocraft) | Image editor on the PhotoCraft engine (young, not part of the distribution yet). |
 | **Lia** | [`fili-ai`](https://github.com/filigrane-os/fili-ai) | The optional AI assistant, [below](#the-ai). |
 
