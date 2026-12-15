@@ -190,8 +190,10 @@ watcher started at login, a week with Épreuve refused.
    `fili-firewall-engine rule answer PATH all|lan|none` (origin "asked"). An interpreter is never asked about: the
    question goes to the program that runs it. The "unverified" row is built in the kernel as "the program file is not
    owned by root" (read from the inode, so a file the user built or downloaded): medium refuses and asks it. A
-   root-owned file in a folder the user can write is not caught. Not built yet: "Allow once" and the agent row of the
-   modes table (those programs follow the program-without-a-rule row).
+   root-owned file in a folder the user can write is not caught. "Allow once" is built: `fili-firewall-engine once PATH` (root,
+   polkit asks as for `apply`) lists the program in `/run/fili-firewall.once`; `sync` puts it in the kernel as "all"
+   while a process runs it and drops it after, and the watcher calls `refresh` when it no longer sees it. Not built yet:
+   the agent row of the modes table (those programs follow the program-without-a-rule row).
 
 ## Open questions
 
