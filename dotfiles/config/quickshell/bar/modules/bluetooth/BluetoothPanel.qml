@@ -11,6 +11,13 @@ import qs
 ColumnLayout {
     id: view
     spacing: FiliTheme.space1
+    // Synoptique (fili-doctor) installed: "Troubleshoot…" opens its diagram of the Bluetooth
+    property bool hasDoctor: false
+    Process {
+        command: ["sh", "-c", "command -v fili-doctor-window"]
+        running: true
+        onExited: code => view.hasDoctor = code === 0
+    }
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property var devices: adapter ? adapter.devices.values.filter(d => d.name && (d.paired || d.connected || adapter.discovering)) : []
 
@@ -263,6 +270,13 @@ ColumnLayout {
             detail: FiliI18n.tr("send")
             onClicked: view.sendTo(modelData)
         }
+    }
+    PanelButton {
+        visible: view.hasDoctor
+        glyph: "\uf0f1"
+        label: FiliI18n.tr("Troubleshoot…")
+        dim: true
+        onClicked: { FiliPanel.close(); FiliTheme.run("fili-doctor-window --page bluetooth"); }
     }
     PanelRestart {
         service: "bluetooth"

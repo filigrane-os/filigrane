@@ -41,6 +41,13 @@ cat > "$T/bin/bar-update" <<'SH'
 printf '{"text":""}\n'
 SH
 chmod +x "$T/bin/bar-update"
+# Arrivage (fili-update), for the same reason: with updates waiting, its module joins the bar and the keyboard ring
+cat > "$T/bin/fili-update" <<'SH'
+#!/bin/sh
+[ "${1:-}" = check ] && echo '{"count":0}'
+exit 0
+SH
+chmod +x "$T/bin/fili-update"
 # fili-sidecar (optional app) answers its status from a file the tests write; on/off/disconnect are recorded, not run
 cat > "$T/bin/fili-sidecar" <<'SH'
 #!/bin/sh
@@ -69,7 +76,7 @@ for pin in "$ROOT"/apps/*/upstream; do
 done
 
 if want '^dotfiles/config/quickshell/|^tests/fili-shell/TestShell.qml|^dotfiles/home/.local/bin/(bar-|fili-)|^dotfiles/config/filigrane/'; then
-FILI_TEST=1 FILI_APPMENU_DIR="$T/appmenu" FILI_NIRI_DIR="$ROOT/dotfiles/config/niri" LANG=C.UTF-8 LC_ALL= LC_MESSAGES= XDG_STATE_HOME="$T/state" FILI_BIN="$T/bin" FILI_EMOJI="$ROOT/dotfiles/home/.local/share/menu/emoji.txt" XDG_RUNTIME_DIR="$T/run" WAYLAND_DISPLAY="$wl" \
+PATH="$T/bin:$PATH" FILI_TEST=1 FILI_APPMENU_DIR="$T/appmenu" FILI_NIRI_DIR="$ROOT/dotfiles/config/niri" LANG=C.UTF-8 LC_ALL= LC_MESSAGES= XDG_STATE_HOME="$T/state" FILI_BIN="$T/bin" FILI_EMOJI="$ROOT/dotfiles/home/.local/share/menu/emoji.txt" XDG_RUNTIME_DIR="$T/run" WAYLAND_DISPLAY="$wl" \
     dbus-run-session -- timeout 90 quickshell -p "$T/config" > "$T/log" 2>&1
 rc=$?
 RAN_QML=1
@@ -118,6 +125,8 @@ if want "$SHELL_RE|^apps/fili-preview/upstream|^apps/fili-file/upstream"; then a
 if want "$SHELL_RE|^apps/fili-video/upstream|^apps/fili-file/upstream"; then app_parity fili-video Cinema; app_anatomy fili-video; fi
 if want "$SHELL_RE|^apps/fili-branch/upstream|^apps/fili-file/upstream"; then app_parity fili-branch Aiguillage; app_anatomy fili-branch; fi
 if want "$SHELL_RE|^apps/fili-stats/upstream|^apps/fili-file/upstream"; then app_parity fili-stats Sismographe; app_anatomy fili-stats; fi
+if want "$SHELL_RE|^apps/fili-doctor/upstream|^apps/fili-file/upstream"; then app_parity fili-doctor Synoptique; app_anatomy fili-doctor; fi
+if want "$SHELL_RE|^apps/fili-firewall/upstream|^apps/fili-file/upstream"; then app_parity fili-firewall Douane; app_anatomy fili-firewall; fi
 if want "$SHELL_RE|^apps/fili-contact/upstream|^apps/fili-file/upstream"; then app_parity fili-contact Rolodex; app_anatomy fili-contact; fi
 if want "$SHELL_RE|^apps/fili-notes/upstream|^apps/fili-file/upstream"; then app_parity fili-notes Carnet; app_anatomy fili-notes; fi
 if want "$SHELL_RE|^apps/fili-ai/upstream|^apps/fili-file/upstream"; then app_parity fili-ai Lia; fi
@@ -133,6 +142,8 @@ app_suite fili-preview Epreuve test
 app_suite fili-video Cinema test
 app_suite fili-branch Aiguillage test
 app_suite fili-stats Sismographe test
+app_suite fili-doctor Synoptique test
+app_suite fili-firewall Douane test
 app_suite fili-contact Rolodex test
 app_suite fili-notes Carnet test
 # Agenda (fili-cal), pinned in apps/fili-cal/upstream: the command line the fili-bar and Lia use (tick, list, add...)
@@ -252,6 +263,10 @@ if want 'bin/bar-update|check-bar-update'; then
 # The old update indicator leaves the place to the module of Arrivage
 "$ROOT/tests/fili-shell/check-bar-update.sh" || exit 1
 fi
+if want 'modules/(audio|network|bluetooth)/|check-bar-troubleshoot'; then
+# "Troubleshoot…" in the sound, network and Bluetooth panels opens Synoptique on its page
+"$ROOT/tests/fili-shell/check-bar-troubleshoot.sh" || exit 1
+fi
 if want 'hardware/mac-t2/(setup.sh|t2-trackpad-reset|dotfiles/config/menu)|check-t2-trackpad-reset'; then
 # T2 Mac: trackpad reset (resume hook and menu entry)
 "$ROOT/tests/fili-shell/check-t2-trackpad-reset.sh" || exit 1
@@ -326,10 +341,11 @@ fi
 if want 'fili-print|lib/i18n/'; then
 "$ROOT/tests/fili-shell/check-fili-print.sh" || exit 1
 fi
-if want 'fili-bt-pair|fili-bt-autoconnect|bluetooth|zzz.d'; then
+if want 'fili-bt-pair|fili-bt-autoconnect|fili-bt-log|bluetooth|zzz.d'; then
 "$ROOT/tests/fili-shell/check-fili-bt-pair.sh" || exit 1
 "$ROOT/tests/fili-shell/check-fili-bt-autoconnect.sh" || exit 1
 "$ROOT/tests/fili-shell/check-bt-sleep-hooks.sh" || exit 1
+"$ROOT/tests/fili-shell/check-fili-bt-log.sh" || exit 1
 fi
 # Live config: every QML file of the repository must be linked in ~/.config/quickshell (bootstrap.sh), otherwise the session
 # no longer loads the shell (type not found) while these tests, on a copy of the repository, pass

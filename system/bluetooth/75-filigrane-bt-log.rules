@@ -1,0 +1,2 @@
+# Filigrane: log the Bluetooth devices that connect and disconnect (see fili-bt-log)
+SUBSYSTEM=="bluetooth", ENV{DEVTYPE}=="link", ACTION=="add|remove", RUN+="/bin/sh -c 'setsid /usr/local/libexec/filigrane/fili-bt-log </dev/null >/dev/null 2>&1 &'"

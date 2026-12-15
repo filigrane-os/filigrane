@@ -10,6 +10,13 @@ import qs
 ColumnLayout {
     id: view
     spacing: FiliTheme.space1
+    // Synoptique (fili-doctor) installed: "Troubleshoot…" opens its diagram of the Wi-Fi
+    property bool hasDoctor: false
+    Process {
+        command: ["sh", "-c", "command -v fili-doctor-window"]
+        running: true
+        onExited: code => view.hasDoctor = code === 0
+    }
     property var wifi: ({ device: "", powered: false, networks: [] })
     // No Wi-Fi device (a desktop on a cable, a VM): the panel is about the wired network, not Wi-Fi
     readonly property bool wired: wifi.device === ""
@@ -202,6 +209,13 @@ ColumnLayout {
         visible: !view.wired
         dim: true
         onClicked: { FiliPanel.close(); FiliTheme.run(FiliTheme.bin + "/bar-tui impala"); }
+    }
+    PanelButton {
+        visible: view.hasDoctor
+        glyph: "\uf0f1"
+        label: FiliI18n.tr("Troubleshoot…")
+        dim: true
+        onClicked: { FiliPanel.close(); FiliTheme.run("fili-doctor-window --page wifi"); }
     }
     PanelRestart {
         service: view.wired ? "network" : "wifi"

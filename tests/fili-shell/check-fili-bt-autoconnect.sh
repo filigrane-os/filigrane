@@ -16,8 +16,9 @@ case "$*" in
 esac
 exit 0
 F
-chmod +x "$T/btctl"
-export FILI_BTCTL="$T/btctl" FAKE_LOG="$T/log" FILI_BT_TRIES=3 FILI_BT_DELAY=0 FAKE_POWER=yes
+printf '#!/bin/sh\necho "$*" >> "$T_LOGGED"\n' > "$T/logger"
+chmod +x "$T/btctl" "$T/logger"
+export T_LOGGED="$T/logged" FILI_BT_LOGGER="$T/logger" FILI_BTCTL="$T/btctl" FAKE_LOG="$T/log" FILI_BT_TRIES=3 FILI_BT_DELAY=0 FAKE_POWER=yes
 S="$ROOT/dotfiles/home/.local/bin/fili-bt-autoconnect"
 fail=0
 check() { if [ "$2" = ok ]; then echo "ok - $1"; else echo "not ok - $1"; fail=1; fi; }
@@ -29,4 +30,5 @@ grep -q "connect AA:00:00:00:00:01" "$T/log" && check "fili-bt-autoconnect: conn
 [ "$(grep -c "connect AA:00:00:00:00:01" "$T/log")" = 3 ] && check "fili-bt-autoconnect: retries then gives up" ok || check "fili-bt-autoconnect: retries then gives up" no
 : > "$T/log"; FAKE_POWER=no "$S"
 ! grep -q "connect" "$T/log" && grep -q "power on" "$T/log" && check "fili-bt-autoconnect: no adapter, no connect" ok || check "fili-bt-autoconnect: no adapter, no connect" no
+grep -q "failed" "$T/logged" && grep -q "giving up" "$T/logged" && grep -q "connected" "$T/logged" && check "fili-bt-autoconnect: writes what it did to the system log" ok || check "fili-bt-autoconnect: writes what it did to the system log" no
 exit $fail

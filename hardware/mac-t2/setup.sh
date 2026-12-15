@@ -2,7 +2,7 @@
 # Support for Intel Macs with a T2 chip (MacBook Pro/Air 2018-2020, Mac mini 2018, iMac 2020, iMac Pro, Mac Pro 2019).
 # Approach inspired by Omarchy (install/hardware/apple/fix-t2.sh), adapted to Void:
 # xbps + DKMS (no linux-t2 kernel), dracut, GRUB or Limine (/etc/kernel/cmdline), runit.
-# ./setup.sh [--check] [--only dkms|touchbar|smc|trackpad|keys|boot|audio|fan|sleeplog|net|tools|clock]
+# ./setup.sh [--check] [--only dkms|touchbar|smc|trackpad|keys|boot|audio|fan|power|sleeplog|net|tools|clock]
 # --check: prints whether a T2 chip is detected (code 0 = yes) then exits.
 # Called automatically by bootstrap.sh when the machine is mac-t2 (detected, or forced with --machine).
 set -euo pipefail
@@ -32,10 +32,16 @@ ASAHI_AUDIO_REF="ab1b46928d056bb02bb4ad72d522dab57dc9efe1"
 # Official t2linux script (MIT licence) to fetch the Wi-Fi/Bluetooth firmware
 FIRMWARE_URL="https://wiki.t2linux.org/tools/firmware.sh"
 
-# Kernel parameters (Omarchy): IOMMU, stable deep sleep with t2bce
-KERNEL_PARAMS=(intel_iommu=on iommu=pt pm_async=off mem_sleep_default=deep rd.luks.allow-discards)
+# Kernel parameters (Omarchy): IOMMU, sleep with t2bce. s2idle rather than deep (S3): two S3
+# sleeps never woke up (18 Oct and 15 Dec 2026, cold boot, battery full the second time).
+# no_console_suspend keeps the console printing during suspend, to see where it stops.
+KERNEL_PARAMS=(intel_iommu=on iommu=pt pm_async=off mem_sleep_default=s2idle no_console_suspend rd.luks.allow-discards)
 # wpa_supplicant >= 2.11 breaks Broadcom Wi-Fi (t2linux): workaround on the driver side
 WIFI_PARAM="brcmfmac.feature_disable=0x82000"
+
+# Power limits of the 13" MacBook Pro (28 W chip), in watts: sustained, then bursts (see setup_power)
+POWER_LONG_W="${POWER_LONG_W:-25}"
+POWER_SHORT_W="${POWER_SHORT_W:-30}"
 
 log() { printf '\n[t2] %s\n' "$*"; }
 warn() { printf '[t2] WARNING: %s\n' "$*" >&2; }
@@ -156,15 +162,21 @@ EOF
     fi
 }
 
-cmdline_add() { # cmdline_add PARAM : adds to GRUB_CMDLINE_LINUX_DEFAULT if missing
+cmdline_add() { # cmdline_add PARAM : adds to GRUB_CMDLINE_LINUX_DEFAULT, or replaces its value
     local p="$1" key="${1%%=*}"
-    grep -E "^GRUB_CMDLINE_LINUX_DEFAULT=.*[\" ]${key}([= \"])" /etc/default/grub >/dev/null && return 0
+    if grep -E "^GRUB_CMDLINE_LINUX_DEFAULT=.*[\" ]${key}([= \"])" /etc/default/grub >/dev/null; then
+        sed -i -E "/^GRUB_CMDLINE_LINUX_DEFAULT=/s#([\" ])${key}(=[^ \"]*)?([ \"])#\1${p}\3#" /etc/default/grub
+        return 0
+    fi
     sed -i -E "s|^(GRUB_CMDLINE_LINUX_DEFAULT=\"[^\"]*)\"|\1 ${p}\"|" /etc/default/grub
 }
 
-kcmdline_add() { # kcmdline_add PARAM : adds to /etc/kernel/cmdline (Limine, dualboot.sh) if missing
+kcmdline_add() { # kcmdline_add PARAM : adds to /etc/kernel/cmdline (Limine, dualboot.sh), or replaces its value
     local p="$1" key="${1%%=*}"
-    grep -E "(^| )${key}(=| |$)" /etc/kernel/cmdline >/dev/null && return 0
+    if grep -E "(^| )${key}(=| |$)" /etc/kernel/cmdline >/dev/null; then
+        sed -i -E "1s#(^| )${key}(=[^ ]*)?( |\$)#\1${p}\3#" /etc/kernel/cmdline
+        return 0
+    fi
     sed -i -E "1s|\$| ${p}|" /etc/kernel/cmdline
 }
 
@@ -390,6 +402,28 @@ EOF
     ln -sfn /etc/sv/t2fanrd /etc/runit/runsvdir/default/t2fanrd
 }
 
+setup_power() {
+    # The Apple firmware leaves the package limits at 100 W / 125 W and lets macOS manage the power. Under
+    # Linux nothing then slows a 28 W chip down before 100 °C, where the hardware cuts the clock by 17 for
+    # up to 86 ms, every few seconds: longer than an audio buffer, so the sound breaks whatever its priority.
+    local model
+    model="$(cat /sys/class/dmi/id/product_name 2>/dev/null)"
+    case "$model" in
+        MacBookPro15,2|MacBookPro16,2) ;;   # 13" with a 28 W chip, the only ones the values below fit
+        *) warn "no power limit known for $model, left as is"; return 0 ;;
+    esac
+    log "Processor power limit: ${POWER_LONG_W} W sustained, ${POWER_SHORT_W} W in bursts"
+    mkdir -p /etc/udev/rules.d
+    cat > /etc/udev/rules.d/73-t2-power-limit.rules <<EOF
+# filigrane (hardware/mac-t2/setup.sh --only power): stay below the thermal cut-off, which breaks the sound
+SUBSYSTEM=="powercap", KERNEL=="intel-rapl:0", ATTR{constraint_0_power_limit_uw}="${POWER_LONG_W}000000", ATTR{constraint_1_power_limit_uw}="${POWER_SHORT_W}000000"
+EOF
+    udevadm control --reload
+    udevadm trigger --action=change --subsystem-match=powercap --sysname-match=intel-rapl:0   # eudev: no --settle
+    udevadm settle --timeout=10
+    cat /sys/class/powercap/intel-rapl:0/constraint_[01]_power_limit_uw
+}
+
 setup_sleeplog() {
     log "Suspend log (battery before/after, in the socklog log)"
     local ev
@@ -399,7 +433,9 @@ setup_sleeplog() {
 #!/bin/sh
 # Battery level on entering and leaving sleep: tells a drained battery from a crash on wake
 b=/sys/class/power_supply/BAT0
-logger -t sleeplog "$ev batterie=\$(cat \$b/capacity)% etat=\$(cat \$b/status) charge=\$(cat \$b/charge_now)/\$(cat \$b/charge_full)"
+logger -t sleeplog "$ev mode=\$(grep -o '\\[[a-z0-9]*\\]' /sys/power/mem_sleep) batterie=\$(cat \$b/capacity)% etat=\$(cat \$b/status) charge=\$(cat \$b/charge_now)/\$(cat \$b/charge_full)"
+# Flush the log to disk: after a crash in sleep, the lines still in the page cache are lost
+if [ "$ev" = suspend ]; then sleep 0.5; sync; fi
 exit 0
 EOF
         chmod 755 "/etc/zzz.d/$ev/10-sleeplog"
@@ -412,11 +448,14 @@ EOF
     # the lid seems not to wake the machine. Stopped before sleep, turned back on after: a few ms.
     cat > /etc/zzz.d/suspend/90-cpu-offline <<'EOF'
 #!/bin/sh
+# Only S3 hotplugs the cores; s2idle keeps them (and they would not come back slowly)
+grep -q '\[deep\]' /sys/power/mem_sleep || exit 0
 for c in /sys/devices/system/cpu/cpu[1-9]*/online; do echo 0 > "$c"; done
 exit 0
 EOF
     cat > /etc/zzz.d/resume/05-cpu-online <<'EOF'
 #!/bin/sh
+# Turn them back on whatever the mode (harmless when already online)
 for c in /sys/devices/system/cpu/cpu[1-9]*/online; do echo 1 > "$c"; done
 logger -t sleeplog "resume cpus=$(cat /sys/devices/system/cpu/online)"
 exit 0
@@ -436,6 +475,36 @@ EOF
     if [ -f /etc/dhcpcd.conf ] && ! grep -qE '^denyinterfaces.*t2ncm0' /etc/dhcpcd.conf; then
         printf '\n# filigrane: internal T2 interface\ndenyinterfaces t2ncm0\n' >> /etc/dhcpcd.conf
     fi
+
+    log "Broadcom Wi-Fi: power save off while a Bluetooth audio device is connected"
+    # The Wi-Fi and the Bluetooth share the BCM4364 radio: with Wi-Fi power save on, the sound of a
+    # Bluetooth headset skipped (macOS does not suffer from it). Power save is kept the rest of the time.
+    # A Bluetooth link appearing or going away runs a short script (no daemon).
+    mkdir -p /usr/local/libexec
+    cat > /usr/local/libexec/t2-bt-audio-wifi <<'EOF'
+#!/bin/sh
+# Wi-Fi power save off while a Bluetooth audio sink (headset, speaker) is connected, on otherwise.
+# Started by /etc/udev/rules.d/74-t2-bt-audio-wifi.rules; DRY=1 prints the decision only.
+[ -n "${DRY:-}" ] || sleep 4   # let bluetoothd update the connected devices
+mode=on
+for d in $(timeout 5 bluetoothctl devices Connected | cut -d' ' -f2); do
+    timeout 5 bluetoothctl info "$d" | grep -q 'UUID: Audio Sink' && mode=off
+done
+for w in /sys/class/net/*/wireless; do
+    i="${w%/wireless}"; i="${i##*/}"
+    [ "$(basename "$(readlink -f "/sys/class/net/$i/device/driver")")" = brcmfmac ] || continue
+    if [ -n "${DRY:-}" ]; then echo "$i: power_save $mode"; continue; fi
+    iw dev "$i" set power_save "$mode" && logger -t t2-bt-audio-wifi "$i power_save $mode"
+done
+exit 0
+EOF
+    chmod 755 /usr/local/libexec/t2-bt-audio-wifi
+    cat > /etc/udev/rules.d/74-t2-bt-audio-wifi.rules <<'EOF'
+# filigrane (hardware/mac-t2/setup.sh --only net): Wi-Fi power save off while a Bluetooth headset is connected
+SUBSYSTEM=="bluetooth", ENV{DEVTYPE}=="link", ACTION=="add|remove", RUN+="/bin/sh -c 'setsid /usr/local/libexec/t2-bt-audio-wifi </dev/null >/dev/null 2>&1 &'"
+EOF
+    udevadm control --reload
+    setsid /usr/local/libexec/t2-bt-audio-wifi </dev/null >/dev/null 2>&1 &   # current state
 
     log "Broadcom Wi-Fi: no wake from suspend"
     # With the lid closed, the machine woke up by itself ~35 s after going to sleep (ARPT in
@@ -484,6 +553,7 @@ want keys && setup_keys
 want audio && setup_audio
 want boot && setup_boot
 want fan && setup_fan
+want power && setup_power
 want sleeplog && setup_sleeplog
 want net && setup_net
 want tools && setup_tools

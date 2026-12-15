@@ -518,5 +518,22 @@
   "Printing": "Impression",
   "Screenshots": "Captures d'écran",
   "Other messages": "Autres messages",
-  "Resource budget": "Budget de ressources"
+  "Resource budget": "Budget de ressources",
+ "All": "Tout",
+ "Light": "Léger",
+ "Medium": "Moyen",
+ "Strict": "Strict",
+ "Not installed: %1": "Non installé : %1",
+ "What may connect to this computer from the network, and what each program of this computer may reach. Incoming connections are refused unless you allow them here; outgoing ones follow the rules of Douane below. Allowing more asks you to confirm with your password.": "Ce qui peut se connecter à cet ordinateur depuis le réseau, et ce que chaque programme de cet ordinateur peut joindre. Les connexions entrantes sont refusées sauf si vous les autorisez ici; les sortantes suivent les règles de Douane ci-dessous. Autoriser davantage demande votre mot de passe.",
+ "OUTGOING": "SORTANT",
+ "Douane is on: a program refused here cannot reach the network, nor can what it starts.": "Douane est actif: un programme refusé ici ne peut pas joindre le réseau, ni ce qu'il lance.",
+ "Douane is not running: nothing is filtered. Start the service fili-firewall.": "Douane ne tourne pas: rien n'est filtré. Démarrer le service fili-firewall.",
+ "Mode": "Mode",
+ "Douane never asks. A program without a rule goes everywhere; only your rules refuse.": "Douane ne demande jamais. Un programme sans règle va partout; seules vos règles refusent.",
+ "The first connection of a program is announced once, with Refuse at hand; a program you own (built or downloaded) is asked first.": "La première connexion d'un programme est annoncée une fois, avec Refuser à portée de main; un programme qui vous appartient (compilé ou téléchargé) est d'abord demandé.",
+ "A program without a rule is refused, then asked: allow, local network only or never.": "Un programme sans règle est refusé, puis Douane demande: autoriser, réseau local seulement ou jamais.",
+ "PROGRAMS": "PROGRAMMES",
+ "No rule yet. Add an application that has no reason to go online: it will be refused the network.": "Aucune règle. Ajoutez une application qui n'a aucune raison d'aller en ligne: le réseau lui sera refusé.",
+ "Add a program…": "Ajouter un programme…",
+ "Refuse the network to an application": "Refuser le réseau à une application"
 }

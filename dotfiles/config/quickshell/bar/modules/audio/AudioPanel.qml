@@ -1,6 +1,7 @@
 // fili-panel audio: volume of the output and of the input (native PipeWire), device choice, mixer per application
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 import qs.bar
 import qs.controls
@@ -17,6 +18,13 @@ ColumnLayout {
     readonly property var streams: nodes.filter(n => n.audio && n.isStream && n.isSink && !n.properties["node.link-group"])
     readonly property var captures: nodes.filter(n => n.audio && n.isStream && !n.isSink && !n.properties["node.link-group"])
     readonly property bool hasDsp: nodes.some(n => n.name === "audio_effect.t2-speakers")
+    // Synoptique (fili-doctor) installed: "Troubleshoot…" opens its diagram of the sound
+    property bool hasDoctor: false
+    Process {
+        command: ["sh", "-c", "command -v fili-doctor-window"]
+        running: true
+        onExited: code => view.hasDoctor = code === 0
+    }
     PwObjectTracker { objects: view.nodes }
 
     // An unplugged jack keeps its node: not offered, unless it is the device in use
@@ -126,6 +134,13 @@ ColumnLayout {
         label: FiliI18n.tr("Full mixer")
         dim: true
         onClicked: { FiliPanel.close(); FiliTheme.run(FiliTheme.bin + "/bar-tui wiremix"); }
+    }
+    PanelButton {
+        visible: view.hasDoctor
+        glyph: "\uf0f1"
+        label: FiliI18n.tr("Troubleshoot…")
+        dim: true
+        onClicked: { FiliPanel.close(); FiliTheme.run("fili-doctor-window --page sound"); }
     }
     PanelRestart {
         service: "audio"

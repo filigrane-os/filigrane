@@ -26,11 +26,13 @@ cat > "$T/bin/$WPN" << EOF
 while :; do sleep 0.2; done
 EOF
 printf '#!/bin/sh\necho "$*" >> "%s/notified"\n' "$T" > "$T/bin/notify-send"
+# Fake fili-doctor: notes that the guard asked for a check of the sound after a restart
+printf '#!/bin/sh\necho "$*" >> "%s/doctor"\n' "$T" > "$T/bin/fili-doctor"
 chmod +x "$T/bin/"*
 
 export PATH="$T/bin:/usr/bin:/bin" XDG_STATE_HOME="$T/state" XDG_RUNTIME_DIR="$T/run"
 export FILI_AUDIO_PIPEWIRE="$T/bin/$PWN" FILI_AUDIO_WIREPLUMBER="$T/bin/$WPN" FILI_AUDIO_GUARD_NO_SHELL=1 FILI_LANG=en
-export FILI_AUDIO_GUARD_GRACE=0 FILI_AUDIO_GUARD_SETTLE=0.5 FILI_AUDIO_GUARD_POLL=0.2 FILI_AUDIO_GUARD_BACKOFF=30
+export FILI_AUDIO_GUARD_GRACE=0 FILI_AUDIO_GUARD_CHECK=0 FILI_AUDIO_GUARD_SETTLE=0.5 FILI_AUDIO_GUARD_POLL=0.2 FILI_AUDIO_GUARD_BACKOFF=30
 unset NIRI_SOCKET
 mkdir -p "$XDG_RUNTIME_DIR"
 uid="$(id -u)"
@@ -49,6 +51,10 @@ sleep 0.5
 old="$(wp)"; kill "$old"
 check "wireplumber stopped: started again" 'until_ "[ -n \"\$(wp)\" ] && [ \"\$(wp)\" != $old ]"'
 check "the restart is logged" 'grep -q "wireplumber was not running" "$LOG"'
+check "the restarted program does not hold the lock of the guard (a new guard could not start)" \
+    '! ls -l "/proc/$(wp)/fd" 2>/dev/null | grep -q "fili-audio-guard/lock"'
+check "after a restart, Synoptique checks the sound and reports what is still wrong" \
+    'until_ "grep -qsx \"check sound --incident\" \"$T/doctor\""'
 
 old="$(pu)"; kill "$old"
 check "pipewire-pulse stopped: started again" 'until_ "[ -n \"\$(pu)\" ] && [ \"\$(pu)\" != $old ]"'

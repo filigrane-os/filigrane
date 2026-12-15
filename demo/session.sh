@@ -77,6 +77,8 @@ inside() {
         XDG_CURRENT_DESKTOP=niri XDG_SESSION_TYPE=wayland XDG_DATA_DIRS=/usr/local/share:/usr/share
         LANG=en_US.utf8 TZ=Europe/Paris
         XCURSOR_THEME=Adwaita XCURSOR_SIZE=24 FILI_DEMO=1 DBUS_SYSTEM_BUS_ADDRESS="unix:path=$RT/system-bus")
+    # The sound can go to another output, for instance a null sink while pictures are taken off screen
+    [ -z "${FILI_DEMO_SINK:-}" ] || env+=(PULSE_SINK="$FILI_DEMO_SINK" PIPEWIRE_NODE="$FILI_DEMO_SINK")
     exec bwrap "${args[@]}" env -i "${env[@]}" dbus-run-session -- "$IN/.filigrane/demo/inside.sh"
 }
 
@@ -106,8 +108,11 @@ start)
         echo $! > "$DEMO/cage.pid"; rm -f "$DEMO/display"
         for _ in $(seq 50); do [ -s "$DEMO/display" ] && break; sleep 0.1; done
         WAYLAND_DISPLAY="$(cat "$DEMO/display")"; export WAYLAND_DISPLAY
-        wlr-randr --output HEADLESS-1 --custom-mode 2560x1600 || true
+        wlr-randr --output HEADLESS-1 --custom-mode 2568x1632      # 2560x1600 for the session, once the frame cage gives it is taken off || true
     fi
+    # An audio device plugged in meanwhile would open a question in the middle of the screen: answered in advance
+    pactl -f json list cards 2> /dev/null | jq -c '[.[].properties | (."api.bluez5.address", ."device.name") // empty | {(.): "keep"}] | add // {}' \
+        > "$DEMO/home/.local/state/filigrane/audio-switch.json" || true
     rm -rf "$RUN"; mkdir -p "$RUN/pulse"; chmod 700 "$RUN"
     mkfifo "$RUN/demo-cmd"
     ( trap "" HUP; inside ) > "$DEMO/session.log" 2>&1 < /dev/null &

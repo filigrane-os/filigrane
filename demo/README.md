@@ -11,6 +11,8 @@ demo/record.sh [OUT.mp4]        # everything: fresh data, session, recording, cu
 It takes about six minutes. Leave the mouse and the keyboard alone while the film plays, plug the computer in, and stop
 whatever makes a sound: the whole output is recorded. The untouched recording stays in `~/Videos/Recordings`.
 
+`demo/record.sh --hidden` films off screen, in software (`cage`, `wf-recorder`): nothing appears on your display.
+
 ## Parts
 
 | File | Role |
@@ -24,6 +26,16 @@ whatever makes a sound: the whole output is recorded. The untouched recording st
 
 The session lives in `~/.cache/filigrane-demo` and sees nothing of the real home, accounts or buses. Its battery is simulated too. It only shares the
 sound and the compositor.
+
+`website.py` and `website-scenes.py` make the short silent clips and the pictures of the website in the same session, the pictures
+in dark and in light, the window alone and the whole screen:
+
+```
+demo/session.sh home && demo/session.sh start --hidden      # wait 20 s: the daemons read their accounts
+demo/website.py --stills OUT [SCENE...]; demo/website.py --clips OUT [SCENE...]; demo/session.sh stop
+```
+
+`FILI_DEMO_SINK` sends the sound of the session to the named output.
 
 ## Changing the film
 

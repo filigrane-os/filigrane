@@ -7,12 +7,17 @@
 BTCTL="${FILI_BTCTL:-bluetoothctl}"
 tries="${FILI_BT_TRIES:-6}"
 delay="${FILI_BT_DELAY:-5}"
+# What each wake-up or login did goes to the system log (tag fili-bt-autoconnect, read by Synoptique) to debug a
+# device that does not come back. $FILI_BT_LOGGER overrides the command (tests).
+LOGGER="${FILI_BT_LOGGER:-logger -p daemon.info -t fili-bt-autoconnect}"
+log() { $LOGGER "$*" 2>/dev/null; }
+log "start (user $(id -un))"
 
 # Wait for the adapter (bluetoothd starts in parallel with the session)
 i=0
 while ! $BTCTL show 2>/dev/null | grep -q 'Powered: yes'; do
     i=$((i + 1))
-    [ "$i" -gt "$tries" ] && exit 0
+    [ "$i" -gt "$tries" ] && { log "adapter never powered on, giving up"; exit 0; }
     $BTCTL power on >/dev/null 2>&1
     sleep "$delay"
 done
@@ -23,11 +28,16 @@ while [ "$n" -lt "$tries" ]; do
     for addr in $($BTCTL devices Trusted 2>/dev/null | awk '$1 == "Device" { print $2 }'); do
         $BTCTL info "$addr" 2>/dev/null | grep -q 'Paired: yes' || continue
         $BTCTL info "$addr" 2>/dev/null | grep -q 'Connected: yes' && continue
-        $BTCTL --timeout 8 connect "$addr" >/dev/null 2>&1 \
-            || pending=1
+        if $BTCTL --timeout 8 connect "$addr" >/dev/null 2>&1; then
+            log "try $((n + 1)): $addr connected"
+        else
+            log "try $((n + 1)): $addr failed"
+            pending=1
+        fi
     done
-    [ "$pending" = 0 ] && exit 0
+    [ "$pending" = 0 ] && { log "done"; exit 0; }
     n=$((n + 1))
     sleep "$delay"
 done
+log "giving up after $tries tries"
 exit 0

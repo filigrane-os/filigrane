@@ -579,6 +579,7 @@ _t_lookup() {
     'removed') _t_fmt='supprimé' ;;
     'started') _t_fmt='démarré' ;;
     'updated') _t_fmt='mis à jour' ;;
+    'Douane is not installed (package fili-firewall): outgoing connections are not filtered.') _t_fmt='Douane n'\''est pas installé (paquet fili-firewall) : les connexions sortantes ne sont pas filtrées.' ;;
     'fili-firewall-apply is not installed (run ./bootstrap.sh)') _t_fmt='fili-firewall-apply n'\''est pas installé (lancer ./bootstrap.sh)' ;;
     'fili-internal-panel: invalid threshold "%s" (a number is expected), ignored') _t_fmt='fili-internal-panel: seuil "%s" invalide (un nombre est attendu), ignoré' ;;
     'Firewall: the rules were not loaded') _t_fmt='Pare-feu: les règles n'\''ont pas été chargées' ;;

@@ -22,7 +22,7 @@ https://github.com/user-attachments/assets/0bea72e3-b602-4c35-a0ef-6e2396f19c00
 
 A *filigrane* is a watermark: visible when you look for it, invisible when you read the page. That is the design brief for an operating system.
 
-- **It gets out of the way.** The system is a thin veil. Idle, it takes about 0.8 GB of RAM and almost no CPU, so memory, cycles and battery go to what you actually run: the browser, your tools, containers, AI agents.
+- **It gets out of the way.** The system is a thin veil. Idle, it took about 0.8 GB of RAM in October 2026 ([how it was measured](#where-it-comes-from)) and almost no CPU, so memory, cycles and battery go to what you actually run: the browser, your tools, containers, AI agents.
 - **Light by construction.** Native Void packages, runit instead of systemd, no resident Electron, JVM or Node. Home-made tools are small Rust binaries. A `budget` tool measures the cost of everything installed.
 - **Modern where it counts.** A scrollable-tiling Wayland compositor (niri), a thin bar you can put on any screen edge, fine-stroke icons, Jost typography, dark and light modes with a configurable accent, and an interface that follows one written guideline (inspired by classic Mac OS X) rather than whatever each toolkit does.
 - **The desktop first, AI if you want it.** No AI agent is installed unless you ask for one, and nothing in the desktop needs one. If you add one, **Lia** works through the same commands as your own scripts: it knows the machine's rules (xbps, runit, layers, resource budget), sees what you were looking at ("rename these files" works), and the changes it makes to your files are one `fili-tx undo` away.
@@ -34,7 +34,7 @@ A *filigrane* is a watermark: visible when you look for it, invisible when you r
 
 Filigrane started on an Intel MacBook, with one question: what would an everyday desktop look like if it cost almost nothing?
 
-Measured on the same MacBook (T2), idle, shortly after boot. On the Mac, Spotlight indexing was turned off (otherwise `mds_stores` pushes the load to 40).
+Measured in October 2026 on the same MacBook (T2), idle, shortly after boot, before the background services of Facteur, Conversations and Aéroport, which add to it. On the Mac, Spotlight indexing was turned off (otherwise `mds_stores` pushes the load to 40).
 
 | | Void + niri | macOS (indexing off) |
 |---|---|---|
@@ -108,6 +108,7 @@ Small native programs (Rust and Qt Quick), built on one shared kit, [`fili-ui`](
 | **Cassette** | [`fili-recorder`](https://github.com/filigrane-os/fili-recorder) | Sound and screen recorder and player. |
 | **Aiguillage** | [`fili-branch`](https://github.com/filigrane-os/fili-branch) | The git branches of the machine: conflicts, tests, merge with undo. |
 | **Sismographe** | [`fili-stats`](https://github.com/filigrane-os/fili-stats) | What each application and service uses over time: processor, memory, network, disk, and what looks wrong. |
+| **Arrivage** | [`fili-update`](https://github.com/filigrane-os/fili-update) | The updates of the computer by source (packages, Filigrane), installed in one click. |
 | **PhotoCraft** | [`fili-photocraft`](https://github.com/filigrane-os/fili-photocraft) | Image editor on the PhotoCraft engine (young, not part of the distribution yet). |
 | **Lia** | [`fili-ai`](https://github.com/filigrane-os/fili-ai) | The optional AI assistant, [below](#the-ai). |
 
@@ -124,17 +125,17 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 | Casier | 1.30.0 | ~185 MB | 115-135 MB | ~70 MB | < 1 % | column view; optional resident mode |
 | Agenda | 0.7.1 | ~100 MB | 71 MB | 64 MB | < 0.1 % | offscreen, empty profile; the bar runs `fili-cal tick` once a minute |
 | Carnet | 0.9.0 | ~97 MB | 53 MB | 47 MB | none measurable | offscreen, one text note; media playback not measured |
-| Épreuve | 1.9.0 | ~90 MB | 61 MB | 54 MB | none | offscreen, no document |
+| Épreuve | 1.9.2 | ~92 MB | 43 MB | 35 MB | none | offscreen, no document |
 | Facteur | 1.20.0 | ~231 MB | | 101 MB | 0.4 % | a message with two attachments open; plus its daemon |
 | Aéroport | 3.17.0 | ~71 MB | 33 MB | | ~0.1 % | offscreen, one tab; session daemon not included |
 | Conversations | 0.13.0 | ~211 MB | ~108 MB | 83 MB | close to none (under 1 s of CPU to open) | daemon and two connectors (~62 MB) stay resident for notifications |
 | Cassette | 0.10.0 | ~153 MB | 59 MB | 41 MB | ~0.2 % | on screen (OpenGL), not recording; 110 MB PSS and ~3 % while watching a 720p video |
 | Cinema | 0.6.0 | ~106 MB | 59 MB | 47 MB | none measurable | offscreen, no video |
-| Baladeur | 0.8.0 | ~88 MB | 59 MB | 52 MB | none measurable | offscreen, not playing |
-| Rolodex | 0.2.0 | ~80 MB | 50 MB | 44 MB | < 0.1 % | offscreen, empty profile |
+| Baladeur | 0.9.2 | ~91 MB | 47 MB | 43 MB | none measurable | offscreen, not playing |
+| Rolodex | 0.2.2 | ~82 MB | 35 MB | 28 MB | < 0.1 % | offscreen, empty profile |
 | Lia | 0.6.0 | ~161 MB | ~68 MB | 50 MB | < 1 % | drawer open; its daemon ~1 MB |
 | Aiguillage | | | | | | not measured yet |
-| Sismographe | 0.1.0 | ~91 MB | | 40 MB | none measurable | offscreen; its collector stays resident: ~3 MB, 0.05 % of a core |
+| Sismographe | 0.2.1 | ~101 MB | 57 MB | 52 MB | none measurable | offscreen; its collector stays resident: ~4.5 MB (2 MB of its own), 0.06 % of a core |
 
 ## The AI
 

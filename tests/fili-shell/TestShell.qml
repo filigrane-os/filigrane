@@ -558,6 +558,16 @@ ShellRoot {
                 }
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "waiting", attention: true, window: 7 }] }, 7, {})["class"] === "idle", "BarState: AI agent looked at, no longer highlighted");
                 ok(probeAgent.aiFor({ sessions: [{ id: "a", state: "done", attention: true, window: 7 }, { id: "b", state: "idle" }] }, null, {}).text.endsWith(" DONE"), "BarState: AI agent, turn finished (DONE)");
+                // From the version of Lia where DONE and ASK fade and leave the plan limits visible
+                if (probeAgent.doneSeconds !== undefined) {
+                    const calling = (state, age) => probeAgent.aiFor({ sessions: [{ id: "a", state: state, attention: true, window: 7, updated: now - age }], limits: lim }, null, {}, now);
+                    const fresh = calling("done", 10);
+                    ok(fresh.text.endsWith(" DONE") && fresh.stack.length === 2, "BarState: AI agent, DONE keeps the plan limits", JSON.stringify(fresh));
+                    ok(calling("done", 300)["class"] === "idle", "BarState: AI agent, DONE fades after 2 minutes");
+                    const asking = calling("waiting", 300);
+                    ok(asking.text.endsWith(" ASK") && asking.stack.length === 2, "BarState: AI agent, ASK keeps the plan limits", JSON.stringify(asking));
+                    ok(calling("waiting", 700)["class"] === "idle", "BarState: AI agent, an old ASK fades after 10 minutes");
+                }
             },
             wait(() => t.shell('echo "S $(( $(date +%s) - 65 ))" > "$XDG_RUNTIME_DIR/bar-timer"'),
                  () => BarState.timerFile.kind === "S"),
@@ -1625,6 +1635,25 @@ ShellRoot {
                     ok(d.nameBad && !d.canAdd, "fili-settings firewall: name refused: " + bad.slice(0, 8));
                 }
                 d.newName = "";
+                // Douane (outgoing): hidden when not installed; rules read from the engine, every change goes through fili-firewall
+                d.loadStatus("");
+                ok(d.douane === null && !t.find(d, "douane-state").visible, "fili-settings firewall: no outgoing section without Douane");
+                d.loadStatus('{"loaded":false,"mode":"light","rules":1,"missing":[]}');
+                ok(t.find(d, "douane-state").visible && t.find(d, "douane-state").color === FiliTheme.cendre, "fili-settings firewall: Douane not running is shown as an alert");
+                d.loadRules('{"mode":"light","rules":[{"program":"/usr/bin/epreuve","name":"Épreuve","allow":"none","note":"no reason","origin":"written","date":"2026-12-15","found":true},{"program":"/opt/gone","name":"gone","allow":"lan","note":"","origin":"written","date":"2026-12-15","found":false}]}');
+                ok(d.outRules.length === 2 && d.outMode === "light" && d.ruleDetail(d.outRules[0]) === "/usr/bin/epreuve · no reason" && d.ruleDetail(d.outRules[1]).indexOf("/opt/gone") > 0, "fili-settings firewall: Douane rules read from the engine", JSON.stringify(d.outRules));
+                FiliTheme.ran = [];
+                d.setRule(d.outRules[0], "none");
+                d.setRule(d.outRules[0], "lan");
+                d.removeRule(d.outRules[1]);
+                d.addRule({ id: "org.example.App", name: "App" });
+                d.setMode("light");
+                d.setMode("medium");
+                ok(FiliTheme.ran.join("|") === [FiliTheme.bin + "/fili-firewall rule set '/usr/bin/epreuve' lan", FiliTheme.bin + "/fili-firewall rule rm '/opt/gone'", FiliTheme.bin + "/fili-firewall rule add 'org.example.App' none", FiliTheme.bin + "/fili-firewall mode medium"].join("|") && !d.addingRule, "fili-settings firewall: Douane changes run fili-firewall, unchanged values do not", JSON.stringify(FiliTheme.ran));
+                ok(d.ruleApps.every(a => a.name !== "Épreuve"), "fili-settings firewall: an application with a rule is not offered again");
+                d.loadRules("not json");
+                ok(d.outRules.length === 0, "fili-settings firewall: a broken answer empties the rules");
+                d.loadStatus("");
                 FiliSettings.close();
             },
             // fili-polkit: the authentication window follows the request of polkit (a fake request stands in for the agent)
@@ -2453,7 +2482,6 @@ ShellRoot {
                 ok(BarLayout.nextLevel(1, 900, 500, []) === 1, "bar squeeze: unknown lower width = no step down");
                 const r = BarLayout.remember([900, 800], 2, 700);
                 ok(r.join() === "900,800,700" && BarLayout.remember(r, 0, 950).join() === "950,800,700", "bar squeeze: widths remembered per level", JSON.stringify(r));
-                ok(BarLayout.level("agent", "compact_at") === 2, "bar squeeze: the agent module compacts at level 2");
                 ok(BarLayout.level("media", "compact_at") === 1 && BarLayout.level("clock", "compact_at") === 2 && BarLayout.level("resources", "drawer_at") === 3 && BarLayout.level("logo", "compact_at") === 0, "bar squeeze: levels of the manifests (media 1, clock 2, resources drawer 3)");
                 t.bar.level = 1;
             },

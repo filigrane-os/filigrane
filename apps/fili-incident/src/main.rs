@@ -8,7 +8,9 @@
 // fili-incident notify ID          notification "<app> had a problem" with the buttons of the handler (e.g. Ask Lia), Copy, Report… and Ignore (waits for the answer)
 // fili-incident usage APP MESSAGE    records and notifies an application that uses too much (fili-stats); no report
 // fili-incident oom APP MIB        records and notifies an application closed for lack of memory (bar-stats); no report
-// fili-incident ask ID             asks the assistant (the first incident handler) to look at it; none installed: says so
+// fili-incident system AREA MESSAGE  records and notifies a problem of the computer itself (AREA: sound, wifi, bluetooth;
+//                                  fili-doctor), once an hour at most for the same message; no report
+// fili-incident ask ID [HANDLER]   hands it to a handler (default: the first that treats it, e.g. the assistant); none: says so
 // fili-incident handlers           the installed incident handlers
 // fili-incident check ID           is it already on GitHub? (public search by signature, no account needed)
 // fili-incident issue ID           the issue as it would be sent (title and body, with the private details removed)
@@ -113,13 +115,29 @@ fn oom(app: &str, mib: &str) -> Result<(), String> {
     record(app, "oom", &format!("Closed because the memory was full{used}."))
 }
 
+// A problem of the computer itself, not of a program (the sound stack, the Wi-Fi), found by fili-doctor. The same message
+// within the hour is the same problem: recorded once
+fn system(area: &str, message: &str) -> Result<(), String> {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    let sig = signature(&format!("system {area} {message}"));
+    let recent = incidents().iter().any(|(_, i)| text(i, "signature") == sig && now - i["when"].as_i64().unwrap_or(0) < 3600);
+    if recent {
+        return Ok(());
+    }
+    record_with(area, "system", message, &sig)
+}
+
 fn record(app: &str, kind: &str, message: &str) -> Result<(), String> {
+    record_with(app, kind, message, &signature(&format!("{kind} {app}")))
+}
+
+fn record_with(app: &str, kind: &str, message: &str, sig: &str) -> Result<(), String> {
     let when = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let id = format!("{}-{when}-{kind}", app.replace(['/', '\\', ' '], "_"));
     let kernel = fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
     let incident = json!({
         "id": id, "app": app, "repo": "filigrane-os/filigrane", "version": "unknown", "kind": kind,
-        "signature": signature(&format!("{kind} {app}")),
+        "signature": sig,
         "message": message,
         "when": when, "state": "new", "system": format!("Void Linux, kernel {}", kernel.trim()), "log": [],
     });
@@ -276,7 +294,7 @@ fn error_text(incident: &Value) -> String {
 }
 
 fn reportable(incident: &Value) -> bool {
-    !matches!(text(incident, "kind"), "oom" | "usage")
+    !matches!(text(incident, "kind"), "oom" | "usage" | "system")
 }
 
 fn submit(id: &str, yes: bool) -> Result<(), String> {
@@ -451,11 +469,30 @@ struct Handler {
     name: String,
     label: String,
     command: String,
+    // What it treats: "kind" or "kind/app" entries ("system/sound"); empty: every incident (the assistant)
+    treats: Vec<String>,
+    // What its command gets as last argument: "prompt" (default, for an assistant), "id" (the incident) or "none"
+    input: String,
+}
+
+impl Handler {
+    fn treats(&self, incident: &Value) -> bool {
+        let (kind, app) = (text(incident, "kind"), text(incident, "app"));
+        self.treats.is_empty() || self.treats.iter().any(|t| t == kind || *t == format!("{kind}/{app}"))
+    }
+}
+
+/// The handlers of an incident: the ones made for it first (a repair), then the general ones (the assistant)
+fn handlers_for(incident: &Value) -> Vec<Handler> {
+    let (mut own, mut general): (Vec<Handler>, Vec<Handler>) =
+        handlers().into_iter().filter(|h| h.treats(incident)).partition(|h| !h.treats.is_empty());
+    own.append(&mut general);
+    own
 }
 
 /// `key = "value"` lines of a handler file (a trailing comment is ignored)
 fn parse_handler(name: &str, text: &str) -> Option<Handler> {
-    let (mut label, mut command) = (String::new(), String::new());
+    let (mut label, mut command, mut treats, mut input) = (String::new(), String::new(), String::new(), String::new());
     for line in text.lines() {
         let Some((k, v)) = line.split_once('=') else { continue };
         let v = v.trim();
@@ -466,6 +503,8 @@ fn parse_handler(name: &str, text: &str) -> Option<Handler> {
         match k.trim() {
             "label" => label = v,
             "command" => command = v,
+            "treats" => treats = v,
+            "input" => input = v,
             _ => {}
         }
     }
@@ -473,6 +512,8 @@ fn parse_handler(name: &str, text: &str) -> Option<Handler> {
         name: name.to_string(),
         label: if label.is_empty() { name.to_string() } else { label },
         command,
+        treats: treats.split(',').map(str::trim).filter(|t| !t.is_empty()).map(String::from).collect(),
+        input: if input.is_empty() { "prompt".into() } else { input },
     })
 }
 
@@ -509,20 +550,30 @@ fn handlers() -> Vec<Handler> {
     found
 }
 
-fn ask(id: &str) -> Result<(), String> {
+fn ask(id: &str, name: Option<&str>) -> Result<(), String> {
     let incident = load(id)?;
-    let handler = handlers()
+    let handler = handlers_for(&incident)
         .into_iter()
-        .next()
+        .find(|h| name.is_none_or(|n| h.name == n))
         .ok_or("no assistant installed (no incident handler: docs/api.md); fili-incident submit ID reports it yourself")?;
     let prompt = format!(
         "Problem reported by {app}: {msg}. Incident {id}: read it with `fili-incident show {id}`, find the cause and follow the incident procedure of your instructions.",
         app = text(&incident, "app"),
         msg = shorten(first_line(text(&incident, "message")), 120),
     );
-    // The command is the handler's own; the prompt is its last argument, never part of the shell text
+    // The command is the handler's own; the prompt (or the id) is its last argument, never part of the shell text
+    let last = match handler.input.as_str() {
+        "id" => Some(id.to_string()),
+        "none" => None,
+        _ => Some(prompt),
+    };
+    let shell = match last {
+        Some(_) => format!("exec {} \"$1\"", handler.command),
+        None => format!("exec {}", handler.command),
+    };
     Command::new("sh")
-        .args(["-c", &format!("exec {} \"$1\"", handler.command), "fili-incident", &prompt])
+        .args(["-c", &shell, "fili-incident"])
+        .args(last)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -550,16 +601,26 @@ fn notify(id: &str) -> Result<(), String> {
     announce(id);
     let title = match text(&incident, "kind") {
         "oom" => format!("{} was closed: memory full", text(&incident, "app")),
+        // fili-stats on the whole computer (heat), no program to blame
+        "usage" if text(&incident, "app") == "machine" => "The computer is slowed down".to_string(),
         "usage" => format!("{} uses a lot of resources", text(&incident, "app")),
+        // fili-doctor: the computer itself (the sound, the Wi-Fi), no program to blame
+        "system" => match text(&incident, "app") {
+            "sound" => "The sound has a problem".to_string(),
+            "wifi" => "The Wi-Fi has a problem".to_string(),
+            "bluetooth" => "Bluetooth has a problem".to_string(),
+            area => format!("Problem: {area}"),
+        },
         _ => format!("{} had a problem", text(&incident, "app")),
     };
     let body = shorten(&redact(first_line(text(&incident, "message"))), 140);
-    // The buttons: the assistant's (when a handler is installed), then Copy, Report and Ignore. --wait: notify-send stays until a
-    // button is pressed and prints its identifier
+    // The buttons: the handlers' (a repair made for it, then the assistant; two at most), then Copy, Report and Ignore.
+    // --wait: notify-send stays until a button is pressed and prints its identifier
     let mut cmd = Command::new("notify-send");
     cmd.args(["--wait", "-a", text(&incident, "app")]);
-    if let Some(h) = handlers().first() {
-        cmd.args(["-A", &format!("ask={}", h.label)]);
+    let handlers: Vec<Handler> = handlers_for(&incident).into_iter().take(2).collect();
+    for h in &handlers {
+        cmd.args(["-A", &format!("ask:{}={}", h.name, h.label)]);
     }
     cmd.args(["-A", "copy=Copy"]);
     if reportable(&incident) {
@@ -572,7 +633,7 @@ fn notify(id: &str) -> Result<(), String> {
         .output()
         .map_err(|e| format!("notify-send: {e}"))?;
     match String::from_utf8_lossy(&out.stdout).trim() {
-        "ask" => ask(id),
+        answer if answer.starts_with("ask:") => ask(id, Some(&answer[4..])),
         "copy" => {
             copy(&error_text(&incident));
             Ok(())
@@ -640,10 +701,12 @@ fn main() {
         ["notify", id] => notify(id),
         ["oom", app, mib] => oom(app, mib),
         ["usage", app, message] => usage(app, message),
-        ["ask", id] => ask(id),
+        ["system", area, message] => system(area, message),
+        ["ask", id] => ask(id, None),
+        ["ask", id, name] => ask(id, Some(name)),
         ["handlers"] => {
             for h in handlers() {
-                println!("{}\t{}\t{}", h.name, h.label, h.command);
+                println!("{}\t{}\t{}\t{}", h.name, h.label, h.command, h.treats.join(","));
             }
             Ok(())
         }
@@ -665,7 +728,7 @@ fn main() {
             println!("fili-incident {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
-        _ => Err("usage: fili-incident list [--all] | show ID | notify ID | oom APP MIB | usage APP MESSAGE | ask ID | handlers | check ID | issue ID | submit ID [--yes] [--pr ...] | pr ID [--dir PATH] [--title T] [--body-file F|-] [--yes] | ignore ID | clear".into()),
+        _ => Err("usage: fili-incident list [--all] | show ID | notify ID | oom APP MIB | usage APP MESSAGE | system AREA MESSAGE | ask ID [HANDLER] | handlers | check ID | issue ID | submit ID [--yes] [--pr ...] | pr ID [--dir PATH] [--title T] [--body-file F|-] [--yes] | ignore ID | clear".into()),
     };
     if let Err(e) = result {
         eprintln!("fili-incident: {e}");
@@ -695,7 +758,16 @@ mod tests {
     #[test]
     fn a_handler_file_gives_a_label_and_a_command() {
         let h = parse_handler("rob", "label = \"Ask Lia\"   # the button\ncommand = \"fili-ai ask\"\n").unwrap();
-        assert_eq!(h, Handler { name: "rob".into(), label: "Ask Lia".into(), command: "fili-ai ask".into() });
+        assert_eq!(
+            h,
+            Handler {
+                name: "rob".into(),
+                label: "Ask Lia".into(),
+                command: "fili-ai ask".into(),
+                treats: vec![],
+                input: "prompt".into()
+            }
+        );
         // No label: the name; no command: not a handler
         assert_eq!(parse_handler("x", "command = \"y\"").unwrap().label, "x");
         assert!(parse_handler("x", "label = \"only\"").is_none());
@@ -747,5 +819,23 @@ mod tests {
     #[test]
     fn an_incident_id_cannot_leave_the_folder() {
         assert!(path("../../etc/passwd").starts_with(dir()));
+    }
+
+    #[test]
+    fn a_handler_made_for_some_incidents_treats_only_them() {
+        let doctor = parse_handler(
+            "fili-doctor",
+            "label = \"Repair\"\ncommand = \"fili-doctor-window --page sound\"\ntreats = \"system/sound, oom\"\ninput = \"none\"\n",
+        )
+        .unwrap();
+        assert_eq!(doctor.treats, vec!["system/sound", "oom"]);
+        assert_eq!(doctor.input, "none");
+        let sound = json!({ "kind": "system", "app": "sound" });
+        let wifi = json!({ "kind": "system", "app": "wifi" });
+        let oom = json!({ "kind": "oom", "app": "fili-mail" });
+        assert!(doctor.treats(&sound) && doctor.treats(&oom) && !doctor.treats(&wifi));
+        // The assistant treats everything
+        let lia = parse_handler("lia", "command = \"fili-ai ask\"").unwrap();
+        assert!(lia.treats(&wifi));
     }
 }

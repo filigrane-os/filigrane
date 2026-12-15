@@ -334,6 +334,8 @@ spawn-at-startup "sh" "-c" "/usr/bin/fili-file spare auto"
 spawn-sh-at-startup "command -v fili-mail >/dev/null && exec fili-mail daemon"
 // Sismographe: resource history per application (a sample every 30 s, see docs/plan-fili-stats.md; `fili-stats top`)
 spawn-sh-at-startup "command -v fili-stats >/dev/null && exec fili-stats run"
+// Douane: notifies the refusals of the outgoing rules and reloads them when a program is updated
+spawn-sh-at-startup "command -v fili-firewall-engine >/dev/null && exec fili-firewall-engine watch"
 spawn-sh-at-startup "$HOME/.local/bin/wallpaper"
 // Notifications of the webapps listed in ~/.config/webapps/notify (...): bar indicator, see ~/.local/bin/webapp-notify
 spawn-sh-at-startup "while :; do $HOME/.local/bin/webapp-notify; sleep 30; done"

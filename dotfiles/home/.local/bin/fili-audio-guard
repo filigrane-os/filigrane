@@ -6,7 +6,9 @@
 # fili-audio-guard [run]   watch (started by niri, one per session): sleeps on the three processes (tail --pid, no
 #                          polling of the sound stack) and starts again the one that stopped, then reapplies the speaker
 #                          settings (sound-tune --apply). After a restart of pipewire itself the fili-shell is restarted
-#                          too: its PipeWire connection does not come back on its own.
+#                          too: its PipeWire connection does not come back on its own. Once the stack has settled,
+#                          Synoptique checks the sound (fili-doctor check sound --incident): what is still wrong
+#                          after the restart (no default output, an effect lost) becomes one notification with "Repair".
 # fili-audio-guard status  the three processes and the restarts of this session
 #
 # A component that stops 3 times within 2 minutes is a crash loop: one notification, then a try every 5 minutes only.
@@ -23,6 +25,7 @@ PW="${FILI_AUDIO_PIPEWIRE:-pipewire}"
 WP="${FILI_AUDIO_WIREPLUMBER:-wireplumber}"
 GRACE="${FILI_AUDIO_GUARD_GRACE:-5}"      # s: the session start launches the stack itself
 SETTLE="${FILI_AUDIO_GUARD_SETTLE:-2}"    # s: time for pipewire to launch wireplumber and pipewire-pulse
+CHECK="${FILI_AUDIO_GUARD_CHECK:-10}"     # s: time for wireplumber to restore the outputs before fili-doctor checks
 WINDOW="${FILI_AUDIO_GUARD_WINDOW:-120}"  # s: 3 restarts of one component in this window = crash loop
 BACKOFF="${FILI_AUDIO_GUARD_BACKOFF:-300}" # s: wait between tries during a crash loop
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/filigrane"
@@ -57,6 +60,8 @@ fi
 mkdir -p "$STATE/logs" "$RUN"
 exec 9> "$RUN/lock"
 flock -n 9 || exit 0
+# Nothing started here keeps fd 9 (9>&- below): a pipewire restarted by this guard would hold the lock for the rest of the
+# session, and no guard could start again after this one ends
 : > "$RUN/restarts"
 # Keep the log small: one previous copy
 [ "$(wc -c 2>/dev/null < "$LOG" || echo 0)" -gt 1048576 ] && mv -f "$LOG" "$LOG.1"
@@ -90,17 +95,20 @@ restart() {
     eval "hist_$key=\"$kept $now\""
     log "$name was not running: starting it again"
     printf '%s %s\n' "$(date '+%F %T')" "$name" >> "$RUN/restarts"
-    setsid -f "$@" >> "$LOG" 2>&1 < /dev/null
+    setsid -f "$@" >> "$LOG" 2>&1 < /dev/null 9>&-
     sleep "$SETTLE"
     # The speaker filter of wireplumber comes back with its defaults: reapply the user's settings (T2 Macs)
-    command -v sound-tune > /dev/null && setsid -f sound-tune --apply > /dev/null 2>&1 < /dev/null
+    command -v sound-tune > /dev/null && setsid -f sound-tune --apply > /dev/null 2>&1 < /dev/null 9>&-
+    # What the restart did not mend: Synoptique says it (one incident, at most once an hour for the same finding)
+    command -v fili-doctor > /dev/null && setsid -f sh -c 'sleep "$1"; exec fili-doctor check sound --incident' \
+        fili-audio-guard "$CHECK" > /dev/null 2>&1 < /dev/null 9>&-
     return 0
 }
 
 # Sleeps until the first of these pids ends: one tail per pid (tail --pid with several pids waits for all of them)
 wait_any() {
     local p
-    for p in "$@"; do tail --pid="$p" -s "${FILI_AUDIO_GUARD_POLL:-5}" -f /dev/null & done
+    for p in "$@"; do tail --pid="$p" -s "${FILI_AUDIO_GUARD_POLL:-5}" -f /dev/null 9>&- & done
     wait -n
     # shellcheck disable=SC2046
     kill $(jobs -p) 2>/dev/null

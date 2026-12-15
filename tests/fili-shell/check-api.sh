@@ -137,4 +137,13 @@ check "a shipped handler is found" '"$INC" handlers | grep -q "^demo.Ask Demo"'
 check "ask runs it with the prompt as the last argument" 'grep -q "fili-incident show i1" "$T/prompt"'
 mkdir -p "$XDG_CONFIG_HOME/filigrane/incident"; printf 'label = "Mine"\ncommand = "%s"\n' "$T/h.sh" > "$XDG_CONFIG_HOME/filigrane/incident/demo.toml"
 check "a handler of the user wins over the shipped one of the same name" '"$INC" handlers | grep -q "^demo.Mine"'
+# A handler made for some incidents (fili-doctor for the sound): only for them, before the general one, and given the id
+printf '#!/bin/sh\nprintf "%%s" "$1" > "%s"\n' "$T/fixed" > "$T/fix.sh"; chmod +x "$T/fix.sh"
+printf 'label = "Repair"\ncommand = "%s"\ntreats = "system/sound"\ninput = "id"\n' "$T/fix.sh" > "$T/shell/incident/doctor.toml"
+echo '{"id":"s1","app":"sound","repo":"o/r","kind":"system","signature":"s","message":"No default output.","state":"new","log":[]}' > "$XDG_STATE_HOME/filigrane/incidents/s1.json"
+"$INC" ask s1; sleep 0.5
+check "a handler made for the sound treats a sound incident first, with its id" 'grep -qx "s1" "$T/fixed"'
+rm -f "$T/fixed"; "$INC" ask i1; sleep 0.5
+check "it does not treat the incident of an application" '[ ! -e "$T/fixed" ]'
+check "ask ID HANDLER picks the general one" '"$INC" ask s1 demo && sleep 0.5 && grep -q "fili-incident show s1" "$T/prompt"'
 exit $fail

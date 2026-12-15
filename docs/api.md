@@ -112,6 +112,11 @@ An application that uses too much is one as well (`kind` `usage`): `fili-stats c
 Sismographe, runs `fili-incident usage APP MESSAGE` for its warnings (a core kept busy in the background, a leak), once a week at
 most for the same cause. Never offered as a GitHub report either.
 
+A problem of the computer itself, not of a program (the sound stack, the Wi-Fi), is one too (`kind` `system`, `app` the
+area: `sound`, `wifi`, `bluetooth`): `fili-doctor check sound --incident` (started by `fili-audio-guard` after a restart)
+runs `fili-incident system AREA MESSAGE` with its most serious finding, once an hour at most for the same message. Never
+offered as a GitHub report.
+
 ### Incident handlers
 
 A package that can *treat* an incident (the assistant) registers a handler, `shell/incident/<name>.toml` (or
@@ -120,10 +125,14 @@ A package that can *treat* an incident (the assistant) registers a handler, `she
 ```toml
 label = "Ask Lia"                       # the button of the notification and the menu entry
 command = "fili-ai ask"               # run with the prompt as its last argument
+treats = "system/sound, oom"            # optional: only these incidents ("kind" or "kind/app"); default: every one
+input = "prompt"                        # optional: the last argument, "prompt" (default), "id" (the incident) or "none"
 ```
 
-With a handler, the notification also offers its `label`, and `fili-incident ask <id>` runs it with a prompt that points to
-`fili-incident show <id>`. Without one, `ask` says that no assistant is installed.
+With a handler, the notification also offers its `label` (two handlers at most: the ones made for the incident, such as
+Synoptique's "Repair" for `system/sound`, before the general ones, such as the assistant), and `fili-incident ask <id>
+[NAME]` runs the first one (or the one named) with a prompt that points to `fili-incident show <id>`. Without one, `ask`
+says that no assistant is installed.
 
 ## Contacts: the people an application knows
 
@@ -230,6 +239,31 @@ accepts = ["png", "jpg"]                      # optional: the extensions it take
 An application never sends by itself: it opens with the files and the user finishes there. A third-party program that takes
 files on its command line needs this file only, no code. `fili-share-targets` (`dotfiles/home/.local/bin/`, rules in its
 header) defines and checks the format; neither `fili-share` nor the Share sheet names any application.
+
+## Firewall: what an application may send to the network
+
+Douane (fili-firewall) decides what each program may send to the network. An application **declares** what its program
+needs, `shell/firewall/<program>.toml`, installed to `/usr/share/filigrane/shell/firewall/`:
+
+```toml
+allow = "all"                                  # all (internet), lan (local network only) or none
+why = "Fetches and sends your mail."           # one sentence, shown with the rule; why_fr translates it
+why_fr = "Relève et envoie votre courrier."
+program = "/usr/bin/fili-mail"                 # optional: /usr/bin/<file name> when omitted
+```
+
+A declaration counts only for a program under `/usr` when the program and the file belong to root, so a file named like
+an application in `~/.local/bin` gets nothing. It sits below the user's own rules: a rule the user writes or answers for
+the same program always replaces it, and removing that rule brings the declaration back. Douane names no application;
+`fili-firewall-engine declared check FILE` checks the format.
+
+A declared `none` or `lan` is the program's own: what it starts (the browser `xdg-open` opens, another application,
+`fili-share`) is not refused with it, so an application has nothing to detach. Only the user's rules are inherited.
+"all" is inherited, as a parent's allowance: a program that runs `git` or `curl` declares itself, not them.
+A terminal (Aéroport) declares nothing: the programs run in it count, not the terminal.
+
+Every pinned application declares, or is listed as declaring nothing (`FIREWALL` and `NO_FIREWALL` in
+`tests/fili-shell/check-app-window.py`).
 
 ## Checking
 
