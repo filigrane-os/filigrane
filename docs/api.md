@@ -257,9 +257,10 @@ an application in `~/.local/bin` gets nothing. It sits below the user's own rule
 the same program always replaces it, and removing that rule brings the declaration back. Douane names no application;
 `fili-firewall-engine declared check FILE` checks the format.
 
-A refusal is inherited: everything a program declared `none` starts as its child has no network either. An application
-that declares `none` and opens a link starts the browser detached (Qt's `QDesktopServices`, `xdg-open` through `setsid`),
-never as its own child. A terminal (Aéroport) declares nothing: the programs run in it count, not the terminal.
+A declared `none` or `lan` is the program's own: what it starts (the browser `xdg-open` opens, another application,
+`fili-share`) is not refused with it, so an application has nothing to detach. Only the user's rules are inherited.
+"all" is inherited, as a parent's allowance: a program that runs `git` or `curl` declares itself, not them.
+A terminal (Aéroport) declares nothing: the programs run in it count, not the terminal.
 
 Every pinned application declares, or is listed as declaring nothing (`FIREWALL` and `NO_FIREWALL` in
 `tests/fili-shell/check-app-window.py`).

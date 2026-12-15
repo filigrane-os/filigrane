@@ -43,11 +43,12 @@ NO_SHARE = {"fili-ai", "fili-branch", "fili-cal", "fili-contact", "fili-doctor",
             "fili-preview", "fili-recorder", "fili-stats", "fili-term", "fili-video"}
 # Applications that declare what their program may send to the network (docs/api.md, "Firewall"), with the first version
 # that ships shell/firewall/*.toml (None: in its next release, not checked yet); and those that declare nothing (a
-# terminal, Douane itself). Every pinned application is in one.
-FIREWALL = {"fili-mail": None, "fili-im": None, "fili-cal": None, "fili-contact": None, "fili-ai": None,
+# terminal, Douane itself, Lia: Douane marks its agents' sessions, which an inherited "all" would hide). Every pinned
+# application is in one.
+FIREWALL = {"fili-mail": None, "fili-im": None, "fili-cal": None, "fili-contact": None,
             "fili-update": None, "fili-branch": None, "fili-doctor": None, "fili-preview": None, "fili-notes": None,
             "fili-recorder": None, "fili-music": None, "fili-stats": None, "fili-file": None, "fili-video": None}
-NO_FIREWALL = {"fili-term", "fili-firewall"}
+NO_FIREWALL = {"fili-term", "fili-firewall", "fili-ai"}
 ROOT = Path(__file__).resolve().parents[2]
 
 
