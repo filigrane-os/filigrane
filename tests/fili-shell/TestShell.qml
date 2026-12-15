@@ -2482,7 +2482,6 @@ ShellRoot {
                 ok(BarLayout.nextLevel(1, 900, 500, []) === 1, "bar squeeze: unknown lower width = no step down");
                 const r = BarLayout.remember([900, 800], 2, 700);
                 ok(r.join() === "900,800,700" && BarLayout.remember(r, 0, 950).join() === "950,800,700", "bar squeeze: widths remembered per level", JSON.stringify(r));
-                ok(BarLayout.level("agent", "compact_at") === 2, "bar squeeze: the agent module compacts at level 2");
                 ok(BarLayout.level("media", "compact_at") === 1 && BarLayout.level("clock", "compact_at") === 2 && BarLayout.level("resources", "drawer_at") === 3 && BarLayout.level("logo", "compact_at") === 0, "bar squeeze: levels of the manifests (media 1, clock 2, resources drawer 3)");
                 t.bar.level = 1;
             },

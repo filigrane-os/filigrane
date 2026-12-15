@@ -41,6 +41,13 @@ cat > "$T/bin/bar-update" <<'SH'
 printf '{"text":""}\n'
 SH
 chmod +x "$T/bin/bar-update"
+# Arrivage (fili-update), for the same reason: with updates waiting, its module joins the bar and the keyboard ring
+cat > "$T/bin/fili-update" <<'SH'
+#!/bin/sh
+[ "${1:-}" = check ] && echo '{"count":0}'
+exit 0
+SH
+chmod +x "$T/bin/fili-update"
 # fili-sidecar (optional app) answers its status from a file the tests write; on/off/disconnect are recorded, not run
 cat > "$T/bin/fili-sidecar" <<'SH'
 #!/bin/sh
@@ -69,7 +76,7 @@ for pin in "$ROOT"/apps/*/upstream; do
 done
 
 if want '^dotfiles/config/quickshell/|^tests/fili-shell/TestShell.qml|^dotfiles/home/.local/bin/(bar-|fili-)|^dotfiles/config/filigrane/'; then
-FILI_TEST=1 FILI_APPMENU_DIR="$T/appmenu" FILI_NIRI_DIR="$ROOT/dotfiles/config/niri" LANG=C.UTF-8 LC_ALL= LC_MESSAGES= XDG_STATE_HOME="$T/state" FILI_BIN="$T/bin" FILI_EMOJI="$ROOT/dotfiles/home/.local/share/menu/emoji.txt" XDG_RUNTIME_DIR="$T/run" WAYLAND_DISPLAY="$wl" \
+PATH="$T/bin:$PATH" FILI_TEST=1 FILI_APPMENU_DIR="$T/appmenu" FILI_NIRI_DIR="$ROOT/dotfiles/config/niri" LANG=C.UTF-8 LC_ALL= LC_MESSAGES= XDG_STATE_HOME="$T/state" FILI_BIN="$T/bin" FILI_EMOJI="$ROOT/dotfiles/home/.local/share/menu/emoji.txt" XDG_RUNTIME_DIR="$T/run" WAYLAND_DISPLAY="$wl" \
     dbus-run-session -- timeout 90 quickshell -p "$T/config" > "$T/log" 2>&1
 rc=$?
 RAN_QML=1
