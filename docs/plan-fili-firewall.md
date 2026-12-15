@@ -224,14 +224,8 @@ ports. Local package: `FILI_SRC_FILI_FIREWALL=$HOME/Projects/fili-firewall distr
 
 In this order:
 
-1. **Live test by the user** (nothing of the kernel changes of 2026-12-15 has run in a kernel yet):
-   - `sudo xbps-install -f --repository=/home/thomas/Projects/filigrane/distro/out/repo fili-firewall`, then
-     `pkill -f "fili-firewall-engine watch"; setsid -f fili-firewall-engine watch`;
-   - `sudo make -C /home/thomas/Projects/fili-firewall bench` (zero key, unverified, once, agent tests);
-   - replace the rule on `~/.local/share/claude/versions/2.1.347` by `fili-firewall-engine rule add claude all`;
-     `rule list` must show `~/.local/bin/claude`;
-   - strict mode, `ping 1.1.1.1`: the question with four buttons in two columns; "Allow once" then works until ping
-     ends.
+1. **Live test by the user**: done 2026-12-15 (bench 34/34 after a fix of the bench's own "allow once" test, `claude`
+   rule on its link, strict question with "Allow once").
 2. **Default rules declared by the applications** (agreed with the user: not "every fili-* allowed", which a file
    named fili-x in `~/.local/bin` could abuse, and several applications should have no network at all):
    - contract, like the share manifests: an application ships `shell/firewall/<program>.toml` (`allow = "all" | "lan"
