@@ -32,8 +32,10 @@ ASAHI_AUDIO_REF="ab1b46928d056bb02bb4ad72d522dab57dc9efe1"
 # Official t2linux script (MIT licence) to fetch the Wi-Fi/Bluetooth firmware
 FIRMWARE_URL="https://wiki.t2linux.org/tools/firmware.sh"
 
-# Kernel parameters (Omarchy): IOMMU, stable deep sleep with t2bce
-KERNEL_PARAMS=(intel_iommu=on iommu=pt pm_async=off mem_sleep_default=deep rd.luks.allow-discards)
+# Kernel parameters (Omarchy): IOMMU, sleep with t2bce. s2idle rather than deep (S3): two S3
+# sleeps never woke up (18 Oct and 15 Dec 2026, cold boot, battery full the second time).
+# no_console_suspend keeps the console printing during suspend, to see where it stops.
+KERNEL_PARAMS=(intel_iommu=on iommu=pt pm_async=off mem_sleep_default=s2idle no_console_suspend rd.luks.allow-discards)
 # wpa_supplicant >= 2.11 breaks Broadcom Wi-Fi (t2linux): workaround on the driver side
 WIFI_PARAM="brcmfmac.feature_disable=0x82000"
 
@@ -160,15 +162,21 @@ EOF
     fi
 }
 
-cmdline_add() { # cmdline_add PARAM : adds to GRUB_CMDLINE_LINUX_DEFAULT if missing
+cmdline_add() { # cmdline_add PARAM : adds to GRUB_CMDLINE_LINUX_DEFAULT, or replaces its value
     local p="$1" key="${1%%=*}"
-    grep -E "^GRUB_CMDLINE_LINUX_DEFAULT=.*[\" ]${key}([= \"])" /etc/default/grub >/dev/null && return 0
+    if grep -E "^GRUB_CMDLINE_LINUX_DEFAULT=.*[\" ]${key}([= \"])" /etc/default/grub >/dev/null; then
+        sed -i -E "/^GRUB_CMDLINE_LINUX_DEFAULT=/s#([\" ])${key}(=[^ \"]*)?([ \"])#\1${p}\3#" /etc/default/grub
+        return 0
+    fi
     sed -i -E "s|^(GRUB_CMDLINE_LINUX_DEFAULT=\"[^\"]*)\"|\1 ${p}\"|" /etc/default/grub
 }
 
-kcmdline_add() { # kcmdline_add PARAM : adds to /etc/kernel/cmdline (Limine, dualboot.sh) if missing
+kcmdline_add() { # kcmdline_add PARAM : adds to /etc/kernel/cmdline (Limine, dualboot.sh), or replaces its value
     local p="$1" key="${1%%=*}"
-    grep -E "(^| )${key}(=| |$)" /etc/kernel/cmdline >/dev/null && return 0
+    if grep -E "(^| )${key}(=| |$)" /etc/kernel/cmdline >/dev/null; then
+        sed -i -E "1s#(^| )${key}(=[^ ]*)?( |\$)#\1${p}\3#" /etc/kernel/cmdline
+        return 0
+    fi
     sed -i -E "1s|\$| ${p}|" /etc/kernel/cmdline
 }
 
@@ -425,7 +433,9 @@ setup_sleeplog() {
 #!/bin/sh
 # Battery level on entering and leaving sleep: tells a drained battery from a crash on wake
 b=/sys/class/power_supply/BAT0
-logger -t sleeplog "$ev batterie=\$(cat \$b/capacity)% etat=\$(cat \$b/status) charge=\$(cat \$b/charge_now)/\$(cat \$b/charge_full)"
+logger -t sleeplog "$ev mode=\$(grep -o '\\[[a-z0-9]*\\]' /sys/power/mem_sleep) batterie=\$(cat \$b/capacity)% etat=\$(cat \$b/status) charge=\$(cat \$b/charge_now)/\$(cat \$b/charge_full)"
+# Flush the log to disk: after a crash in sleep, the lines still in the page cache are lost
+if [ "$ev" = suspend ]; then sleep 0.5; sync; fi
 exit 0
 EOF
         chmod 755 "/etc/zzz.d/$ev/10-sleeplog"
@@ -438,11 +448,14 @@ EOF
     # the lid seems not to wake the machine. Stopped before sleep, turned back on after: a few ms.
     cat > /etc/zzz.d/suspend/90-cpu-offline <<'EOF'
 #!/bin/sh
+# Only S3 hotplugs the cores; s2idle keeps them (and they would not come back slowly)
+grep -q '\[deep\]' /sys/power/mem_sleep || exit 0
 for c in /sys/devices/system/cpu/cpu[1-9]*/online; do echo 0 > "$c"; done
 exit 0
 EOF
     cat > /etc/zzz.d/resume/05-cpu-online <<'EOF'
 #!/bin/sh
+# Turn them back on whatever the mode (harmless when already online)
 for c in /sys/devices/system/cpu/cpu[1-9]*/online; do echo 1 > "$c"; done
 logger -t sleeplog "resume cpus=$(cat /sys/devices/system/cpu/online)"
 exit 0
