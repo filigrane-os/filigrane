@@ -212,3 +212,43 @@ watcher started at login, a week with Épreuve refused.
 - A program running as root can remove the rules; root services are not filtered.
 - Loopback and local sockets stay open: a local proxy is a way out.
 - A refusal must be visible, or an application looks broken for no reason.
+
+## Next (state on 2026-12-15)
+
+Repository `filigrane-os/fili-firewall` (clone `~/Projects/fili-firewall`), everything on `develop`, pinned here with
+`ref=develop`; no tag yet. Built since step 4: medium and strict with questions (Allow once, Always allow, Local network
+only, Never), "unverified" and agent rows, Allow once, rules on the link of a program that updates itself
+(`~/.local/bin/claude`, older version kept while it runs), engine reloads itself when its programs changed, watcher
+follows a reloaded ring buffer, the language chosen in Filigrane, rule panel says "outgoing" and leads to the incoming
+ports. Local package: `FILI_SRC_FILI_FIREWALL=$HOME/Projects/fili-firewall distro/build-repo.sh --app fili-firewall`.
+
+In this order:
+
+1. **Live test by the user** (nothing of the kernel changes of 2026-12-15 has run in a kernel yet):
+   - `sudo xbps-install -f --repository=/home/thomas/Projects/filigrane/distro/out/repo fili-firewall`, then
+     `pkill -f "fili-firewall-engine watch"; setsid -f fili-firewall-engine watch`;
+   - `sudo make -C /home/thomas/Projects/fili-firewall bench` (zero key, unverified, once, agent tests);
+   - replace the rule on `~/.local/share/claude/versions/2.1.347` by `fili-firewall-engine rule add claude all`;
+     `rule list` must show `~/.local/bin/claude`;
+   - strict mode, `ping 1.1.1.1`: the question with four buttons in two columns; "Allow once" then works until ping
+     ends.
+2. **Default rules declared by the applications** (agreed with the user: not "every fili-* allowed", which a file
+   named fili-x in `~/.local/bin` could abuse, and several applications should have no network at all):
+   - contract, like the share manifests: an application ships `shell/firewall/<program>.toml` (`allow = "all" | "lan"
+     | "none"`, `why = "..."`), installed to `/usr/share/filigrane/firewall/`; Douane names no application;
+   - Douane reads them as rules of origin "package", only for programs under `/usr` (root-owned), below the user's own
+     rules (a user rule always wins); shown in the window with their reason, editable (editing makes a user rule);
+     `docs/api.md` gets a "Firewall" section; check `check-app-window.py`-style that every pinned application declares
+     one (or a `NO_FIREWALL` list);
+   - proposed verdicts: internet for Facteur, Conversations, Agenda, Rolodex, Lia, Arrivage, Aiguillage, Synoptique;
+     local network for fili-sidecar, fili-receive / LocalSend, printing; none for Épreuve, Carnet, Cassette, Baladeur,
+     Sismographe (Casier: network shares? Cinema: streams? to check); Aéroport none declared (the programs run in it
+     count);
+   - first example: Facteur, then each application in its next release.
+3. **3b, chosen sites** (kernel: DNS answers read by a `cgroup_skb` ingress program, socket storage to know the
+   program), only after the bench passes on step 1.
+4. **Release v0.1.0**: PR `develop` → `main` of fili-firewall (CI tags), `apps/fili-firewall/upstream` `ref=v0.1.0`,
+   README line version / CPU / RAM, memory and this section updated.
+
+Unrelated, seen on the way: 4 "keyboard" tests of `tests/fili-shell/run.sh` fail on this machine because Arrivage's
+`updates` bar module is installed (the test expects `power` last in the ring).
