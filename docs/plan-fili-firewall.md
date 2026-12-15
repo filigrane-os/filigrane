@@ -188,8 +188,10 @@ watcher started at login, a week with Épreuve refused.
    program once per boot. The watcher (`fili-firewall-engine watch`) turns those events into notifications with buttons
    (medium: Refuse, Local network only; strict: Allow, Local network only, Never), and the answer runs
    `fili-firewall-engine rule answer PATH all|lan|none` (origin "asked"). An interpreter is never asked about: the
-   question goes to the program that runs it. Not built yet: "Allow once", the "unverified" row and the agent row of
-   the modes table (those programs follow the program-without-a-rule row).
+   question goes to the program that runs it. The "unverified" row is built in the kernel as "the program file is not
+   owned by root" (read from the inode, so a file the user built or downloaded): medium refuses and asks it. A
+   root-owned file in a folder the user can write is not caught. Not built yet: "Allow once" and the agent row of the
+   modes table (those programs follow the program-without-a-rule row).
 
 ## Open questions
 

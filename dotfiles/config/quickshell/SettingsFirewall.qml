@@ -50,7 +50,7 @@ ColumnLayout {
     ]
     readonly property var modes: [
         { label: FiliI18n.tr("Light"), value: "light", text: FiliI18n.tr("Douane never asks. A program without a rule goes everywhere; only your rules refuse.") },
-        { label: FiliI18n.tr("Medium"), value: "medium", text: FiliI18n.tr("The first connection of a program is announced once, with Refuse at hand.") },
+        { label: FiliI18n.tr("Medium"), value: "medium", text: FiliI18n.tr("The first connection of a program is announced once, with Refuse at hand; a program you own (built or downloaded) is asked first.") },
         { label: FiliI18n.tr("Strict"), value: "strict", text: FiliI18n.tr("A program without a rule is refused, then asked: allow, local network only or never.") }
     ]
     // Installed applications without a rule yet: [{ id, name, detail, icon }]
