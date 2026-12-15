@@ -1,39 +1,139 @@
 # Plan: a firewall application (idea, not started)
 
-Status: idea agreed on 2026-12-14, for later (after Sismographe 0.2). Nothing is written, no name chosen.
+Status: idea agreed on 2026-12-14, for later (after Sismographe 0.2). Plan developed on 2026-12-15. Nothing is written.
+Name to confirm: **Douane** (`fili-firewall`): customs check what comes in and what goes out.
 
 ## What it is
 
-Settings > Firewall (`fili-firewall`, nftables) decides what may come **in**. This application would also decide what may go
-**out**, program by program, in the spirit of Little Snitch on the Mac. Sismographe says who uses the network; this one
-says who may.
+Settings > Firewall (`SettingsFirewall.qml`, root helper `fili-firewall-apply`, iptables) decides what may come **in**.
+This application would also decide what may go **out**, program by program, in the spirit of Little Snitch on the Mac.
+Sismographe says who uses the network; this one says who may.
 
 It came from a question about Sismographe: "how can I be sure that an application did not send personal data to some
 site?" A log of the sites was considered and dropped: names of hosting companies say little, it is read once the data has
 left, it would keep a sensitive list, and the content is encrypted anyway. Refusing is a guarantee, a log is not.
 
+## What it protects against, and what not
+
+- **For**: programs that behave but talk too much (telemetry, update checks, remote content, crash reports), and the
+  wish to be sure that a given application has no network at all (a PDF viewer, a notes application, an agent's tool).
+- **Not for**: malware running as the user. It can ask an allowed program to connect for it (the browser through
+  `xdg-open`, D-Bus, a local proxy), replace a program in a folder the user can write, or wait for root. The
+  application says so in its about card and in the first-run text, in plain words, and never claims more.
+
+## Prior art: OpenSnitch
+
+The Linux equivalent of Little Snitch. A daemon in Go (`opensnitchd`) running as root, holding every new connection in
+an nfqueue until a rule or the user answers; eBPF for the process and DNS; a GUI in Python and PyQt talking to it over
+gRPC; rules in JSON under `/etc/opensnitchd/`. Not in the Void repositories (checked 2026-12-15).
+
+Before writing our own: build it in a VM, measure the daemon and the GUI with `budget`, and read how it handles
+interpreters, DNS and the Chromium helpers. Expected outcome: a resident root daemon in the path of every packet and
+a Python GUI go against the resource rules, so we write our own and take its good ideas. If it turns out light, a
+Filigrane window over its daemon is the other road.
+
+## Mechanism (proposed)
+
+The same pattern as the traffic counter of Sismographe (`fili-stats/core/src/traffic.rs`): small eBPF programs written
+as instructions, loaded once at boot by a runit service, pinned in bpffs, **nothing of ours resident as root**.
+
+- **Refusing**: `cgroup/connect4`, `connect6`, `sendmsg4` and `sendmsg6` on the root cgroup (TCP, UDP, QUIC). Returning 0
+  makes the system call fail with `EPERM`, which programs already handle as "no network". Loopback (`127.0.0.0/8`, `::1`)
+  is always allowed: local IPC depends on it. Unix sockets (Wayland, D-Bus, PipeWire) are not touched.
+- **Deciding at exec, not at connect**: a tracing program on `sched_process_exec` reads the executable of the task
+  (device and inode of `mm->exe_file`) and looks it up in the rules map; one on `sched_process_fork` copies the verdict
+  of the parent. The verdict is kept per process (a map by `tgid`, cleaned at exit). The connect hook then does one
+  lookup. Field offsets come from `/sys/kernel/btf/vmlinux` at load time (present on the running kernel), as the parent
+  walk of Sismographe already does.
+- **Inheritance**: a refusal is inherited and never widened by a child. `curl` started by a refused application is
+  refused even if `curl` itself is allowed; `curl` started by an allowed application follows its own rule when it has
+  one, else the one of its parent. This covers the helpers of the browser and the tools run by an agent.
+- **Scope**: processes of the user session only (uid ≥ 1000). Root services (`dhcpcd`, `iwd`, `ntpd`, `xbps-install`)
+  are not filtered: they run as root and could remove the rules anyway.
+- **Processes started before the programs**: none in practice (loaded before the session); after a reload, the service
+  walks `/proc` once to fill the map.
+- **If the programs are not loaded**: nothing is refused (fail open). The Settings page, the window and `fili-doctor`
+  show it in red: a firewall that cuts the network on a bug is worse than one that says it is off.
+- **Kernel**: `CGROUP_BPF`, `BPF_SYSCALL`, BTF, all present on 6.18. The BPF LSM is enabled too (`bpf` in
+  `/sys/kernel/security/lsm`): `socket_connect` would be the alternative hook if the cgroup one falls short.
+
+## How a program is recognised
+
+- By its executable file (device + inode, kept with its path for display). A name can be taken by any program; a path
+  can be replaced by another file; the inode of a file owned by root cannot be changed by the user.
+- Programs from a package: the window shows the package (`xbps-query -o`) and its version. After an update the inode
+  changes: the service re-resolves the paths of the rules after each `xbps-install` (hook of Arrivage, or a check of the
+  paths' inodes at the next exec of the program), so an update does not reset the rules.
+- Programs in a folder the user can write (`~/.local/bin`, `~/.cargo/bin`, a `target/` folder): rules are possible but
+  marked "unverified", since any program running as the user can replace the file.
+- Interpreters (`python3`, `sh`, `node`, `perl`) never get a rule of their own: a script inherits the rule of the
+  application that runs it. Rules by script path would be too easy to fool.
+- The name shown is the alias of the application (`fili-file` = Casier, via the `app_id` of its window, like
+  Sismographe), falling back to the program name.
+
+## Rules and who may change them
+
+- The user writes the rules in `~/.config/filigrane/firewall.toml` (the file of the incoming rules, new section
+  `[apps]`: `"/usr/bin/fili-preview" = "none"`, values `all`, `lan`, `none`, later `sites`). The root helper validates the
+  file as `fili-firewall-apply` does today, installs the root-owned copy (`/etc/filigrane/firewall-apps`) and loads it
+  into the map. The rules map is writable by root only: an application cannot allow itself.
+- Polkit, two actions: **tightening** (refusing, narrowing to `lan`) needs no password (`allow_active = yes`);
+  **widening** asks for it (`auth_admin_keep`, as the incoming rules today). The helper compares with the installed
+  copy and refuses a widening called through the first action.
+- Unknown programs are allowed by default (steps 1 to 3). A "refuse unknown" mode only makes sense with step 4.
+
+## Refusals must be visible
+
+A refused application looks broken. The connect hook adds each refusal to a small ring buffer (program, time, address
+family, port; no address is kept, as in Sismographe). A user reader (`fili-firewall watch`, started at login, blocked
+on the buffer: no CPU at rest, about 1 MB, to measure) sends at most one notification per program per hour, "Épreuve
+tried to reach the network and was refused", with an action to open the window, and a `fili-event`. Without the
+reader, the counts are still in a map the window and the bar read when opened.
+
 ## Steps
 
-1. **No network**, one switch per application (allowed, refused). Tried first on one that should not need it (Épreuve),
-   after checking what it loses.
-2. **The application**: the incoming rules of the Settings page and the outgoing ones in one window; the Settings page
-   keeps the main switch and opens it.
-3. **Finer rules**: local network only, chosen sites only.
+0. **Prototype in a VM** (as for the Sismographe counter): the six programs, loading and unloading, then the tests:
+   TCP, UDP and QUIC refused with `EPERM`; DNS of a refused program refused (glibc sends it itself); loopback allowed;
+   inheritance (refused parent → allowed `curl` refused); fork-exec chains of Chromium; no measurable slowdown
+   (`iperf3`, page loads); unload leaves no trace. OpenSnitch measured at the same time. Done when the tests pass and
+   the decision "own or OpenSnitch" is written here.
+1. **No network**, one switch per application (allowed, refused): `fili-firewall app PROGRAM on|off`, the list in
+   Settings > Firewall, notification on refusal. Tried first on one that should not need it (Épreuve), after checking what
+   it loses (remote images, links: links go through the browser and keep working). Done when Épreuve runs a week
+   refused without a visible loss, and `budget diff` shows nothing.
+2. **The application** (own repository `filigrane-os/fili-firewall`, pinned by `apps/fili-firewall/upstream`, kit
+   `fili-ui`, standard window anatomy): sidebar Incoming / Outgoing / Refused; per application its rule, its package and
+   its refusals of the last days (from the map, nothing written to disk beyond the counts). The incoming rules of the
+   Settings page move there; the page keeps the main switch, the state (loaded or not) and a button that opens the window.
+   The root helper and the eBPF loader move to the repository with it, as the collector moved to Sismographe. Menu in
+   the bar, about card, Lia brief, `ctl` catalog (`app set`, `app list`, `refusals`), share: `NO_SHARE`.
+3. **Finer rules**:
+   - 3a, **local network only**: the same address ranges as the incoming rules (`LAN4`, `LAN6`), plus loopback. Cheap: a
+     comparison in the connect hook.
+   - 3b, **chosen sites**: the kernel sees addresses, not names. A `cgroup_skb` ingress program reads the DNS answers to
+     the program (UDP 53 from the resolver) and fills a map address → name per program, kept for the TTL; the connect
+     hook allows an address only if that program resolved an allowed name to it. Limits: shared addresses (CDNs) let
+     through any site behind them; DNS over HTTPS or TLS (Chromium "secure DNS", Firefox) is invisible, so site rules
+     are not offered for browsers.
 4. **Ask at the first connection** (once, always, never). The last step: it is the costly one and the tiring one.
+   First try **refuse, then ask**: the first attempt fails, the notification asks, the answer becomes a rule, the
+   application retries (most do, or the user does). No queue, no resident root service. A real "hold the connection
+   until the answer" needs an nfqueue and a daemon as root in the path of every new connection: only if the first form
+   proves unusable, and only after `budget`.
 
-## To settle before writing code
+## Open questions
 
-- How a program is recognised: its name can be taken by another one, its path changes with a script or an interpreter.
-- How to refuse: an eBPF program on the root cgroup (like the counter of Sismographe, nothing resident) is enough for
-  steps 1 to 3 in principle. To ask, the connection has to wait for an answer: a queue (nfqueue) and a resident service
-  running as root, to weigh against the resource rules.
-- Rules by site: the kernel sees addresses, not names, and many sites share the same address.
-- What a program started by another one inherits (`curl` run by an agent, a helper of the browser).
-- OpenSnitch does this on Linux: look at it first (weight, packaging for Void), and write our own only if it does better.
+- Chromium: one rule for the browser and its helpers (they inherit), or a way to tell its "utility" processes apart?
+  Probably one rule: the browser is allowed anyway.
+- Containers (rootless Podman): the network goes through `pasta`/`slirp4netns`, so one entry "containers".
+- Flatpak, AppImage: not used by Filigrane; an AppImage counts as a program in a folder the user can write.
+- Lia and the agents: a preset "agent tools" (refuse by default for programs run by `fili-ai-session`, except the agent
+  itself and `git`)? To decide with step 1, it is the strongest use case after Épreuve.
 
 ## Limits to tell the user
 
 - A refused application can still ask another one, the browser for instance, to open an address.
 - An application that is allowed can send anything to the sites it may reach.
-- A program running as root can remove the rules.
+- A program running as root can remove the rules; root services are not filtered.
+- Loopback and local sockets stay open: a local proxy is a way out.
 - A refusal must be visible, or an application looks broken for no reason.
