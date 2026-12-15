@@ -226,19 +226,18 @@ In this order:
 
 1. **Live test by the user**: done 2026-12-15 (bench 34/34 after a fix of the bench's own "allow once" test, `claude`
    rule on its link, strict question with "Allow once").
-2. **Default rules declared by the applications** (agreed with the user: not "every fili-* allowed", which a file
-   named fili-x in `~/.local/bin` could abuse, and several applications should have no network at all):
-   - contract, like the share manifests: an application ships `shell/firewall/<program>.toml` (`allow = "all" | "lan"
-     | "none"`, `why = "..."`), installed to `/usr/share/filigrane/firewall/`; Douane names no application;
-   - Douane reads them as rules of origin "package", only for programs under `/usr` (root-owned), below the user's own
-     rules (a user rule always wins); shown in the window with their reason, editable (editing makes a user rule);
-     `docs/api.md` gets a "Firewall" section; check `check-app-window.py`-style that every pinned application declares
-     one (or a `NO_FIREWALL` list);
-   - proposed verdicts: internet for Facteur, Conversations, Agenda, Rolodex, Lia, Arrivage, Aiguillage, Synoptique;
-     local network for fili-sidecar, fili-receive / LocalSend, printing; none for Épreuve, Carnet, Cassette, Baladeur,
-     Sismographe (Casier: network shares? Cinema: streams? to check); Aéroport none declared (the programs run in it
-     count);
-   - first example: Facteur, then each application in its next release.
+2. **Default rules declared by the applications**: built 2026-12-15. Contract in `docs/api.md`, "Firewall"
+   (`shell/firewall/<program>.toml`: `allow`, `why`, `why_fr`, optional `program`; installed to
+   `/usr/share/filigrane/shell/firewall/`); Douane (`core/src/declared.rs`, commit 89f3089) keeps only root's files for
+   root's programs under `/usr`, below the user's rules, counted by the widening check, shown with their reason in
+   `rule list` and the window (origin "package", a choice of the user replaces it), `declared check FILE`;
+   `check-app-window.py` holds `FIREWALL` / `NO_FIREWALL`. Facteur's declaration: PR filigrane-os/fili-mail#45.
+   Left:
+   - `sudo make -C ~/Projects/fili-firewall bench` (new: declared none on socat, user rule over it, outside /usr ignored);
+   - each application declares in its next release, then its version goes in `FIREWALL`. Proposed: internet for
+     Facteur, Conversations, Agenda, Rolodex, Lia, Arrivage, Aiguillage, Synoptique; none for Épreuve, Carnet, Cassette,
+     Baladeur, Sismographe, but only once each opens links detached (a refusal is inherited by its children); Casier
+     and Cinema to check (shares, streams); fili-sidecar, fili-receive, printing (lan) are not pinned applications.
 3. **3b, chosen sites** (kernel: DNS answers read by a `cgroup_skb` ingress program, socket storage to know the
    program), only after the bench passes on step 1.
 4. **Release v0.1.0**: PR `develop` → `main` of fili-firewall (CI tags), `apps/fili-firewall/upstream` `ref=v0.1.0`,

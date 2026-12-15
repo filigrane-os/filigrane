@@ -41,6 +41,13 @@ SIDEBAR_FOLD = {"fili-file": (1, 22, 1), "fili-recorder": (0, 5, 1), "fili-music
 SHARE = {"fili-mail": (1, 19, 0), "fili-im": (0, 11, 0)}
 NO_SHARE = {"fili-ai", "fili-branch", "fili-cal", "fili-contact", "fili-doctor", "fili-file", "fili-firewall", "fili-music", "fili-notes",
             "fili-preview", "fili-recorder", "fili-stats", "fili-term", "fili-video"}
+# Applications that declare what their program may send to the network (docs/api.md, "Firewall"), with the first version
+# that ships shell/firewall/*.toml (None: in its next release, not checked yet); and those that declare nothing (a
+# terminal, Douane itself). Every pinned application is in one.
+FIREWALL = {"fili-mail": None, "fili-im": None, "fili-cal": None, "fili-contact": None, "fili-ai": None,
+            "fili-update": None, "fili-branch": None, "fili-doctor": None, "fili-preview": None, "fili-notes": None,
+            "fili-recorder": None, "fili-music": None, "fili-stats": None, "fili-file": None, "fili-video": None}
+NO_FIREWALL = {"fili-term", "fili-firewall"}
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -158,6 +165,7 @@ def check(src, name):
     if name in SIDEBAR_FOLD and version_of(src) >= SIDEBAR_FOLD[name]:
         problems += check_fold(main, every, menu)
     problems += check_share(src, name)
+    problems += check_firewall(src, name)
     return problems
 
 
@@ -171,6 +179,36 @@ def check_share(src, name):
     lint = ROOT / "dotfiles/home/.local/bin/fili-share-targets"
     run = subprocess.run([sys.executable, "-I", str(lint), "check", str(declaration)], capture_output=True, text=True)
     return [] if run.returncode == 0 else run.stdout.strip().splitlines()
+
+
+def check_firewall(src, name):
+    if name not in FIREWALL:
+        pinned = (ROOT / "apps" / name / "upstream").is_file()
+        return [f"does it use the network? add {name} to FIREWALL or NO_FIREWALL"] if pinned and name not in NO_FIREWALL else []
+    if FIREWALL[name] is None or version_of(src) < FIREWALL[name]:
+        return []
+    files = sorted((src / "shell/firewall").glob("*.toml"))
+    return [p for f in files for p in firewall_problems(f)] or ([] if files else ["no shell/firewall/<program>.toml"])
+
+
+def firewall_problems(path):
+    """The format of docs/api.md, "Firewall" (Douane's declared.rs is the reference)."""
+    import tomllib
+    try:
+        d = tomllib.loads(path.read_text())
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        return [f"{path.name}: {e}"]
+    problems = [f"{path.name}: unknown key {k}" for k in d if k not in ("allow", "why", "why_fr", "program")]
+    if d.get("allow") not in ("all", "lan", "none"):
+        problems.append(f"{path.name}: allow must be all, lan or none")
+    for key in ("why", "why_fr"):
+        v = d.get(key, "")
+        if not isinstance(v, str) or len(v) > 200 or "\n" in v or (key == "why" and not v):
+            problems.append(f"{path.name}: {key}: one line of at most 200 characters" + (" (required)" if key == "why" else ""))
+    program = d.get("program", f"/usr/bin/{path.stem}")
+    if not isinstance(program, str) or not program.startswith("/usr/") or "/../" in program or "/./" in program:
+        problems.append(f"{path.name}: program must be an absolute path under /usr")
+    return problems
 
 
 def check_fold(main, every, menu):

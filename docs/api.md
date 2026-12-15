@@ -240,6 +240,30 @@ An application never sends by itself: it opens with the files and the user finis
 files on its command line needs this file only, no code. `fili-share-targets` (`dotfiles/home/.local/bin/`, rules in its
 header) defines and checks the format; neither `fili-share` nor the Share sheet names any application.
 
+## Firewall: what an application may send to the network
+
+Douane (fili-firewall) decides what each program may send to the network. An application **declares** what its program
+needs, `shell/firewall/<program>.toml`, installed to `/usr/share/filigrane/shell/firewall/`:
+
+```toml
+allow = "all"                                  # all (internet), lan (local network only) or none
+why = "Fetches and sends your mail."           # one sentence, shown with the rule; why_fr translates it
+why_fr = "Relève et envoie votre courrier."
+program = "/usr/bin/fili-mail"                 # optional: /usr/bin/<file name> when omitted
+```
+
+A declaration counts only for a program under `/usr` when the program and the file belong to root, so a file named like
+an application in `~/.local/bin` gets nothing. It sits below the user's own rules: a rule the user writes or answers for
+the same program always replaces it, and removing that rule brings the declaration back. Douane names no application;
+`fili-firewall-engine declared check FILE` checks the format.
+
+A refusal is inherited: everything a program declared `none` starts as its child has no network either. An application
+that declares `none` and opens a link starts the browser detached (Qt's `QDesktopServices`, `xdg-open` through `setsid`),
+never as its own child. A terminal (Aéroport) declares nothing: the programs run in it count, not the terminal.
+
+Every pinned application declares, or is listed as declaring nothing (`FIREWALL` and `NO_FIREWALL` in
+`tests/fili-shell/check-app-window.py`).
+
 ## Checking
 
 `fili-api doctor` checks the files the applications **really write** (the context of each running application, the incidents)
