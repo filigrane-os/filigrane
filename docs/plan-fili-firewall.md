@@ -248,14 +248,13 @@ In this order:
 3. **3b, chosen sites**: built 2026-12-15 (commits 0ceb838, 1ed2b3d, 1107ed5), verdict `sites` with `sites = [..]` in
    the rules, `rule add|set PROGRAM sites --site NAME…`, fourth choice of the window with the list of sites in the rule
    panel and the new rule sheet. Kernel: connections to port 53 of a resolver of `/etc/resolv.conf` (watched: a change
-   refreshes the maps) are allowed and their socket marked with the program (socket storage `fw_dns`); a `cgroup_skb`
+   refreshes the maps) are allowed and their socket marked with the program (`fw_dns`, LRU hash by socket cookie: socket storage would need BTF); a `cgroup_skb`
    ingress program (`dns`) reads the UDP answers to marked sockets, and when the question is a listed name of that
    program (`fw_names`) records its A/AAAA answers in `fw_addrs` (LRU, about 19 h); the connect hooks allow a `sites`
    program loopback and those addresses only. The outermost `sites` rule of the process chain applies, so a child
    inherits it. Not offered in declarations nor in the notification answers. Limits (README): shared CDN addresses,
    DoH/DoT and DNS over TCP not read, TTL ignored, an address resolved before the rule refused until asked again.
-   Left: **bench** (`sudo make -C ~/Projects/fili-firewall bench`, the 6 "sites" tests; the verifier may refuse
-   `sk_storage_get` in the connect hooks or the DNS reader: fix from its log), then a live try in the window.
+   Left: **bench** (`sudo make -C ~/Projects/fili-firewall bench`, the 6 "sites" tests; first run: the socket storage map was refused, replaced), then a live try in the window.
 4. **Release v0.1.0**: PR `develop` → `main` of fili-firewall (CI tags), `apps/fili-firewall/upstream` `ref=v0.1.0`,
    README line version / CPU / RAM, memory and this section updated.
 
