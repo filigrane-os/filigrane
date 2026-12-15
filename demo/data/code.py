@@ -1,5 +1,5 @@
 """Aiguillage and Aéroport: git repositories with branches and authors."""
-import datetime as dt, os, subprocess
+import datetime as dt, os, shutil, subprocess
 
 def build(home, root, IN):
     base = home / "Projects"; names = ["Camille Moreau", "Priya Raman", "Noah Bennett"]
@@ -38,3 +38,28 @@ if [ -s "$q" ] && [ -n "$FILI_TERM_SESSION" ]; then
     printf '%s%s\\n' '[camille@filigrane northlight-site]$ ' "$line"; eval "$line"
 fi
 ''')
+
+    # Aéroport with herdr, when the host has it: the program, and two invented projects with the state of their agents
+    if herdr := shutil.which("herdr"):
+        d = home / ".local/bin"; d.mkdir(parents=True, exist_ok=True); shutil.copy2(herdr, d / "herdr")
+        p = home / ".local/share/demo/herdr.sh"; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(HERDR)
+
+
+HERDR = r'''herdr status server 2>/dev/null | grep -q 'status: running' || { (herdr server > /tmp/herdr.log 2>&1 &); sleep 2; }
+H=$HOME/Projects
+pane() { jq -r '.result | (.root_pane // .pane).pane_id'; }
+a=$(herdr workspace create --label Northlight --cwd $H/northlight-site --focus | pane)
+ws=${a%%:*}
+b=$(herdr tab create --workspace $ws --cwd $H/northlight-site --label tests --no-focus | pane)
+c=$(herdr tab create --workspace $ws --cwd $H/northlight-site --label gallery --no-focus | pane)
+d=$(herdr workspace create --label "Tide tables" --cwd $H/tide-tables --no-focus | pane)
+herdr tab rename $ws:t1 history > /dev/null
+sleep 1
+herdr pane run $a 'clear; git log --graph --oneline --all --color | head -24'
+herdr pane run $b 'clear; make check'
+herdr pane run $c 'clear; ls'
+herdr pane run $d 'clear; git log --oneline'
+herdr pane report-agent $a --source demo --agent claude --state working
+herdr pane report-agent $b --source demo --agent codex --state blocked
+herdr pane report-agent $d --source demo --agent claude --state idle
+'''

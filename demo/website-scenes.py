@@ -26,6 +26,9 @@ SHELLS = """printf '%s\\n' 'git log --graph --oneline --all --color | head -24' 
 SCENES["aeroport"] = (SHELLS + opened("term"), [
     (.8, ctl("term", "split-right")), (2.8, ctl("term", "split-down")), (6, ctl("term", "zoom-pane")), (8, ctl("term", "zoom-pane")), (10, "true")])
 SCENES["aeroport-more"] = (SHELLS + opened("term") + "; " + ctl("term", "split-right") + "; sleep 1.5; " + ctl("term", "split-down") + "; sleep 3", [(0, "still aeroport-panes")])
+SCENES["aeroport-herdr"] = ("bash ~/.local/share/demo/herdr.sh; " + opened("term") + "; fili-term mode herdr; sleep 5; "
+    # The shell the window opened with is the tab before herdr's ones
+    + ctl("term", "previous-tab", "close-tab", gap=.5) + "; sleep 1.5; fili-shell notification dismiss-all; sleep 1", [(0, "still aeroport-herdr")])
 SCENES["conversations"] = (opened("im", wait=5), [
     (0, "still conversations-chat " + ctl("im", "next-conversation") + "; sleep 1"),
     (1, ctl("im", "next-conversation")), (3, ctl("im", "previous-conversation")),
