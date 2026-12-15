@@ -233,7 +233,9 @@ In this order:
    `rule list` and the window (origin "package", a choice of the user replaces it), `declared check FILE`;
    `check-app-window.py` holds `FIREWALL` / `NO_FIREWALL`. Facteur's declaration: PR filigrane-os/fili-mail#45.
    Left:
-   - `sudo make -C ~/Projects/fili-firewall bench` (new: declared none on socat, user rule over it, outside /usr ignored);
+   - ~~bench~~: passed 2026-12-15 (declared none on socat, user rule over it, outside /usr ignored), after a fix
+     (commit 77cb652: a user's rule given by another path of the same file, `/usr/sbin` → `/usr/bin`, was replaced by
+     the declaration);
    - each application declares in its next release, then its version goes in `FIREWALL`. Proposed: internet for
      Facteur, Conversations, Agenda, Rolodex, Lia, Arrivage, Aiguillage, Synoptique; none for Épreuve, Carnet, Cassette,
      Baladeur, Sismographe, but only once each opens links detached (a refusal is inherited by its children); Casier
