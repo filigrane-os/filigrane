@@ -236,10 +236,15 @@ In this order:
    - ~~bench~~: passed 2026-12-15 (declared none on socat, user rule over it, outside /usr ignored), after a fix
      (commit 77cb652: a user's rule given by another path of the same file, `/usr/sbin` → `/usr/bin`, was replaced by
      the declaration);
-   - each application declares in its next release, then its version goes in `FIREWALL`. Proposed: internet for
-     Facteur, Conversations, Agenda, Rolodex, Lia, Arrivage, Aiguillage, Synoptique; none for Épreuve, Carnet, Cassette,
-     Baladeur, Sismographe, but only once each opens links detached (a refusal is inherited by its children); Casier
-     and Cinema to check (shares, streams); fili-sidecar, fili-receive, printing (lan) are not pinned applications.
+   - ~~declarations~~: written 2026-12-15, merged on `main` of each application (they ship with its next release, then
+     its version goes in `FIREWALL`). "all": Facteur, Conversations (and its two bridges), Agenda, Rolodex, Arrivage,
+     Aiguillage, Synoptique (CLI and window), Baladeur (MusicBrainz), Cinema (web addresses); "lan": Casier (servers of
+     the local network; gvfs connects); "none": Épreuve, Carnet, Cassette, Sismographe (CLI and window). Lia declares
+     nothing (`NO_FIREWALL`): an inherited "all" on its daemon would hide its agents; Douane marks `fili-ai-daemon` as
+     an agent's session too (commit eb35132).
+   - A declared "none" or "lan" is its program's own, not inherited (commit fa46c75, kernel `OWN_ONLY`): the browser,
+     `fili-share` or another application started by a viewer keep the network. Bench test "declared none, not
+     inherited" (xargs) to run: `sudo make -C ~/Projects/fili-firewall bench`.
 3. **3b, chosen sites** (kernel: DNS answers read by a `cgroup_skb` ingress program, socket storage to know the
    program), only after the bench passes on step 1.
 4. **Release v0.1.0**: PR `develop` → `main` of fili-firewall (CI tags), `apps/fili-firewall/upstream` `ref=v0.1.0`,
