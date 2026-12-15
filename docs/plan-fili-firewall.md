@@ -171,7 +171,7 @@ watcher started at login, a week with Épreuve refused.
    the bar, about card, Lia brief, `ctl` catalog (`rule add`, `rule set`, `rule rm`, `rule list`, `mode`, `refusals`), share: `NO_SHARE`.
 3. **Finer rules**:
    - 3a, **local network only**: the same address ranges as the incoming rules (`LAN4`, `LAN6`), plus loopback. Cheap: a
-     comparison in the connect hook.
+     comparison in the connect hook. Built with step 1 (verdict `lan`, `classify4`/`classify6`, tested by the bench).
    - 3b, **chosen sites**: the kernel sees addresses, not names. A `cgroup_skb` ingress program reads the DNS answers to
      the program (UDP 53 from the resolver) and fills a map address → name per program, kept for the TTL; the connect
      hook allows an address only if that program resolved an allowed name to it. Limits: shared addresses (CDNs) let
@@ -192,8 +192,9 @@ watcher started at login, a week with Épreuve refused.
    owned by root" (read from the inode, so a file the user built or downloaded): medium refuses and asks it. A
    root-owned file in a folder the user can write is not caught. "Allow once" is built: `fili-firewall-engine once PATH` (root,
    polkit asks as for `apply`) lists the program in `/run/fili-firewall.once`; `sync` puts it in the kernel as "all"
-   while a process runs it and drops it after, and the watcher calls `refresh` when it no longer sees it. Not built yet:
-   the agent row of the modes table (those programs follow the program-without-a-rule row).
+   while a process runs it and drops it after, and the watcher calls `refresh` when it no longer sees it. The agent row
+   is built: `sync` marks the program of the agents' sessions (`/usr/bin/fili-ai-session`) with a verdict-less entry,
+   and in medium what runs below it without a rule (on itself or on a parent) is refused and asked.
 
 ## Open questions
 
