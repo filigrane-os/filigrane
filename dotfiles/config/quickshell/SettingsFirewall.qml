@@ -42,16 +42,16 @@ ColumnLayout {
     property string outMode: "light"
     property bool addingRule: false
     readonly property string douaneFile: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/filigrane/fili-firewall.toml"
-    // What a rule may be; medium and strict come with the questions (step 4 of docs/plan-fili-firewall.md)
+    // What a rule may be
     readonly property var verdicts: [
         { label: FiliI18n.tr("All"), value: "all" },
         { label: FiliI18n.tr("Local network"), value: "lan" },
         { label: FiliI18n.tr("None"), value: "none" }
     ]
     readonly property var modes: [
-        { label: FiliI18n.tr("Light"), value: "light" },
-        { label: FiliI18n.tr("Medium"), value: "medium", off: true },
-        { label: FiliI18n.tr("Strict"), value: "strict", off: true }
+        { label: FiliI18n.tr("Light"), value: "light", text: FiliI18n.tr("Douane never asks. A program without a rule goes everywhere; only your rules refuse.") },
+        { label: FiliI18n.tr("Medium"), value: "medium", text: FiliI18n.tr("The first connection of a program is announced once, with Refuse at hand.") },
+        { label: FiliI18n.tr("Strict"), value: "strict", text: FiliI18n.tr("A program without a rule is refused, then asked: allow, local network only or never.") }
     ]
     // Installed applications without a rule yet: [{ id, name, detail, icon }]
     readonly property var ruleApps: {
@@ -517,7 +517,7 @@ ColumnLayout {
         visible: view.douane !== null
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: FiliI18n.tr("Light: a program without a rule reaches the network. Medium and strict, which ask before letting a new program out, are coming.")
+        text: (view.modes.find(m => m.value === view.outMode) || view.modes[0]).text
         color: FiliTheme.ardoise
         font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
     }

@@ -104,7 +104,8 @@ the rules the user wrote apply the same way in every mode.
   (password).
 - Light is the default: the OS must be forgotten, and an unexpected question at the first boot would be the opposite.
   The first-run screen of the window presents the three modes in one sentence each.
-- Strict is unusable before step 4; until then the window shows it greyed with "comes with asking".
+- The three modes are chosen in the window (first run and the Mode sheet, one framed choice each) and in Settings >
+  Firewall.
 
 ## Creating, editing and deleting rules
 
@@ -181,6 +182,14 @@ watcher started at login, a week with Épreuve refused.
    application retries (most do, or the user does). No queue, no resident root service. A real "hold the connection
    until the answer" needs an nfqueue and a daemon as root in the path of every new connection: only if the first form
    proves unusable, and only after `budget`. This step opens the medium and strict modes.
+
+   **Built (2026-12-15), refuse-then-ask form.** The kernel decides with a mode entry in the rules map (key 0: ALL in
+   light and medium, NONE in strict; medium flags it "announce"); an LRU map announces the first connection of each
+   program once per boot. The watcher (`fili-firewall-engine watch`) turns those events into notifications with buttons
+   (medium: Refuse, Local network only; strict: Allow, Local network only, Never), and the answer runs
+   `fili-firewall-engine rule answer PATH all|lan|none` (origin "asked"). An interpreter is never asked about: the
+   question goes to the program that runs it. Not built yet: "Allow once", the "unverified" row and the agent row of
+   the modes table (those programs follow the program-without-a-rule row).
 
 ## Open questions
 
