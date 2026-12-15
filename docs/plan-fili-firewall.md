@@ -74,10 +74,10 @@ as instructions, loaded once at boot by a runit service, pinned in bpffs, **noth
 
 ## Rules and who may change them
 
-- The user writes the rules in `~/.config/filigrane/firewall.toml` (the file of the incoming rules, one table
-  `[apps."PROGRAM"]` per rule, format below). The root helper validates the
-  file as `fili-firewall-apply` does today, installs the root-owned copy (`/etc/filigrane/firewall-apps`) and loads it
-  into the map. The rules map is writable by root only: an application cannot allow itself.
+- The user's rules live in their own file, `~/.config/filigrane/fili-firewall.toml` (one table `[apps."PROGRAM"]` per
+  rule, format below), not in `firewall.toml`: the Settings page and the `fili-firewall` script rewrite that one whole
+  and would drop the tables. The engine (`fili-firewall-engine`, root through pkexec) validates the new rules read on
+  its standard input, installs the root-owned copy (`/etc/filigrane/fili-firewall.toml`) and puts it in the map. The rules map is writable by root only: an application cannot allow itself.
 - Polkit, two actions: **tightening** (refusing, narrowing to `lan`) needs no password (`allow_active = yes`);
   **widening** asks for it (`auth_admin_keep`, as the incoming rules today). The helper compares with the installed
   copy and refuses a widening called through the first action.
@@ -85,7 +85,7 @@ as instructions, loaded once at boot by a runit service, pinned in bpffs, **noth
 
 ## Modes: strict, medium, light
 
-One setting, `mode = "light" | "medium" | "strict"` in `firewall.toml`, chosen at first run and changed in the window
+One setting, `mode = "light" | "medium" | "strict"` in `fili-firewall.toml`, chosen at first run and changed in the window
 or the Settings page. The mode only sets how much Douane talks to the user and what a program without a rule may do;
 the rules the user wrote apply the same way in every mode.
 
@@ -109,7 +109,7 @@ the rules the user wrote apply the same way in every mode.
 ## Creating, editing and deleting rules
 
 A rule is: the program (path, shown with its alias and package), the verdict (`all`, `lan`, `none`, `sites` with its
-list of names), an optional note (why), the origin (written or asked) and the date. In `firewall.toml`:
+list of names), an optional note (why), the origin (written or asked) and the date. In `fili-firewall.toml`:
 
 ```toml
 [apps."/usr/bin/fili-preview"]
@@ -130,7 +130,7 @@ sites = ["imap.example.org", "smtp.example.org"]
   them.
 - Deleting a rule sends the program back to the mode's behaviour; deleting a refusal is a widening, so it asks for the
   password like any widening. Every change goes through the root helper, which validates the whole file, so a hand
-  edit of `firewall.toml` is checked the same way and refused with a clear message if invalid.
+  edit of `fili-firewall.toml` is checked the same way and refused with a clear message if invalid.
 - An unknown program in a rule (path that does not exist) is kept, shown greyed: it may come back with a package.
 
 ## Refusals must be visible
@@ -143,6 +143,14 @@ depends on the mode). Without the
 reader, the counts are still in a map the window and the bar read when opened.
 
 ## Steps
+
+State on 2026-12-15: steps 0 and 1 are written in `filigrane-os/fili-firewall` (local clone `~/Projects/fili-firewall`,
+not published yet): the engine `fili-firewall-engine` (four programs: connect and sendmsg, IPv4 and IPv6; `lan` is
+already in the kernel), `rule`, `mode`, `refusals`, `status`, `watch`, the polkit actions (`tighten` and `refresh`
+without a password, `apply` with one, chosen by the first argument), the runit service. Unit tests pass;
+the kernel test bench (`sudo make bench`: a test cgroup only, the machine is not filtered) has not run yet. Left for
+step 1: the verbs forwarded by the `fili-firewall` script of the distribution, the list in Settings > Firewall, the
+watcher started at login, a week with Épreuve refused.
 
 0. **Prototype in a VM** (as for the Sismographe counter): the six programs, loading and unloading, then the tests:
    TCP, UDP and QUIC refused with `EPERM`; DNS of a refused program refused (glibc sends it itself); loopback allowed;
