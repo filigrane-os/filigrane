@@ -127,3 +127,6 @@ REPORT = "~/.local/share/demo/sound.json"
 def sound(state): return f"cp ~/.local/share/demo/sound-{state}.json {REPORT}"
 SCENES["synoptique"] = (sound("broken") + f"; export FILI_DOCTOR_REPORT=$(echo {REPORT}); echo side_folded=1 > ~/.local/state/filigrane/fili-doctor-ui; " + opened("doctor"), [
     (0, "still synoptique-broken sleep 1"), (2.4, "echo 'move 250 190 900' | fili-demo-pointer 1280 800"), (5, sound("repaired") + "; " + ctl("doctor", "refresh") + "; echo 'move 800 600 700' | fili-demo-pointer 1280 800"), (9.5, sound("broken") + "; " + ctl("doctor", "refresh")), (10.5, "true")])
+DOCTOR = f"export FILI_DOCTOR_REPORT=$(echo {REPORT}) FILI_DOCTOR_WIFI=$(echo ~/.local/share/demo/wifi-broken.json) FILI_DOCTOR_BLUETOOTH=$(echo ~/.local/share/demo/bluetooth.json); echo side_folded=1 > ~/.local/state/filigrane/fili-doctor-ui; "
+SCENES["synoptique-more"] = (sound("broken") + "; " + DOCTOR + opened("doctor"), [
+    (0, "still synoptique-sound sleep 1"), (0, "still synoptique-wifi " + ctl("doctor", "wifi") + "; sleep 1.5"), (0, "still synoptique-bluetooth " + ctl("doctor", "bluetooth") + "; sleep 1.5")])

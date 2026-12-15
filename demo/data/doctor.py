@@ -50,3 +50,6 @@ def build(home, root, inside):
     out = home / ".local/share/demo"; out.mkdir(parents=True, exist_ok=True)
     for name, broken in (("sound-broken", True), ("sound-repaired", False)):
         (out / f"{name}.json").write_text(json.dumps(report(broken)))
+    # The Wi-Fi (names not found) and the Bluetooth (headphones and keyboard), made by the diagnosis of fili-doctor-core from invented readings
+    for name in ("wifi-broken", "bluetooth"):
+        (out / f"{name}.json").write_text((root / "demo/data/doctor" / f"{name}.json").read_text())
