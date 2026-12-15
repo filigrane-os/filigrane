@@ -87,5 +87,7 @@ FILI_FIREWALL_ENGINE="$T/engine" "$FF" outgoing --json
 check "outgoing is the status of the engine" '[ "$(cat "$T/engine-args")" = "status --json" ]'
 FILI_FIREWALL_ENGINE="$T/engine" FILI_FIREWALL_APPLY=/nonexistent "$FF" mode medium
 check "Douane verbs work without the incoming helper" '[ "$(cat "$T/engine-args")" = "mode medium" ]'
+FILI_FIREWALL_WINDOW="$T/engine" FILI_FIREWALL_APPLY=/nonexistent "$FF" ctl --pid 42 action new-rule
+check "ctl goes to the window of Douane (its menu in the fili-bar)" '[ "$(cat "$T/engine-args")" = "ctl --pid 42 action new-rule" ]'
 check "without Douane, rule fails with a message" '! FILI_FIREWALL_ENGINE=/nonexistent/engine "$FF" rule list 2> "$T/err" && grep -q "Douane is not installed" "$T/err"'
 exit $fail

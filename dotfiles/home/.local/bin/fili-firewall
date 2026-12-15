@@ -11,6 +11,7 @@
 # fili-firewall apply                   load the settings again (after editing the file by hand)
 # fili-firewall rule add|set|rm|list …   outgoing connections, program by program (Douane: fili-firewall-engine)
 # fili-firewall mode [light|medium|strict]   how much Douane asks; refusals [--days N] [--json]; outgoing [--json]
+# fili-firewall ctl [--pid PID] action NAME | state | actions   drive the open window of Douane (its menu in the fili-bar)
 # The settings live in ~/.config/filigrane/firewall.toml (when that file is a link to a user layer, the file of the layer
 # is edited); Settings re-reads it as soon as it changes. Every change is checked and loaded at once by
 # fili-firewall-apply, the only thing run as root, through polkit (pkexec): the authentication window of the fili-shell
@@ -28,6 +29,11 @@ case "${1:-}" in
         command -v "$engine" > /dev/null 2>&1 || { printf '%s\n' "$(t 'Douane is not installed (package fili-firewall): outgoing connections are not filtered.')" >&2; exit 1; }
         [ "$1" = outgoing ] && { shift; exec "$engine" status "$@"; }
         exec "$engine" "$@"
+        ;;
+    ctl)
+        window="${FILI_FIREWALL_WINDOW:-fili-firewall-window}"
+        command -v "$window" > /dev/null 2>&1 || { printf '%s\n' "$(t 'Douane is not installed (package fili-firewall): outgoing connections are not filtered.')" >&2; exit 1; }
+        exec "$window" "$@"
         ;;
 esac
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/filigrane/firewall.toml"
