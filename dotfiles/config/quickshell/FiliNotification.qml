@@ -442,7 +442,7 @@ Singleton {
         readonly property bool critical: n.urgency === NotificationUrgency.Critical
         readonly property string img: notifs.icon(n)
         readonly property var btns: notifs.buttons(n)
-        implicitHeight: Math.min(140, Math.max(row.implicitHeight + 28, 56)) + (btns.length > 0 ? 40 : 0)
+        implicitHeight: Math.min(140, Math.max(row.implicitHeight + 28, 56)) + (btns.length > 0 ? btnRow.height + FiliTheme.space3 + FiliTheme.space1 : 0)
         color: FiliTheme.nuit
         radius: FiliTheme.radiusWindow
         border.width: FiliTheme.borderWidth
@@ -518,18 +518,20 @@ Singleton {
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: m => m.button === Qt.LeftButton ? notifs.activate(card.n) : notifs.close(card.n, "dismiss")
         }
-        // Action buttons (above the click area of the bubble)
-        Row {
+        // Action buttons (above the click area of the bubble): one row at their natural width when they fit, else two
+        // columns of equal buttons, else one under the other; a label is elided only past the width of the bubble
+        Grid {
             id: btnRow
             z: 2
             visible: card.btns.length > 0
             anchors { right: parent.right; bottom: parent.bottom; margins: FiliTheme.space3 }
             spacing: FiliTheme.space2
-            // Natural width of all buttons; when it exceeds the card, every button shrinks by the same
-            // factor and its label is elided, so the row never overflows the bubble.
             property real natural: 0
-            readonly property real avail: card.width - 2 * FiliTheme.space3 - spacing * Math.max(0, card.btns.length - 1)
-            readonly property real fit: natural > avail && natural > 0 ? avail / natural : 1
+            property real widest: 0
+            readonly property real full: card.width - 2 * FiliTheme.space3
+            readonly property bool oneRow: natural + spacing * Math.max(0, card.btns.length - 1) <= full
+            columns: oneRow ? Math.max(1, card.btns.length) : 2 * widest + spacing <= full ? 2 : 1
+            readonly property real cell: (full - spacing * (columns - 1)) / columns
             Repeater {
                 model: card.btns
                 Rectangle {
@@ -539,8 +541,11 @@ Singleton {
                     objectName: "notif-action-" + modelData.identifier
                     height: 24
                     readonly property real naturalWidth: label.implicitWidth + 2 * FiliTheme.space3
-                    width: naturalWidth * btnRow.fit
-                    Component.onCompleted: btnRow.natural += naturalWidth
+                    width: btnRow.oneRow ? naturalWidth : btnRow.cell
+                    Component.onCompleted: {
+                        btnRow.natural += naturalWidth;
+                        btnRow.widest = Math.max(btnRow.widest, naturalWidth);
+                    }
                     Component.onDestruction: btnRow.natural -= naturalWidth
                     radius: FiliTheme.radiusControl
                     color: index === 0 ? (btnArea.containsMouse ? FiliTheme.voileVif : FiliTheme.voile) : btnArea.containsMouse ? FiliTheme.nuit4 : FiliTheme.nuit3
