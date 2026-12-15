@@ -1,7 +1,8 @@
 # Plan: a firewall application (idea, not started)
 
 Status: idea agreed on 2026-12-14, for later (after Sismographe 0.2). Plan developed on 2026-12-15. Nothing is written.
-Name to confirm: **Douane** (`fili-firewall`): customs check what comes in and what goes out.
+Name: **Douane** (`fili-firewall`, agreed 2026-12-15): customs check what comes in and what goes out. Three modes
+(strict, medium, light) and rule editing agreed the same day.
 
 ## What it is
 
@@ -73,21 +74,72 @@ as instructions, loaded once at boot by a runit service, pinned in bpffs, **noth
 
 ## Rules and who may change them
 
-- The user writes the rules in `~/.config/filigrane/firewall.toml` (the file of the incoming rules, new section
-  `[apps]`: `"/usr/bin/fili-preview" = "none"`, values `all`, `lan`, `none`, later `sites`). The root helper validates the
+- The user writes the rules in `~/.config/filigrane/firewall.toml` (the file of the incoming rules, one table
+  `[apps."PROGRAM"]` per rule, format below). The root helper validates the
   file as `fili-firewall-apply` does today, installs the root-owned copy (`/etc/filigrane/firewall-apps`) and loads it
   into the map. The rules map is writable by root only: an application cannot allow itself.
 - Polkit, two actions: **tightening** (refusing, narrowing to `lan`) needs no password (`allow_active = yes`);
   **widening** asks for it (`auth_admin_keep`, as the incoming rules today). The helper compares with the installed
   copy and refuses a widening called through the first action.
-- Unknown programs are allowed by default (steps 1 to 3). A "refuse unknown" mode only makes sense with step 4.
+- What happens to a program without a rule is set by the mode (below).
+
+## Modes: strict, medium, light
+
+One setting, `mode = "light" | "medium" | "strict"` in `firewall.toml`, chosen at first run and changed in the window
+or the Settings page. The mode only sets how much Douane talks to the user and what a program without a rule may do;
+the rules the user wrote apply the same way in every mode.
+
+| | Light (default) | Medium | Strict |
+|---|---|---|---|
+| Program without a rule | allowed, silently | allowed; its first connection is announced once ("Casier used the network for the first time"), with Refuse and Local network only | refused, then asked (step 4): Allow once, Always, Local network only, Never |
+| Program in a folder the user can write ("unverified") | allowed | asked, as in strict | asked |
+| Tools run by an agent (`fili-ai-session` and below) | allowed | asked | refused unless a rule allows them |
+| Notification of a refusal | only for rules the user wrote, at most one per program per day | one per program per hour | each new program and site, at most one per program per hour |
+| After a package update | rules follow the program, nothing said | idem | rules follow the program; a new program of the package is asked |
+| Needs | step 1 | steps 1 and 4 (the announcement reuses the notification of step 4) | step 4 |
+
+- Answers given to a question become rules (origin "asked", with the date), editable like the others. "Allow once" is
+  not a rule: it lasts until the program ends.
+- Changing mode follows the polkit split: towards strict is tightening (no password), towards light is widening
+  (password).
+- Light is the default: the OS must be forgotten, and an unexpected question at the first boot would be the opposite.
+  The first-run screen of the window presents the three modes in one sentence each.
+- Strict is unusable before step 4; until then the window shows it greyed with "comes with asking".
+
+## Creating, editing and deleting rules
+
+A rule is: the program (path, shown with its alias and package), the verdict (`all`, `lan`, `none`, `sites` with its
+list of names), an optional note (why), the origin (written or asked) and the date. In `firewall.toml`:
+
+```toml
+[apps."/usr/bin/fili-preview"]
+allow = "none"
+note = "PDF viewer, no reason to go online"
+
+[apps."/usr/bin/fili-mail"]
+allow = "sites"
+sites = ["imap.example.org", "smtp.example.org"]
+```
+
+- **Window**: the Outgoing list has Add (pick a running application, an installed one from the launcher list, or a
+  file), Edit (sheet with the verdict, the sites, the note) and Delete, from the toolbar, the context menu, the bar menu
+  (Rule > New…, Edit…, Delete) and the keys (⌘N, Enter, ⌫ with a confirmation). From the Refused list and from a
+  notification, "Make a rule…" opens the sheet already filled. The incoming rules (ports) get the same three actions.
+- **Command line and `ctl`**: `fili-firewall rule add PROGRAM all|lan|none|sites [--site NAME…] [--note TEXT]`,
+  `rule set`, `rule rm`, `rule list [--json]`; the same verbs in the `ctl` catalog, so Lia and the bar menu fallback use
+  them.
+- Deleting a rule sends the program back to the mode's behaviour; deleting a refusal is a widening, so it asks for the
+  password like any widening. Every change goes through the root helper, which validates the whole file, so a hand
+  edit of `firewall.toml` is checked the same way and refused with a clear message if invalid.
+- An unknown program in a rule (path that does not exist) is kept, shown greyed: it may come back with a package.
 
 ## Refusals must be visible
 
 A refused application looks broken. The connect hook adds each refusal to a small ring buffer (program, time, address
 family, port; no address is kept, as in Sismographe). A user reader (`fili-firewall watch`, started at login, blocked
 on the buffer: no CPU at rest, about 1 MB, to measure) sends at most one notification per program per hour, "Épreuve
-tried to reach the network and was refused", with an action to open the window, and a `fili-event`. Without the
+tried to reach the network and was refused", with an action to open the window, and a `fili-event` (the frequency
+depends on the mode). Without the
 reader, the counts are still in a map the window and the bar read when opened.
 
 ## Steps
@@ -97,16 +149,17 @@ reader, the counts are still in a map the window and the bar read when opened.
    inheritance (refused parent → allowed `curl` refused); fork-exec chains of Chromium; no measurable slowdown
    (`iperf3`, page loads); unload leaves no trace. OpenSnitch measured at the same time. Done when the tests pass and
    the decision "own or OpenSnitch" is written here.
-1. **No network**, one switch per application (allowed, refused): `fili-firewall app PROGRAM on|off`, the list in
-   Settings > Firewall, notification on refusal. Tried first on one that should not need it (Épreuve), after checking what
+1. **No network**, one switch per application (allowed, refused), light mode only: `fili-firewall rule add|set|rm|list`
+   with `all` and `none`, the list in Settings > Firewall, notification on refusal. Tried first on one that should not need it (Épreuve), after checking what
    it loses (remote images, links: links go through the browser and keep working). Done when Épreuve runs a week
    refused without a visible loss, and `budget diff` shows nothing.
 2. **The application** (own repository `filigrane-os/fili-firewall`, pinned by `apps/fili-firewall/upstream`, kit
-   `fili-ui`, standard window anatomy): sidebar Incoming / Outgoing / Refused; per application its rule, its package and
+   `fili-ui`, standard window anatomy): sidebar Incoming / Outgoing / Refused, the mode in the footer; rules created,
+   edited and deleted from the window (section above); per application its rule, its package and
    its refusals of the last days (from the map, nothing written to disk beyond the counts). The incoming rules of the
    Settings page move there; the page keeps the main switch, the state (loaded or not) and a button that opens the window.
    The root helper and the eBPF loader move to the repository with it, as the collector moved to Sismographe. Menu in
-   the bar, about card, Lia brief, `ctl` catalog (`app set`, `app list`, `refusals`), share: `NO_SHARE`.
+   the bar, about card, Lia brief, `ctl` catalog (`rule add`, `rule set`, `rule rm`, `rule list`, `mode`, `refusals`), share: `NO_SHARE`.
 3. **Finer rules**:
    - 3a, **local network only**: the same address ranges as the incoming rules (`LAN4`, `LAN6`), plus loopback. Cheap: a
      comparison in the connect hook.
@@ -119,7 +172,7 @@ reader, the counts are still in a map the window and the bar read when opened.
    First try **refuse, then ask**: the first attempt fails, the notification asks, the answer becomes a rule, the
    application retries (most do, or the user does). No queue, no resident root service. A real "hold the connection
    until the answer" needs an nfqueue and a daemon as root in the path of every new connection: only if the first form
-   proves unusable, and only after `budget`.
+   proves unusable, and only after `budget`. This step opens the medium and strict modes.
 
 ## Open questions
 
@@ -127,8 +180,8 @@ reader, the counts are still in a map the window and the bar read when opened.
   Probably one rule: the browser is allowed anyway.
 - Containers (rootless Podman): the network goes through `pasta`/`slirp4netns`, so one entry "containers".
 - Flatpak, AppImage: not used by Filigrane; an AppImage counts as a program in a folder the user can write.
-- Lia and the agents: a preset "agent tools" (refuse by default for programs run by `fili-ai-session`, except the agent
-  itself and `git`)? To decide with step 1, it is the strongest use case after Épreuve.
+- Lia and the agents: settled by the modes (tools run by an agent are asked in medium, refused in strict); which tools
+  get a default rule (`git`, the agent itself) is decided with step 1.
 
 ## Limits to tell the user
 
