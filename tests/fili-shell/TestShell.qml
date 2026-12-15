@@ -1635,6 +1635,25 @@ ShellRoot {
                     ok(d.nameBad && !d.canAdd, "fili-settings firewall: name refused: " + bad.slice(0, 8));
                 }
                 d.newName = "";
+                // Douane (outgoing): hidden when not installed; rules read from the engine, every change goes through fili-firewall
+                d.loadStatus("");
+                ok(d.douane === null && !t.find(d, "douane-state").visible, "fili-settings firewall: no outgoing section without Douane");
+                d.loadStatus('{"loaded":false,"mode":"light","rules":1,"missing":[]}');
+                ok(t.find(d, "douane-state").visible && t.find(d, "douane-state").color === FiliTheme.cendre, "fili-settings firewall: Douane not running is shown as an alert");
+                d.loadRules('{"mode":"light","rules":[{"program":"/usr/bin/epreuve","name":"Épreuve","allow":"none","note":"no reason","origin":"written","date":"2026-12-15","found":true},{"program":"/opt/gone","name":"gone","allow":"lan","note":"","origin":"written","date":"2026-12-15","found":false}]}');
+                ok(d.outRules.length === 2 && d.outMode === "light" && d.ruleDetail(d.outRules[0]) === "/usr/bin/epreuve · no reason" && d.ruleDetail(d.outRules[1]).indexOf("/opt/gone") > 0, "fili-settings firewall: Douane rules read from the engine", JSON.stringify(d.outRules));
+                FiliTheme.ran = [];
+                d.setRule(d.outRules[0], "none");
+                d.setRule(d.outRules[0], "lan");
+                d.removeRule(d.outRules[1]);
+                d.addRule({ id: "org.example.App", name: "App" });
+                d.setMode("light");
+                d.setMode("medium");
+                ok(FiliTheme.ran.join("|") === [FiliTheme.bin + "/fili-firewall rule set '/usr/bin/epreuve' lan", FiliTheme.bin + "/fili-firewall rule rm '/opt/gone'", FiliTheme.bin + "/fili-firewall rule add 'org.example.App' none", FiliTheme.bin + "/fili-firewall mode medium"].join("|") && !d.addingRule, "fili-settings firewall: Douane changes run fili-firewall, unchanged values do not", JSON.stringify(FiliTheme.ran));
+                ok(d.ruleApps.every(a => a.name !== "Épreuve"), "fili-settings firewall: an application with a rule is not offered again");
+                d.loadRules("not json");
+                ok(d.outRules.length === 0, "fili-settings firewall: a broken answer empties the rules");
+                d.loadStatus("");
                 FiliSettings.close();
             },
             // fili-polkit: the authentication window follows the request of polkit (a fake request stands in for the agent)

@@ -79,4 +79,13 @@ check "status shows what the kernel enforces" '[ "$("$FF" status | head -n1)" = 
 mkdir -p "$T/layer"; mv "$CONF" "$T/layer/firewall.toml"; ln -s "$T/layer/firewall.toml" "$CONF"
 "$FF" block localsend > /dev/null
 check "a linked file is edited through the link" '[ -L "$CONF" ] && grep -q "^localsend = false" "$T/layer/firewall.toml"'
+# Outgoing connections: the verbs of Douane go to its engine unchanged; without the engine, a clear error
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/engine-args"\n' "$T" > "$T/engine"; chmod +x "$T/engine"
+FILI_FIREWALL_ENGINE="$T/engine" "$FF" rule add "Some App" none --note "it's quiet"
+check "rule is passed to the engine as it is" '[ "$(cat "$T/engine-args")" = "rule add Some App none --note it'"'"'s quiet" ]'
+FILI_FIREWALL_ENGINE="$T/engine" "$FF" outgoing --json
+check "outgoing is the status of the engine" '[ "$(cat "$T/engine-args")" = "status --json" ]'
+FILI_FIREWALL_ENGINE="$T/engine" FILI_FIREWALL_APPLY=/nonexistent "$FF" mode medium
+check "Douane verbs work without the incoming helper" '[ "$(cat "$T/engine-args")" = "mode medium" ]'
+check "without Douane, rule fails with a message" '! FILI_FIREWALL_ENGINE=/nonexistent/engine "$FF" rule list 2> "$T/err" && grep -q "Douane is not installed" "$T/err"'
 exit $fail

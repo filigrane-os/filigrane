@@ -5,6 +5,9 @@
 // anywhere. Every change goes through the `fili-firewall` command, which has the rules checked and loaded at once by
 // fili-firewall-apply (the only part run as root, through polkit: the authentication window of the fili-shell asks for the
 // password or a fingerprint); when the rules or the authentication are refused nothing changes and the reason is shown here.
+// Outgoing connections are Douane's (package fili-firewall), shown below the incoming rules when it is installed: its
+// state, the mode and one rule per program (all, local network, none), read with `fili-firewall rule list --json` again
+// whenever ~/.config/filigrane/fili-firewall.toml changes. Refusing more needs no password, allowing more asks for it.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -32,6 +35,35 @@ ColumnLayout {
     readonly property bool nameBad: /["\\,#\[\]]/.test(newName) || newName.length > 60
     readonly property bool portBad: newPort !== "" && !(/^[0-9]{1,5}$/.test(newPort) && Number(newPort) >= 1 && Number(newPort) <= 65535)
     readonly property bool canAdd: newPort !== "" && !portBad && !nameBad
+    // Douane: its state ({ loaded, mode, rules, missing }), null when it is not installed; its rules
+    // ([{ program, name, allow, note, origin, date, found }]) and mode; the picker of a new rule is open
+    property var douane: null
+    property var outRules: []
+    property string outMode: "light"
+    property bool addingRule: false
+    readonly property string douaneFile: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/filigrane/fili-firewall.toml"
+    // What a rule may be; medium and strict come with the questions (step 4 of docs/plan-fili-firewall.md)
+    readonly property var verdicts: [
+        { label: FiliI18n.tr("All"), value: "all" },
+        { label: FiliI18n.tr("Local network"), value: "lan" },
+        { label: FiliI18n.tr("None"), value: "none" }
+    ]
+    readonly property var modes: [
+        { label: FiliI18n.tr("Light"), value: "light" },
+        { label: FiliI18n.tr("Medium"), value: "medium", off: true },
+        { label: FiliI18n.tr("Strict"), value: "strict", off: true }
+    ]
+    // Installed applications without a rule yet: [{ id, name, detail, icon }]
+    readonly property var ruleApps: {
+        const have = outRules.map(r => r.name);
+        const out = [];
+        for (const e of DesktopEntries.applications.values) {
+            if (e.noDisplay || have.indexOf(e.name) >= 0)
+                continue;
+            out.push({ id: e.id.replace(/\.desktop$/, ""), name: e.name, detail: e.genericName || e.comment || "", icon: e.icon });
+        }
+        return out.sort((a, b) => a.name.localeCompare(b.name));
+    }
 
     // The presets: id, title, what it does
     readonly property var presetList: [
@@ -72,6 +104,50 @@ ColumnLayout {
     }
     function remove(p) {
         fw("close " + p.proto + " " + p.port);
+    }
+    // Douane: answers of `fili-firewall outgoing --json` and `fili-firewall rule list --json` (empty: not installed)
+    function loadStatus(text) {
+        try {
+            douane = text.trim() === "" ? null : JSON.parse(text);
+        } catch (e) {
+            douane = null;
+        }
+    }
+    function loadRules(text) {
+        try {
+            const r = JSON.parse(text);
+            outRules = r.rules ?? [];
+            outMode = r.mode ?? "light";
+        } catch (e) {
+            outRules = [];
+        }
+    }
+    function refreshOut() {
+        if (FiliTheme.testing)
+            return;
+        statusJob.running = true;
+        listJob.running = true;
+    }
+    function setRule(r, v) {
+        if (v !== r.allow)
+            fw("rule set " + sq(r.program) + " " + v);
+    }
+    function removeRule(r) {
+        fw("rule rm " + sq(r.program));
+    }
+    function addRule(e) {
+        addingRule = false;
+        fw("rule add " + sq(e.id) + " none");
+    }
+    function setMode(m) {
+        if (m !== outMode)
+            fw("mode " + m);
+    }
+    function ruleDetail(r) {
+        const parts = [r.found ? r.program : FiliI18n.tr("Not installed: %1").arg(r.program)];
+        if (r.note !== "")
+            parts.push(r.note);
+        return parts.join(" · ");
     }
     // Single-quoted for the shell
     function sq(t) {
@@ -130,8 +206,30 @@ ColumnLayout {
         onExited: code => {
             if (code !== 0 && view.error === "")
                 view.error = FiliI18n.tr("Nothing changed: the authentication was cancelled or refused.");
+            view.refreshOut();
         }
     }
+    Process {
+        id: statusJob
+        command: [view.cli, "outgoing", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: view.loadStatus(text)
+        }
+    }
+    Process {
+        id: listJob
+        command: [view.cli, "rule", "list", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: view.loadRules(text)
+        }
+    }
+    FileView {
+        path: FiliTheme.testing ? "" : view.douaneFile
+        watchChanges: true
+        printErrors: false
+        onFileChanged: view.refreshOut()
+    }
+    Component.onCompleted: refreshOut()
     FileView {
         path: FiliTheme.testing ? "" : (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/filigrane/firewall.toml"
         watchChanges: true
@@ -149,7 +247,7 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: FiliI18n.tr("What may connect to this computer from the network. Incoming connections are refused unless you allow them here; outgoing ones, and the answers to them, are always free. A change applies at once and asks you to confirm with your password.")
+        text: view.douane ? FiliI18n.tr("What may connect to this computer from the network, and what each program of this computer may reach. Incoming connections are refused unless you allow them here; outgoing ones follow the rules of Douane below. Allowing more asks you to confirm with your password.") : FiliI18n.tr("What may connect to this computer from the network. Incoming connections are refused unless you allow them here; outgoing ones, and the answers to them, are always free. A change applies at once and asks you to confirm with your password.")
         color: FiliTheme.brume2
         font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
     }
@@ -385,5 +483,125 @@ ColumnLayout {
         text: FiliI18n.tr("Local network means the private addresses (10.x, 172.16-31.x, 192.168.x, and the local IPv6 ones). Open a port to anywhere only for a service you run on purpose.")
         color: FiliTheme.ardoise
         font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+    }
+
+    // Outgoing: Douane, when installed
+    PanelSection { visible: view.douane !== null; text: FiliI18n.tr("OUTGOING") }
+    Text {
+        objectName: "douane-state"
+        visible: view.douane !== null
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: view.douane && view.douane.loaded ? FiliI18n.tr("Douane is on: a program refused here cannot reach the network, nor can what it starts.") : FiliI18n.tr("Douane is not running: nothing is filtered. Start the service fili-firewall.")
+        color: view.douane && view.douane.loaded ? FiliTheme.brume2 : FiliTheme.cendre
+        font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+    }
+    RowLayout {
+        visible: view.douane !== null
+        Layout.fillWidth: true
+        spacing: FiliTheme.space2
+        Text {
+            Layout.preferredWidth: 80
+            text: FiliI18n.tr("Mode")
+            color: FiliTheme.brume2
+            font { family: FiliTheme.font; pixelSize: FiliTheme.size }
+        }
+        PanelChips {
+            objectName: "out-mode"
+            model: view.modes
+            current: view.outMode
+            onPicked: v => view.setMode(v)
+        }
+    }
+    Text {
+        visible: view.douane !== null
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: FiliI18n.tr("Light: a program without a rule reaches the network. Medium and strict, which ask before letting a new program out, are coming.")
+        color: FiliTheme.ardoise
+        font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+    }
+
+    PanelSection { visible: view.douane !== null; text: FiliI18n.tr("PROGRAMS") }
+    Text {
+        visible: view.douane !== null && view.outRules.length === 0
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: FiliI18n.tr("No rule yet. Add an application that has no reason to go online: it will be refused the network.")
+        color: FiliTheme.ardoise
+        font { family: FiliTheme.font; pixelSize: FiliTheme.size }
+    }
+    ColumnLayout {
+        visible: view.douane !== null
+        Layout.fillWidth: true
+        spacing: FiliTheme.space3
+        Repeater {
+            model: view.outRules
+            ColumnLayout {
+                id: rule
+                required property var modelData
+                objectName: "rule-" + modelData.program
+                Layout.fillWidth: true
+                spacing: FiliTheme.space1
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: FiliTheme.space3
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                        spacing: FiliTheme.space1
+                        Text {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: rule.modelData.name
+                            color: rule.modelData.found ? FiliTheme.brume : FiliTheme.ardoise
+                            font { family: FiliTheme.font; pixelSize: FiliTheme.size }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            elide: Text.ElideMiddle
+                            text: view.ruleDetail(rule.modelData)
+                            color: FiliTheme.ardoise
+                            font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+                        }
+                    }
+                    PanelButton {
+                        objectName: "rule-rm-" + rule.modelData.program
+                        Layout.fillWidth: false
+                        Layout.preferredWidth: 72
+                        label: FiliI18n.tr("Remove")
+                        onClicked: view.removeRule(rule.modelData)
+                    }
+                }
+                PanelChips {
+                    objectName: "rule-allow-" + rule.modelData.program
+                    model: view.verdicts
+                    current: rule.modelData.allow
+                    onPicked: v => view.setRule(rule.modelData, v)
+                }
+            }
+        }
+    }
+    RowLayout {
+        visible: view.douane !== null
+        Layout.fillWidth: true
+        spacing: FiliTheme.space2
+        Item { Layout.fillWidth: true }
+        PanelButton {
+            objectName: "rule-add"
+            Layout.fillWidth: false
+            Layout.preferredWidth: 140
+            label: FiliI18n.tr("Add a program…")
+            onClicked: view.addingRule = true
+        }
+    }
+    AppPicker {
+        open: view.addingRule
+        title: FiliI18n.tr("Refuse the network to an application")
+        placeholder: FiliI18n.tr("Search applications")
+        emptyText: FiliI18n.tr("No application found")
+        entries: view.ruleApps
+        onPicked: e => view.addRule(e)
+        onClosed: view.addingRule = false
     }
 }
