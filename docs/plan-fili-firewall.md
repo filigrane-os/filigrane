@@ -254,7 +254,9 @@ In this order:
    program loopback and those addresses only. The outermost `sites` rule of the process chain applies, so a child
    inherits it. Not offered in declarations nor in the notification answers. Limits (README): shared CDN addresses,
    DoH/DoT and DNS over TCP not read, TTL ignored, an address resolved before the rule refused until asked again.
-   Left: **bench** (`sudo make -C ~/Projects/fili-firewall bench`, the 6 "sites" tests; first run: the socket storage map was refused, replaced), then a live try in the window.
+   Bench passed 2026-12-16 (7 "sites" tests, after two fixes: the socket storage map needed BTF, replaced by an LRU
+   hash by cookie, d8e7282; the "under rule none" test aimed at an address, ff92d59). Left: a live try in the window
+   (package rebuilt with `FILI_SRC_FILI_FIREWALL`, `xbps-install -f`, `sv restart fili-firewall`).
 4. **Release v0.1.0**: PR `develop` → `main` of fili-firewall (CI tags), `apps/fili-firewall/upstream` `ref=v0.1.0`,
    README line version / CPU / RAM, memory and this section updated.
 
