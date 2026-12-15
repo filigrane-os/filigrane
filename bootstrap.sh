@@ -376,6 +376,9 @@ setup_system_files() {
     done
     # Run as root by the resume hook: a copy outside the home directory
     $SUDO install -Dm755 "$ROOT/dotfiles/home/.local/bin/fili-bt-autoconnect" /usr/local/libexec/filigrane/fili-bt-autoconnect
+    # Which Bluetooth devices connected and disconnected, in the system log (read by Synoptique)
+    $SUDO install -Dm755 "$ROOT/system/bluetooth/fili-bt-log" /usr/local/libexec/filigrane/fili-bt-log
+    $SUDO install -Dm644 "$ROOT/system/bluetooth/75-filigrane-bt-log.rules" /etc/udev/rules.d/75-filigrane-bt-log.rules
 
     log 'Auto-login on tty1'
     local conf=/etc/sv/agetty-tty1/conf autologin="$AUTOLOGIN"

@@ -334,10 +334,11 @@ fi
 if want 'fili-print|lib/i18n/'; then
 "$ROOT/tests/fili-shell/check-fili-print.sh" || exit 1
 fi
-if want 'fili-bt-pair|fili-bt-autoconnect|bluetooth|zzz.d'; then
+if want 'fili-bt-pair|fili-bt-autoconnect|fili-bt-log|bluetooth|zzz.d'; then
 "$ROOT/tests/fili-shell/check-fili-bt-pair.sh" || exit 1
 "$ROOT/tests/fili-shell/check-fili-bt-autoconnect.sh" || exit 1
 "$ROOT/tests/fili-shell/check-bt-sleep-hooks.sh" || exit 1
+"$ROOT/tests/fili-shell/check-fili-bt-log.sh" || exit 1
 fi
 # Live config: every QML file of the repository must be linked in ~/.config/quickshell (bootstrap.sh), otherwise the session
 # no longer loads the shell (type not found) while these tests, on a copy of the repository, pass

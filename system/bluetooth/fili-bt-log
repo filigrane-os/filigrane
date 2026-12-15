@@ -1,0 +1,23 @@
+#!/bin/sh
+# fili-bt-log: write to the system log (daemon.info, tag fili-bt) which Bluetooth devices connected and
+# disconnected, so that Synoptique (`fili-doctor recent bluetooth`) can tell when a mouse or a keyboard was lost.
+# BlueZ and the kernel log nothing when a device goes away. Started by 75-filigrane-bt-log.rules on every
+# Bluetooth link change; it compares the connected devices with the ones it saw last time (no resident process).
+# $FILI_BTCTL, $FILI_BT_LOGGER, $FILI_BT_LOG_STATE and $FILI_BT_LOG_WAIT override bluetoothctl, logger, the
+# state file and the pause (tests).
+BTCTL="${FILI_BTCTL:-bluetoothctl}"
+LOGGER="${FILI_BT_LOGGER:-logger -p daemon.info -t fili-bt}"
+state="${FILI_BT_LOG_STATE:-/run/filigrane/bt-connected}"
+mkdir -p "$(dirname "$state")" 2>/dev/null
+# One run at a time (links come and go in bursts); the lock file lives next to the state file
+exec 9>"$state.lock" && flock 9 2>/dev/null
+sleep "${FILI_BT_LOG_WAIT:-2}"   # let bluetoothd update the connected devices
+now=$(mktemp) || exit 0
+trap 'rm -f "$now"' EXIT
+timeout 5 $BTCTL devices Connected 2>/dev/null | awk '$1 == "Device" { print }' | sort >"$now"
+[ -e "$state" ] || : >"$state"
+# Lines only in the old list: disconnected; only in the new one: connected
+comm -23 "$state" "$now" | while read -r _ addr name; do $LOGGER "disconnected $addr $name"; done
+comm -13 "$state" "$now" | while read -r _ addr name; do $LOGGER "connected $addr $name"; done
+cp "$now" "$state"
+exit 0
