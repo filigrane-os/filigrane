@@ -1,7 +1,7 @@
 name: Distribution
 
 # Live ISO of the distribution (distro/), then boot of the ISO in QEMU. On main and on demand; the ISO is kept 7 days as an
-# artifact. The packages come from the published repository (the "repo" release, built and signed by repo.yml), so the ISO
+# artifact. On main, the desktop ISO that booted replaces the one of the "iso" release, the public download. The packages come from the published repository (the "repo" release, built and signed by repo.yml), so the ISO
 # carries the same packages as the machines; build_repo=true builds them here instead (slow: about 50 minutes).
 on:
   push:
@@ -90,6 +90,11 @@ jobs:
           tail -40 boot.log
           grep -q "$want" boot.log
           if [ "$ISO_KIND" = desktop ]; then grep -q 'LIVE-PROBE: desktop session running' boot.log; fi
+      - name: Size (a release asset must stay under 2 GiB)
+        run: |
+          size="$(stat -c %s distro/out/*.iso)"
+          echo "ISO: $size bytes, limit 2147483648"
+          [ "$size" -lt 2147483648 ]
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -100,3 +105,27 @@ jobs:
             screen.png
           retention-days: 7
           if-no-files-found: warn
+
+  publish:
+    needs: iso
+    if: github.ref == 'refs/heads/main' && (inputs.kind || 'desktop') == 'desktop'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: fili-live-iso-desktop
+          path: art
+      - name: Replace the image of the "iso" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          name=fili-live-desktop-x86_64.iso
+          mv "$(find art -name '*.iso')" "$name"
+          sha256sum "$name" > "$name.sha256"
+          gh release view iso >/dev/null 2>&1 ||
+            gh release create iso --target "$GITHUB_SHA" --latest=false --title 'Live image' \
+              --notes 'Filigrane live image (x86_64), rebuilt from main. In a virtual machine, turn 3D acceleration on: without it the desktop does not show.'
+          gh release upload iso "$name" "$name.sha256" --clobber

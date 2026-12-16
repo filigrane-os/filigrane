@@ -122,12 +122,12 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 
 | App | Measured at | Window RSS | PSS | Private | CPU idle | Conditions |
 |---|---|---|---|---|---|---|
-| Casier | 1.30.0 | ~185 MB | 115-135 MB | ~70 MB | < 1 % | column view; optional resident mode |
+| Casier | 1.32.2 | ~91 MB | 47 MB | 43 MB | none measurable | offscreen, empty home folder; optional resident mode |
 | Agenda | 0.7.1 | ~100 MB | 71 MB | 64 MB | < 0.1 % | offscreen, empty profile; the bar runs `fili-cal tick` once a minute |
 | Carnet | 0.9.0 | ~97 MB | 53 MB | 47 MB | none measurable | offscreen, one text note; media playback not measured |
 | Épreuve | 1.9.2 | ~92 MB | 43 MB | 35 MB | none | offscreen, no document |
 | Facteur | 1.20.0 | ~231 MB | | 101 MB | 0.4 % | a message with two attachments open; plus its daemon |
-| Aéroport | 3.17.0 | ~71 MB | 33 MB | | ~0.1 % | offscreen, one tab; session daemon not included |
+| Aéroport | 3.18.1 | ~73 MB | 33 MB | 29 MB | < 0.1 % | offscreen, one tab; session daemon not included |
 | Conversations | 0.13.0 | ~211 MB | ~108 MB | 83 MB | close to none (under 1 s of CPU to open) | daemon and two connectors (~62 MB) stay resident for notifications |
 | Cassette | 0.10.0 | ~153 MB | 59 MB | 41 MB | ~0.2 % | on screen (OpenGL), not recording; 110 MB PSS and ~3 % while watching a 720p video |
 | Cinema | 0.6.0 | ~106 MB | 59 MB | 47 MB | none measurable | offscreen, no video |

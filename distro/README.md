@@ -26,7 +26,7 @@ sudo ISO_KIND=console distro/build-iso.sh   # console only, smaller
 
 Instead of building the repository, the published one can be downloaded into `distro/out/repo` (`gh release download repo -D distro/out/repo`).
 
-In CI (`.github/workflows/distro.yml`, on `main` or a manual run with the kind of ISO): the published repository is downloaded (or built with `build_repo`), the ISO is built in a privileged Void container, then booted in QEMU. The desktop ISO must reach the niri session: a probe of `SERIAL=1` builds reports it on the serial port, and a screenshot (`screen.png`) is kept with the ISO for 7 days as an artifact.
+In CI (`.github/workflows/distro.yml`, on `main` or a manual run with the kind of ISO): the published repository is downloaded (or built with `build_repo`), the ISO is built in a privileged Void container, then booted in QEMU. The desktop ISO must reach the niri session: a probe of `SERIAL=1` builds reports it on the serial port, and a screenshot (`screen.png`) is kept with the ISO for 7 days as an artifact. The probe only checks the processes, and the CI VM has no 3D acceleration, so its screenshot shows the console: without 3D, niri does not draw on a virtual GPU. On `main`, a desktop ISO that passed replaces the one of the `iso` release (`fili-live-desktop-x86_64.iso` and its SHA-256), the public download. A release asset must stay under 2 GiB: the build checks it, and `build-iso.sh` compresses with 1 MiB blocks and the x86 filter.
 
 ## The desktop live system
 
