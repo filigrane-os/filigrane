@@ -255,8 +255,10 @@ In this order:
    inherits it. Not offered in declarations nor in the notification answers. Limits (README): shared CDN addresses,
    DoH/DoT and DNS over TCP not read, TTL ignored, an address resolved before the rule refused until asked again.
    Bench passed 2026-12-16 (7 "sites" tests, after two fixes: the socket storage map needed BTF, replaced by an LRU
-   hash by cookie, d8e7282; the "under rule none" test aimed at an address, ff92d59). Left: a live try in the window
-   (package rebuilt with `FILI_SRC_FILI_FIREWALL`, `xbps-install -f`, `sv restart fili-firewall`).
+   hash by cookie, d8e7282; the "under rule none" test aimed at an address, ff92d59). Live try 2026-12-16: `curl` with
+   `sites = ["example.org"]` reaches example.org, not www.wikipedia.org; www.example.org passes too, because it has the
+   same Cloudflare addresses (the CDN limit, as documented). Found on the way: commands of PATH were missing from the
+   new rule sheet (commit 0d918f1).
 4. **Release v0.1.0**: PR `develop` → `main` of fili-firewall (CI tags), `apps/fili-firewall/upstream` `ref=v0.1.0`,
    README line version / CPU / RAM, memory and this section updated.
 
