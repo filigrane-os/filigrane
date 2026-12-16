@@ -101,6 +101,11 @@ EOF
         ln -s "/etc/sv/$DISTRO-live-probe" "$INC/etc/runit/runsvdir/default/$DISTRO-live-probe"
     fi
 fi
+# A release asset must stay under 2 GiB: larger squashfs blocks and the x86 filter make the image smaller than
+# with the settings of mklive.sh, which has no option for them
+grep -q -- '-b 1M -Xbcj x86' "$MK/mklive.sh" ||
+    sed -i 's|-comp "${SQUASHFS_COMPRESSION}"|& -b 1M -Xbcj x86|' "$MK/mklive.sh"
+grep -q -- '-b 1M -Xbcj x86' "$MK/mklive.sh" || { echo "mklive.sh: squashfs command not found" >&2; exit 1; }
 iso="$OUT/$DISTRO-live-$ISO_KIND-$ARCH-$(date +%Y%m%d).iso"
 # shellcheck disable=SC2086
 (cd "$MK" && ./mklive.sh -a "$ARCH" -r "$REPO" -r "$VOID_REPO" -p "$pkgs" -I "$INC" ${services:+-S "$services"} \
