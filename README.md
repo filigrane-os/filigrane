@@ -111,6 +111,7 @@ Small native programs (Rust and Qt Quick), built on one shared kit, [`fili-ui`](
 | **Cinema** | [`fili-video`](https://github.com/filigrane-os/fili-video) | Video player (libmpv) that resumes where you stopped. |
 | **Cassette** | [`fili-recorder`](https://github.com/filigrane-os/fili-recorder) | Sound and screen recorder and player. |
 | **Aiguillage** | [`fili-branch`](https://github.com/filigrane-os/fili-branch) | The git branches of the machine: conflicts, tests, merge with undo. |
+| **Douane** | [`fili-firewall`](https://github.com/filigrane-os/fili-firewall) | Outgoing firewall per program, enforced in the kernel (eBPF): all, chosen sites, local network only or nothing, and a refusal that says why. |
 | **Sismographe** | [`fili-stats`](https://github.com/filigrane-os/fili-stats) | What each application and service uses over time: processor, memory, network, disk, and what looks wrong. |
 | **Arrivage** | [`fili-update`](https://github.com/filigrane-os/fili-update) | The updates of the computer by source (packages, Filigrane), installed in one click. |
 | **PhotoCraft** | [`fili-photocraft`](https://github.com/filigrane-os/fili-photocraft) | Image editor on the PhotoCraft engine (young, not part of the distribution yet). |
@@ -140,6 +141,7 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 | Lia | 0.6.0 | ~161 MB | ~68 MB | 50 MB | < 1 % | drawer open; its daemon ~1 MB |
 | Aiguillage | | | | | | not measured yet |
 | Sismographe | 0.2.1 | ~101 MB | 57 MB | 52 MB | none measurable | offscreen; its collector stays resident: ~4.5 MB (2 MB of its own), 0.06 % of a core |
+| Douane | 0.1.0 | ~85 MB | 42 MB | 34 MB | none measurable | offscreen, five rules; its watcher stays resident in the session: ~3 MB (1 MB of its own), no CPU between refusals; the filter itself runs in the kernel, no daemon |
 
 ## The AI
 
