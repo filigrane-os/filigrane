@@ -1,7 +1,9 @@
+<h1>FILIGRANE</h1>
+<p align="center"><em>The OS, discreetly.</em><br/>
+<a href="https://filigraneos.com/" target="_blank">Website</a>
+</p>
+
 https://github.com/user-attachments/assets/0bea72e3-b602-4c35-a0ef-6e2396f19c00
-
-
-<p align="center"><em>The OS, discreetly.</em></p>
 
 <p align="center">
   <img src="docs/img/film.webp" alt="Film of the Filigrane desktop, without sound: the bar and its panels, each application opened from the launcher, the settings and the themes" width="860">
