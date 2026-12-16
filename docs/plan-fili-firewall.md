@@ -262,5 +262,8 @@ In this order:
 4. **Release v0.1.0**: PR `develop` → `main` of fili-firewall (CI tags), `apps/fili-firewall/upstream` `ref=v0.1.0`,
    README line version / CPU / RAM, memory and this section updated.
 
+Kit follow-up: `FiliDialog` caps its card at the window's height but does not scroll, so a tall sheet (Douane's new
+rule sheet with sites, in a window under about 680 px) loses its buttons; the body should scroll when too tall.
+
 Unrelated, seen on the way: 4 "keyboard" tests of `tests/fili-shell/run.sh` fail on this machine because Arrivage's
 `updates` bar module is installed (the test expects `power` last in the ring).
