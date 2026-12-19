@@ -8,11 +8,15 @@
 # fili-assistant login AGENT         sign in to an agent, in a terminal (the agent's own login: nothing is read or stored here)
 # Settings are in ~/.config/filigrane/ai.env (FILI_AI, FILI_AI_MODEL, FILI_AGENT_MODEL), written by bootstrap.sh from config.env;
 # a value that the personal layer (users/<login>/config.env) sets is changed there too, so that ./bootstrap.sh keeps the choice.
+# Changing the agent also changes FILI_AI_ARGS to the options of the new agent (FILI_AI_ARGS_<AGENT>, see lib/ai-args.sh):
+# the options of one agent make another one exit.
 # The credentials of the agents are never opened: "signed in" only means that the agent's login file exists.
 # Messages in English, translated by lib/i18n/<language>.sh (see lib/i18n.sh)
 FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
 # shellcheck source=/dev/null disable=SC2059
 if [ -r "$FILI_LIB/i18n.sh" ]; then . "$FILI_LIB/i18n.sh"; else t() { _t=$1; shift; printf -- "$_t" "$@"; }; fi
+# shellcheck source=lib/ai-args.sh
+. "$FILI_LIB/ai-args.sh"
 set -u
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/filigrane/ai.env"
 agents="claude codex ollama opencode none"
@@ -44,6 +48,16 @@ signed_in() {
     esac
 }
 value() { sed -n "s/^$1=//p" "$conf" 2> /dev/null | tail -1 | sed "s/^'//; s/'$//"; }
+# A value with shell quoting (options are written by bootstrap.sh with printf %q): read as the shell reads it
+shvalue() { (. "$conf" > /dev/null 2>&1; eval "printf '%s' \"\${$1-}\""); }
+has() { grep -q "^$1=" "$conf" 2> /dev/null; }
+# setvar VAR VALUE: one line VAR='VALUE' in ai.env, the other lines kept
+setvar() {
+    _line="$1='$(printf '%s' "$2" | sed "s/'/'\\\\''/g")'"
+    V="$1" L="$_line" awk 'index($0, ENVIRON["V"] "=") == 1 { if (!d) print ENVIRON["L"]; d = 1; next } { print } END { if (!d) print ENVIRON["L"] }' "$conf" > "$conf.tmp" \
+        && cat "$conf.tmp" > "$conf"
+    rm -f "$conf.tmp"
+}
 models() { command -v ollama > /dev/null && ollama list 2> /dev/null | awk 'NR > 1 { print $1 }'; }
 
 case "${1:-status}" in
@@ -51,8 +65,8 @@ status)
     for a in $agents; do
         jq -nc --arg id "$a" --arg d "$(desc "$a")" --argjson i "$(installed "$a")" --argjson s "$(signed_in "$a")" '{id: $id, desc: $d, installed: $i, signed_in: $s}'
     done | jq -sc --arg agent "$(value FILI_AI)" --arg model "$(value FILI_AI_MODEL)" --arg am "$(value FILI_AGENT_MODEL)" --arg wd "$(value FILI_AI_WORKDIR)" \
-        --argjson models "$(models | jq -Rsc 'split("\n") | map(select(. != ""))')" \
-        '{v: 1, agent: $agent, model: $model, agent_model: $am, workdir: $wd, agents: ., models: $models}'
+            --arg args "$(shvalue FILI_AI_ARGS)" --argjson models "$(models | jq -Rsc 'split("\n") | map(select(. != ""))')" \
+        '{v: 1, agent: $agent, model: $model, agent_model: $am, workdir: $wd, args: $args, agents: ., models: $models}'
     ;;
 set)
     [ $# -ge 3 ] || die "$(t 'usage: fili-assistant set agent|model|agent-model VALUE')"
@@ -66,6 +80,16 @@ set)
     # A model name is a word: letters, digits and . _ : / -
     case "$val" in *[!A-Za-z0-9._:/-]*) die "$(t 'not a valid value: %s' "$val")" ;; esac
     mkdir -p "$(dirname "$conf")"
+    touch "$conf"
+    if [ "$var" = FILI_AI ]; then
+        # The options of the previous agent are kept in its own variable for when it comes back (older ai.env), and the
+        # new agent gets its own: its variable, else the current options if it knows them all, else its defaults (empty)
+        old="$(value FILI_AI)" cur="$(shvalue FILI_AI_ARGS)"
+        ov="$(ai_args_var "$old")" nv="$(ai_args_var "$val")"
+        if [ -n "$ov" ] && [ -n "$cur" ] && ! has "$ov" && ai_args_fit "$old" "$cur"; then setvar "$ov" "$cur"; fi
+        if [ -n "$nv" ] && has "$nv"; then setvar FILI_AI_ARGS "$(shvalue "$nv")"
+        elif [ -n "$nv" ]; then setvar FILI_AI_ARGS "$(ai_args_pick "$val" "" "$cur")"; fi
+    fi
     if grep -q "^$var=" "$conf" 2> /dev/null; then sed -i "s|^$var=.*|$var='$val'|" "$conf"; else printf "%s='%s'\n" "$var" "$val" >> "$conf"; fi
     # The personal layer wins at the next bootstrap: change it there too when it sets the variable
     root="${FILI_ASSISTANT_ROOT:-$(value FILIGRANE_DIR)}"

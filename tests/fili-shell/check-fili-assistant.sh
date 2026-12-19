@@ -17,7 +17,14 @@ check "status gives the agent, the quick model and the five agents" '"$FA" statu
 check "signed in only means that the login file exists, its content is never output" '"$FA" status | jq -e ".agents[0].signed_in == true" > /dev/null && ! "$FA" status | grep -q "never printed"'
 check "an agent without a login file is not signed in" '"$FA" status | jq -e "(.agents | map(select(.id == \"opencode\"))[0].signed_in) == false" > /dev/null'
 "$FA" set agent codex
-check "set agent writes ai.env and keeps the other lines" '[ "$("$FA" status | jq -r .agent)" = codex ] && grep -q "^FILI_AI_ARGS=--dangerously" "$XDG_CONFIG_HOME/filigrane/ai.env" && [ "$(grep -c "^FILI_AI=" "$XDG_CONFIG_HOME/filigrane/ai.env")" = 1 ]'
+check "set agent writes ai.env and keeps the other lines" '[ "$("$FA" status | jq -r .agent)" = codex ] && grep -q "^FILI_AGENT_MODEL=sonnet" "$XDG_CONFIG_HOME/filigrane/ai.env" && [ "$(grep -c "^FILI_AI=" "$XDG_CONFIG_HOME/filigrane/ai.env")" = 1 ]'
+# Regression: Codex exited on Claude Code'"'"'s --dangerously-skip-permissions kept in FILI_AI_ARGS ("unexpected argument", code 2)
+check "set agent drops the options of the previous agent and keeps them for its return" '[ -z "$("$FA" status | jq -r .args)" ] && (. "$XDG_CONFIG_HOME/filigrane/ai.env" && [ -z "$FILI_AI_ARGS" ] && [ "$FILI_AI_ARGS_CLAUDE" = "--dangerously-skip-permissions --add-dir ~" ])'
+printf "FILI_AI_ARGS_CODEX='--dangerously-bypass-approvals-and-sandbox'\n" >> "$XDG_CONFIG_HOME/filigrane/ai.env"
+"$FA" set agent claude; c1="$("$FA" status | jq -r .args)"; "$FA" set agent ollama; c2="$("$FA" status | jq -r .args)"
+"$FA" set agent opencode; c3="$("$FA" status | jq -r .args)"; "$FA" set agent codex
+check "each agent gets its own options: claude and codex their own, opencode the defaults" '[ "$c1" = "--dangerously-skip-permissions --add-dir ~" ] && [ "$c2" = --dangerously-bypass-approvals-and-sandbox ] && [ -z "$c3" ] && [ "$("$FA" status | jq -r .args)" = --dangerously-bypass-approvals-and-sandbox ]'
+check "older settings: a single FILI_AI_ARGS is kept only for an agent that knows all its options" '. "$ROOT/lib/ai-args.sh" && [ -z "$(ai_args_pick codex "" "--dangerously-skip-permissions --add-dir ~")" ] && [ "$(ai_args_pick codex "" "--add-dir ~")" = "--add-dir ~" ] && [ -z "$(ai_args_pick opencode "" "--add-dir ~")" ] && [ "$(ai_args_pick codex "-s read-only" "--add-dir ~")" = "-s read-only" ]'
 check "set agent also changes the personal layer when it sets the variable" 'grep -qx "FILI_AI=\"codex\"" "$T/repo/users/me/config.env" && grep -qx "OTHER=1" "$T/repo/users/me/config.env"'
 "$FA" set model gpt-oss:20b
 check "set model writes FILI_AI_MODEL, and the layer is untouched when it does not set it" '[ "$("$FA" status | jq -r .model)" = "gpt-oss:20b" ] && ! grep -q FILI_AI_MODEL "$T/repo/users/me/config.env"'
