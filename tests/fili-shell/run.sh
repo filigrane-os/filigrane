@@ -244,6 +244,8 @@ fi
 if want 'fili-lock|bin/lock$|check-fili-lock'; then
 # The lock screen (fili-lock) and ~/.local/bin/lock with its swaylock fallback
 "$ROOT/tests/fili-shell/check-fili-lock.sh" || exit 1
+# The sign grid follows the state while locked (failed read, new screen, suspend), in a headless niri (no window, ~20 s)
+"$ROOT/tests/fili-shell/check-fili-lock-resume.sh" || exit 1
 # For real in a nested niri (opens a window for a few seconds): FILI_LOCK_NESTED=1
 if [ "${FILI_LOCK_NESTED:-0}" = 1 ]; then "$ROOT/tests/fili-shell/check-fili-lock-nested.sh" || exit 1; fi
 fi
