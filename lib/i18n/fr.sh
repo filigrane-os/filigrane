@@ -19,7 +19,8 @@ _t_lookup() {
     'usage: fili-assistant install AGENT') _t_fmt='usage: fili-assistant install AGENT' ;;
     'usage: fili-assistant login AGENT') _t_fmt='usage: fili-assistant login AGENT' ;;
     'nothing to sign in to for %s') _t_fmt='rien à connecter pour %s' ;;
-    'usage: fili-assistant status | set KEY VALUE | install AGENT | login AGENT') _t_fmt='usage: fili-assistant status | set CLÉ VALEUR | install AGENT | login AGENT' ;;
+    'usage: fili-assistant status | set KEY VALUE | set args AGENT OPTIONS | install AGENT | login AGENT') _t_fmt='usage: fili-assistant status | set CLÉ VALEUR | set args AGENT OPTIONS | install AGENT | login AGENT' ;;
+    'usage: fili-assistant set args AGENT OPTIONS') _t_fmt='usage: fili-assistant set args AGENT OPTIONS' ;;
     'usage: fili-region zone-set ZONE') _t_fmt='usage: fili-region zone-set ZONE' ;;
     'not a time zone: %s') _t_fmt='fuseau horaire inconnu: %s' ;;
     'the time zone was not changed') _t_fmt='le fuseau horaire n'\''a pas été changé' ;;

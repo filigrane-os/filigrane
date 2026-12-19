@@ -1299,6 +1299,20 @@ ShellRoot {
                 FiliTheme.ran = [];
                 d.set("model", "");
                 ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-assistant set model ''", "fili-settings assistant: an empty model is quoted", JSON.stringify(FiliTheme.ran));
+                // All the agents, side by side: each one with its state and its own options
+                d.status = { agent: "claude", model: "", agent_model: "", models: [], agents: [
+                    { id: "claude", desc: "Claude Code (Anthropic)", installed: true, signed_in: true, args: "--add-dir ~" },
+                    { id: "codex", desc: "Codex CLI (OpenAI)", installed: false, signed_in: false, args: "" },
+                    { id: "ollama", desc: "Ollama", installed: false, signed_in: true, args: "" },
+                    { id: "none", desc: "No assistant", installed: true, signed_in: true, args: "" }] };
+                ok(t.find(d, "args-claude") && t.find(d, "args-claude").text === "--add-dir ~", "fili-settings assistant: the options of each agent", t.find(d, "args-claude") ? t.find(d, "args-claude").text : "missing");
+                ok(!t.find(d, "args-none") && t.find(d, "row-state-codex").text === "Not installed: downloaded when it first starts", "fili-settings assistant: every agent but none, its state in words", t.find(d, "row-state-codex").text);
+                ok(t.find(d, "row-install-codex").visible && !t.find(d, "row-install-claude").visible, "fili-settings assistant: Install on the row of an agent that is not installed");
+                FiliTheme.ran = [];
+                ok(d.setArgs("codex", "--sandbox read-only") && FiliTheme.ran[0] === FiliTheme.bin + "/fili-assistant set args codex '--sandbox read-only'", "fili-settings assistant: set args of one agent", JSON.stringify(FiliTheme.ran));
+                ok(d.status.agents[2].args === "--sandbox read-only" && d.status.agents[0].args === "--add-dir ~", "fili-settings assistant: codex and ollama share their options, the others keep theirs");
+                FiliTheme.ran = [];
+                ok(!d.setArgs("claude", "$(id)") && !d.setArgs("claude", "a; b") && FiliTheme.ran.length === 0, "fili-settings assistant: options with shell characters are refused", JSON.stringify(FiliTheme.ran));
                 FiliSettings.close();
             },
             // fili-settings region: the choices (the language first), a choice runs fili-region set, the example follows the region

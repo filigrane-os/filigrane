@@ -1,14 +1,16 @@
 #!/bin/sh
-# Settings of the assistant (the "Assistant" page of Settings): which agent answers Lia, with which model, and whether it is
-# installed and signed in. The assistant itself is `fili-ai` (its own repository); this only edits the settings it reads.
+# Settings of the assistant (the "Assistant" page of Settings): the default agent (Mod+Shift+Y, fili-ai prompt), its model,
+# the options of each agent, and whether each one is installed and signed in. All the agents can run at the same time
+# (fili-ai AGENT, fili-ai open): the default one is only the one started when none is named. The assistant itself is `fili-ai` (its own repository); this only edits the settings it reads.
 # Usage:
-# fili-assistant status              JSON: {agent, model, agent_model, workdir, agents: [{id, name, desc, installed, signed_in}], models: [...]}
-# fili-assistant set KEY VALUE       KEY: agent | model | agent-model (VALUE "" = the default of the agent)
+# fili-assistant status              JSON: {agent, model, agent_model, workdir, args, agents: [{id, desc, installed, signed_in, args}], models: [...]}
+# fili-assistant set KEY VALUE       KEY: agent (the default one) | model | agent-model (VALUE "" = the default of the agent)
+# fili-assistant set args AGENT OPTS the options of one agent (FILI_AI_ARGS_<AGENT>; "" = its defaults)
 # fili-assistant install AGENT       install or update an agent, in a terminal (fili-ai install)
 # fili-assistant login AGENT         sign in to an agent, in a terminal (the agent's own login: nothing is read or stored here)
 # Settings are in ~/.config/filigrane/ai.env (FILI_AI, FILI_AI_MODEL, FILI_AGENT_MODEL), written by bootstrap.sh from config.env;
 # a value that the personal layer (users/<login>/config.env) sets is changed there too, so that ./bootstrap.sh keeps the choice.
-# Changing the agent also changes FILI_AI_ARGS to the options of the new agent (FILI_AI_ARGS_<AGENT>, see lib/ai-args.sh):
+# Changing the default agent also changes FILI_AI_ARGS to the options of the new agent (FILI_AI_ARGS_<AGENT>, see lib/ai-args.sh):
 # the options of one agent make another one exit.
 # The credentials of the agents are never opened: "signed in" only means that the agent's login file exists.
 # Messages in English, translated by lib/i18n/<language>.sh (see lib/i18n.sh)
@@ -59,17 +61,51 @@ setvar() {
         && cat "$conf.tmp" > "$conf"
     rm -f "$conf.tmp"
 }
+# Options of an agent: its own variable when ai.env has it, else FILI_AI_ARGS for the default agent (as fili-ai reads them)
+args_of() {
+    _v="$(ai_args_var "$1")"
+    if [ -z "$_v" ]; then :
+    elif has "$_v"; then shvalue "$_v"
+    elif [ "$1" = "$(value FILI_AI)" ]; then shvalue FILI_AI_ARGS; fi
+}
+# layer_set VAR VALUE: the personal layer (users/<login>/config.env) wins at the next bootstrap: change it there too, when
+# it sets VAR (always for the options of an agent: else the older FILI_AI_ARGS of the layer comes back)
+layer_set() {
+    root="${FILI_ASSISTANT_ROOT:-$(value FILIGRANE_DIR)}"
+    layer="$(cat "$root/.user-layer" 2> /dev/null)"
+    env="$root/users/$layer/config.env"
+    [ -n "$layer" ] && [ "$layer" != none ] && [ -w "$env" ] || return 0
+    if grep -q "^$1=" "$env"; then
+        V="$1" L="$1=\"$2\"" awk 'index($0, ENVIRON["V"] "=") == 1 { print ENVIRON["L"]; next } { print }' "$env" > "$env.tmp" && cat "$env.tmp" > "$env"
+        rm -f "$env.tmp"
+    elif [ "${3:-}" = always ]; then printf '%s="%s"\n' "$1" "$2" >> "$env"; fi
+}
 models() { command -v ollama > /dev/null && ollama list 2> /dev/null | awk 'NR > 1 { print $1 }'; }
 
 case "${1:-status}" in
 status)
     for a in $agents; do
-        jq -nc --arg id "$a" --arg d "$(desc "$a")" --argjson i "$(installed "$a")" --argjson s "$(signed_in "$a")" '{id: $id, desc: $d, installed: $i, signed_in: $s}'
+        jq -nc --arg id "$a" --arg d "$(desc "$a")" --argjson i "$(installed "$a")" --argjson s "$(signed_in "$a")" --arg o "$(args_of "$a")" \
+            '{id: $id, desc: $d, installed: $i, signed_in: $s, args: $o}'
     done | jq -sc --arg agent "$(value FILI_AI)" --arg model "$(value FILI_AI_MODEL)" --arg am "$(value FILI_AGENT_MODEL)" --arg wd "$(value FILI_AI_WORKDIR)" \
             --arg args "$(shvalue FILI_AI_ARGS)" --argjson models "$(models | jq -Rsc 'split("\n") | map(select(. != ""))')" \
         '{v: 1, agent: $agent, model: $model, agent_model: $am, workdir: $wd, args: $args, agents: ., models: $models}'
     ;;
 set)
+    if [ "${2:-}" = args ]; then
+        [ $# -ge 4 ] || die "$(t 'usage: fili-assistant set args AGENT OPTIONS')"
+        var="$(ai_args_var "$3")"
+        [ -n "$var" ] || die "$(t 'unknown agent: %s' "$3")"
+        # fili-ai reads the options as shell words: no quotes, substitutions or separators, only plain options
+        case "$4" in *[!A-Za-z0-9\ ._:/=~,@+-]*) die "$(t 'not a valid value: %s' "$4")" ;; esac
+        mkdir -p "$(dirname "$conf")"
+        touch "$conf"
+        setvar "$var" "$4"
+        # FILI_AI_ARGS holds the options of the default agent (codex and ollama share theirs)
+        [ "$(ai_args_var "$(value FILI_AI)")" != "$var" ] || setvar FILI_AI_ARGS "$4"
+        layer_set "$var" "$4" always
+        exit 0
+    fi
     [ $# -ge 3 ] || die "$(t 'usage: fili-assistant set agent|model|agent-model VALUE')"
     key="$2"; val="$3"
     case "$key" in
@@ -92,13 +128,7 @@ set)
         elif [ -n "$nv" ]; then setvar FILI_AI_ARGS "$(ai_args_pick "$val" "" "$cur")"; fi
     fi
     if grep -q "^$var=" "$conf" 2> /dev/null; then sed -i "s|^$var=.*|$var='$val'|" "$conf"; else printf "%s='%s'\n" "$var" "$val" >> "$conf"; fi
-    # The personal layer wins at the next bootstrap: change it there too when it sets the variable
-    root="${FILI_ASSISTANT_ROOT:-$(value FILIGRANE_DIR)}"
-    layer="$(cat "$root/.user-layer" 2> /dev/null)"
-    env="$root/users/$layer/config.env"
-    if [ -n "$layer" ] && [ "$layer" != none ] && [ -w "$env" ] && grep -q "^$var=" "$env"; then
-        sed -i "s|^$var=.*|$var=\"$val\"|" "$env"
-    fi
+    layer_set "$var" "$val"
     # The agent was changed: the sessions of the drawer start the new one (the daemon reads ai.env when a session starts)
     ;;
 install)
@@ -114,5 +144,5 @@ login)
     *) die "$(t 'nothing to sign in to for %s' "$2")" ;;
     esac
     exec "${0%/*}/fili-terminal" -T "$2" -e sh -c "$cmd" ;;
-*) die "$(t 'usage: fili-assistant status | set KEY VALUE | install AGENT | login AGENT')" ;;
+*) die "$(t 'usage: fili-assistant status | set KEY VALUE | set args AGENT OPTIONS | install AGENT | login AGENT')" ;;
 esac

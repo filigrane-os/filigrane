@@ -145,7 +145,7 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 
 ## The AI
 
-Optional, and off until you choose an agent: `fili-ai use claude`, or `codex`, `opencode`, `ollama` for local models. Lia is one client of the applications among others, and the desktop is complete without it. With an agent:
+Optional, and off until you choose an agent: `fili-ai claude`, or `codex`, `opencode`, `ollama` for local models, side by side if you like; `fili-ai use <agent>` picks the default one. Lia is one client of the applications among others, and the desktop is complete without it. With an agent:
 
 - **`Mod+Y`** opens **Lia**, a chat drawer whose sessions are kept while it is hidden; `Mod+Ctrl+Y` asks about the application you are in; `Mod+Shift+Y` starts the agent in a terminal. Answers are shown as markdown, and Lia can ask structured questions.
 - **It knows the machine.** The rules of this repository (xbps, runit, layers, resource budget) are its working instructions, and it asks before anything weighty (updates, services, system files).
