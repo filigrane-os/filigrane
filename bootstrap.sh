@@ -747,7 +747,7 @@ link_tree() { # link_tree DOSSIER : DOSSIER/home -> ~, DOSSIER/config -> ~/.conf
     fi
 }
 
-# Only the fili-shell: QML files and bar-*/fili-* scripts of each layer (the last one replaces), then reload
+# Only the fili-shell: QML files (and fili-force-quit) and bar-*/fili-* scripts of each layer (the last one replaces), then reload
 setup_fili_shell() {
     local dir f
     log 'fili-shell (symlinks to %s)' "$ROOT"
@@ -755,7 +755,7 @@ setup_fili_shell() {
         [ -d "$dir/dotfiles" ] || continue
         while IFS= read -r -d '' f; do
             link_one "$f" "$TARGET_HOME/.config/${f#"$dir/dotfiles/config/"}"
-        done < <(find "$dir/dotfiles/config/quickshell" -type f -print0 2>/dev/null)
+        done < <(find "$dir/dotfiles/config/quickshell" "$dir/dotfiles/config/fili-force-quit" -type f -print0 2>/dev/null)
         while IFS= read -r -d '' f; do
             link_one "$f" "$TARGET_HOME/.local/bin/${f##*/}"
         done < <(find "$dir/dotfiles/home/.local/bin" -type f \( -name 'bar-*' -o -name 'fili-*' \) -print0 2>/dev/null)

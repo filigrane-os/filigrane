@@ -1,0 +1,25 @@
+#!/bin/sh
+# Opens or closes the "Force Quit Applications" window (Mod+Alt+Escape, like Cmd+Option+Esc on the Mac).
+# Usage: fili-force-quit
+# The window is its own short-lived Quickshell instance (~/.config/fili-force-quit), not part of the fili-shell: when
+# the fili-shell or an application freezes the desktop it still opens (niri runs the shortcut even under a keyboard
+# inhibitor, and lists the windows itself). It starts at a high priority: CPU nice -10 when the user may raise it
+# (RLIMIT_NICE, granted to the _pipewire group by Void's pipewire package; otherwise it stays at 0) and the highest
+# best-effort I/O priority. The OOM score cannot be lowered without root: it is left alone.
+run="${XDG_RUNTIME_DIR:-/tmp}"
+pidf="$run/fili-force-quit.pid"
+conf="$HOME/.config/fili-force-quit"
+
+# Open: a second press closes it (the pid is checked to be ours: a stale file may name another process)
+if [ -f "$pidf" ]; then
+    pid=$(cat "$pidf" 2>/dev/null)
+    if [ -n "$pid" ] && { tr "\0" " " < "/proc/$pid/cmdline"; } 2>/dev/null | grep -qF -- "-p $conf"; then
+        kill "$pid" 2>/dev/null
+        rm -f "$pidf"
+        exit 0
+    fi
+    rm -f "$pidf"
+fi
+command -v quickshell >/dev/null || { echo "fili-force-quit: quickshell not found" >&2; exit 1; }
+[ -f "$conf/shell.qml" ] || { echo "fili-force-quit: $conf/shell.qml not found" >&2; exit 1; }
+setsid -f sh -c 'echo $$ > "$1"; exec nice -n -10 ionice -c2 -n0 quickshell -p "$2" >/dev/null 2>&1' _ "$pidf" "$conf" 2>/dev/null
