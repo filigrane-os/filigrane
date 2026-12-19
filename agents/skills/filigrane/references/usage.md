@@ -25,7 +25,7 @@ Paths are relative to `$FILIGRANE_DIR`. `<layer>` is `users/<login>/` from `.use
 | `TIMEZONE`, `LOCALE`, `LOCALES` | time zone, system language, glibc locales generated for `fili-lang` (switch the session language live: `fili-lang set fr\|en\|system`) |
 | `AUTOLOGIN` | `1`/`0`/`auto` (auto = VM only) |
 | `USER_GROUPS` | groups added to the user |
-| `FILI_AI`, `FILI_AI_MODEL`, `FILI_AI_WORKDIR`, `FILI_AI_ARGS` | AI agent (below) |
+| `FILI_AI`, `FILI_AI_MODEL`, `FILI_AI_WORKDIR`, `FILI_AI_ARGS_<AGENT>` (per agent) | AI agent (below) |
 
 Desktop: niri `<layer>/dotfiles/config/niri/local.kdl` (included last), bar/notifications/menu (Quickshell), menu entries `~/.config/menu/entries`: `references/niri.md`.
 

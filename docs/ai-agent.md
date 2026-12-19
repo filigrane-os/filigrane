@@ -12,7 +12,7 @@ With Claude Code, `Mod+Y` shows or hides a chat drawer on the right edge of the 
 
 **Menu.** While the drawer has the keyboard focus, the bar shows its menu (Chat, Session, View): new / list / rename (`F2`) / stop / archive a session (it stays in *All sessions*, the list button at the bottom of the tabs, and can be restored), allow or deny a permission, remove the context note, and the presentation. **View** chooses how the drawer sits on screen: *Dock Beside Windows* (default: it keeps its place at the right of the screen and the windows shrink to its left) or *Float Above Windows* (over the windows without moving them), and its width (narrow 360, medium 440, wide 560). The choice is remembered (`~/.local/state/filigrane/chat-view`); defaults go in `~/.config/filigrane/fili-ai.toml` (`mode = "dock"`, `width = 440`, `follow = "app"`; delete `chat-view` to go back to the file), opened by *Settings…*. The same commands exist as `fili-shell ai ACTION` (`new`, `sessions`, `rename`, `stop`, `float`, `dock`...).
 
-Clicking the AI icon in the bar shows or hides the drawer too (middle click goes to a terminal session, right click chooses the agent). The icon shows `ASK` (blinking) when the agent waits for a permission and `DONE` when an answer was finished while the drawer was hidden. When the agent needs a permission it would ask for in a terminal, a card with Allow / Deny appears in the thread (`Ctrl+Return` allows, `Ctrl+Backspace` denies); with `--dangerously-skip-permissions` in `FILI_AI_ARGS` nothing is asked, except what the `guard-destructive` hook flags. `Mod+Y` also notes the active application: a context chip above the input (click × to drop it) is joined to your next message.
+Clicking the AI icon in the bar shows or hides the drawer too (middle click goes to a terminal session, right click chooses the agent). The icon shows `ASK` (blinking) when the agent waits for a permission and `DONE` when an answer was finished while the drawer was hidden. When the agent needs a permission it would ask for in a terminal, a card with Allow / Deny appears in the thread (`Ctrl+Return` allows, `Ctrl+Backspace` denies); with `--dangerously-skip-permissions` in `FILI_AI_ARGS_CLAUDE` nothing is asked, except what the `guard-destructive` hook flags. `Mod+Y` also notes the active application: a context chip above the input (click × to drop it) is joined to your next message.
 
 ## Starting it in a terminal
 
@@ -48,10 +48,11 @@ Binaries live in `~/.local/opt/<agent>-<version>` and are linked in `~/.local/bi
 FILI_AI="${FILI_AI:-codex}"
 FILI_AI_MODEL="${FILI_AI_MODEL:-}"
 FILI_AI_WORKDIR="${FILI_AI_WORKDIR:-Projects/filigrane}"
-FILI_AI_ARGS="${FILI_AI_ARGS:-}"
+FILI_AI_ARGS_CLAUDE="${FILI_AI_ARGS_CLAUDE:-}"
+FILI_AI_ARGS_CODEX="${FILI_AI_ARGS_CODEX:-}"
 ```
 
-`FILI_AI_ARGS` replaces the agent's default options (permissions, sandbox). Leave it empty unless you know what you want.
+`FILI_AI_ARGS_<AGENT>` replaces that agent's default options (permissions, sandbox); ollama runs the Codex CLI and uses `FILI_AI_ARGS_CODEX`. Leave them empty unless you know what you want: no approvals at all is `--dangerously-skip-permissions` for Claude Code and `--dangerously-bypass-approvals-and-sandbox` for Codex. Options are never shared: switching agent (Settings > Assistant, `fili-assistant set agent`) puts the new agent's options in `FILI_AI_ARGS` of `ai.env`. An older single `FILI_AI_ARGS` is used only for the agents that know all its options.
 
 ## Signing in
 
