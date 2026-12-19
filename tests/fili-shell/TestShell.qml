@@ -921,8 +921,7 @@ ShellRoot {
                 d.enabling = "";
                 FiliSettings.close();
             },
-            // The workspaces module is off by default (the strip of the taskbar replaces it): the tests of the module turn it on
-            () => { BarLayout.parsed = FiliTheme.parseToml('[modules.workspaces]\nenabled = true\n'); },
+            // The workspaces module is on by default: its numbers are always in sight
             wait(() => {}, () => BarLayout.left.indexOf("workspaces") >= 0, 5000),
             // fili-settings workspaces: numbering across the displays (left to right), open workspaces, applications
             () => {
@@ -1024,6 +1023,8 @@ ShellRoot {
                 ok(FiliTheme.ran[0] === "niri msg action focus-monitor '" + so + "' && niri msg action focus-workspace 1", "workspaces: click -> focus the display of the bar, then its workspace", JSON.stringify(FiliTheme.ran));
                 Niri.workspaces = [{ id: 94, idx: 1, output: so, is_active: true }, { id: 95, idx: 2, output: so, is_active: false }];
                 ok(t.find(wm, "ws-94").text === "1" && t.find(wm, "ws-95").text === "2", "workspaces: without numbering -> index of the display, empty one shown");
+                Niri.workspaces = [{ id: 94, idx: 1, output: so, is_active: true }, { id: 96, idx: 2, name: "minimized", output: so, is_active: false }];
+                ok(t.find(wm, "ws-94") !== null && t.find(wm, "ws-96") === null, "workspaces: the workspace of minimized windows is never shown");
                 // One screen: the empty workspaces that are not shown go, the pinned ones too
                 const one = (id, idx, name, active) => ({ id: id, idx: idx, name: name, output: so, is_active: active });
                 const sent = (kind, id) => FiliTheme.ran.some(r => r.indexOf(kind) >= 0 && r.indexOf('"Id":' + id + "}") >= 0);
@@ -2439,9 +2440,9 @@ ShellRoot {
             () => {
                 const p = FiliTheme.parseToml('[modules]\nleft = ["logo",\n    "workspaces", # comment\n]\nright = ["power", "clock"]\n');
                 ok(JSON.stringify(p.modules.left) === '["logo","workspaces"]' && JSON.stringify(p.modules.right) === '["power","clock"]', "FiliTheme.parseToml: array over several lines", JSON.stringify(p));
-                ok(BarLayout.ready && BarLayout.left.join() === "logo,appmenu" && BarLayout.right.indexOf("clock") > 0, "BarLayout: without a file, default modules (manifests)", BarLayout.left.join());
+                ok(BarLayout.ready && BarLayout.left.join() === "logo,workspaces,appmenu" && BarLayout.right.indexOf("clock") > 0, "BarLayout: without a file, default modules (manifests)", BarLayout.left.join());
                 BarLayout.parsed = FiliTheme.parseToml('[modules.clock]\nside = "left"\norder = 5\n[modules.power]\nenabled = false\n');
-                ok(BarLayout.left.join() === "clock,logo,appmenu", "BarLayout: [modules.<name>] changes side and order", BarLayout.left.join());
+                ok(BarLayout.left.join() === "clock,logo,workspaces,appmenu", "BarLayout: [modules.<name>] changes side and order", BarLayout.left.join());
                 ok(BarLayout.right.indexOf("clock") < 0 && BarLayout.right.indexOf("power") < 0, "BarLayout: enabled = false removes the module", BarLayout.right.join());
                 BarLayout.parsed = ({});
                 BarLayout.parsed = FiliTheme.parseToml('[modules]\nright = ["my-thing", "..."]\n');
