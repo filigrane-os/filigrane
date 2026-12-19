@@ -1,0 +1,47 @@
+#!/bin/sh
+# Power mode of the processor (the power panel of the fili-bar): power-saver, balanced or performance. Usage:
+# fili-power-profile [get]     the current mode, empty when the machine offers none
+# fili-power-profile status    JSON {v, available, profile, kept, profiles}: kept = chosen by hand (until the next boot),
+#                              else the mode follows the source (power-saver on battery, balanced on mains)
+# fili-power-profile set MODE  power-saver | balanced | performance: through polkit (pkexec /usr/local/bin/fili-power-apply,
+#                              allowed without a password to the active session, installed by bootstrap.sh)
+# The mode is the energy preference of the CPU driver (intel_pstate / amd-pstate EPP), else the ACPI platform profile.
+set -u
+sys="${FILI_POWER_SYSFS:-/sys}"
+state="${FILI_POWER_STATE:-/run/filigrane/power-profile}"
+apply="${FILI_POWER_APPLY:-pkexec /usr/local/bin/fili-power-apply}"
+die() { printf 'fili-power-profile: %s\n' "$*" >&2; exit 1; }
+
+current() {
+    epp="$(cat "$sys"/devices/system/cpu/cpu0/cpufreq/energy_performance_preference 2> /dev/null)"
+    case "$epp" in
+    power | balance_power) echo power-saver; return ;;
+    balance_performance | default) echo balanced; return ;;
+    performance) echo performance; return ;;
+    esac
+    case "$(cat "$sys/firmware/acpi/platform_profile" 2> /dev/null)" in
+    low-power | quiet | cool) echo power-saver ;;
+    balanced) echo balanced ;;
+    performance | balanced-performance) echo performance ;;
+    esac
+}
+
+case "${1:-get}" in
+get) current ;;
+status)
+    p="$(current)"
+    if [ -s "$state" ]; then kept=true; else kept=false; fi
+    if [ -n "$p" ]; then av=true; else av=false; fi
+    printf '{"v":1,"available":%s,"profile":"%s","kept":%s,"profiles":["power-saver","balanced","performance"]}\n' "$av" "$p" "$kept"
+    ;;
+set)
+    case "${2:-}" in
+    power-saver | balanced | performance) ;;
+    *) die "usage: fili-power-profile set power-saver|balanced|performance" ;;
+    esac
+    [ -n "$(current)" ] || die "this machine offers no power mode"
+    # shellcheck disable=SC2086
+    $apply "$2"
+    ;;
+*) die "usage: fili-power-profile [get] | status | set power-saver|balanced|performance" ;;
+esac

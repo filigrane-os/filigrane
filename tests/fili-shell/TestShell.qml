@@ -1915,6 +1915,15 @@ ShellRoot {
                 FiliPanel.view = "power";
                 FiliPanel.loaded.firmwareSetup = true;
                 ok(t.findAll(FiliPanel.loaded, "system").some(b => b.modelData[2] === "Reboot"), "fili-panel power: Reboot again without Option");
+                // Power mode: three choices, hidden when the machine offers none; a choice runs fili-power-profile set
+                const pm = t.find(FiliPanel.loaded, "power-mode");
+                FiliPanel.loaded.powerProfile = "";
+                ok(pm && !pm.visible, "fili-panel power: no power mode section when the machine offers none");
+                FiliPanel.loaded.powerProfile = "balanced";
+                ok(pm.visible && pm.model.map(m => m.value).join() === "power-saver,balanced,performance" && pm.current === "balanced", "fili-panel power: power-saver, balanced, performance, current one marked", pm.current);
+                FiliTheme.ran = [];
+                pm.pick(2);
+                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-power-profile set performance" && pm.current === "performance", "fili-panel power: a power mode is applied at once", JSON.stringify(FiliTheme.ran));
                 FiliPanel.close();
             },
             // Captive portal (captive-portal check writes $XDG_RUNTIME_DIR/captive-portal): network icon turns to a warning,

@@ -1,0 +1,68 @@
+#!/bin/sh
+# Root helper: power mode of the processor (fili-panel power, `fili-power-profile`). Void has no power-profiles-daemon:
+# this writes the energy preference of the CPU driver (energy_performance_preference of intel_pstate / amd-pstate) and the
+# ACPI platform profile when the firmware has one. Called through pkexec by fili-power-profile (polkit action
+# org.filigrane.power.profile, allowed without a password to the active session) and by udev at boot and at each change of
+# power source (system/udev/90-power-profile.rules).
+# fili-power-apply power-saver|balanced|performance   that mode, kept until the next boot (/run/filigrane/power-profile)
+# fili-power-apply auto                                the mode kept, else the one of the source: power-saver on battery,
+#                                                      balanced on mains
+# The package power limits of the hardware layer (hardware/mac-t2: 25 W / 30 W) stay as they are: performance only lets
+# the processor reach them sooner.
+set -eu
+PATH=/usr/bin:/bin
+sys=/sys state=/run/filigrane/power-profile
+# The tests run it as a user on a fake tree (pkexec clears the environment anyway)
+if [ "$(id -u)" != 0 ]; then sys="${FILI_POWER_SYSFS:-/sys}" state="${FILI_POWER_STATE:-$state}"; fi
+p="${1:-}"
+case "$p" in
+power-saver | balanced | performance)
+    mkdir -p "${state%/*}"
+    echo "$p" > "$state"
+    ;;
+auto)
+    p="$(cat "$state" 2> /dev/null || true)"
+    case "$p" in
+    power-saver | balanced | performance) ;;
+    *)
+        # On battery: a mains supply is there and none is online (a desktop without any is on mains)
+        mains=0 online=0
+        for s in "$sys"/class/power_supply/*; do
+            [ "$(cat "$s/type" 2> /dev/null)" = Mains ] || continue
+            mains=1
+            [ "$(cat "$s/online" 2> /dev/null)" = 1 ] && online=1
+        done
+        if [ "$mains" = 1 ] && [ "$online" = 0 ]; then p=power-saver; else p=balanced; fi
+        ;;
+    esac
+    ;;
+*)
+    echo "usage: fili-power-apply power-saver|balanced|performance|auto" >&2
+    exit 1
+    ;;
+esac
+# first_of "CHOICES" CANDIDATE...: the first candidate the device offers
+first_of() {
+    c=" $1 "
+    shift
+    for x in "$@"; do case "$c" in *" $x "*) echo "$x"; return 0 ;; esac; done
+    return 1
+}
+case "$p" in
+power-saver) epp="balance_power power" pp="low-power quiet cool" ;;
+balanced) epp="balance_performance default" pp="balanced" ;;
+performance) epp="performance" pp="performance balanced-performance" ;;
+esac
+for d in "$sys"/devices/system/cpu/cpu[0-9]*/cpufreq; do
+    [ -w "$d/energy_performance_preference" ] || continue
+    # shellcheck disable=SC2086
+    v="$(first_of "$(cat "$d/energy_performance_available_preferences" 2> /dev/null)" $epp)" || continue
+    # Refused under the performance governor (the preference is then fixed): nothing to do
+    echo "$v" > "$d/energy_performance_preference" 2> /dev/null || true
+done
+f="$sys/firmware/acpi/platform_profile"
+if [ -w "$f" ]; then
+    # shellcheck disable=SC2086
+    v="$(first_of "$(cat "${f}_choices" 2> /dev/null)" $pp)" && { echo "$v" > "$f" 2> /dev/null || true; }
+fi
+exit 0

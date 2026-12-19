@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Power mode of the processor (power panel of the fili-bar, `fili-power-profile`): changed without a password by the
+     active session, as power-profiles-daemon allows elsewhere; the helper only accepts the three modes. -->
+<policyconfig>
+  <vendor>Filigrane</vendor>
+  <vendor_url>https://github.com/filigrane-os</vendor_url>
+  <action id="org.filigrane.power.profile">
+    <description>Change the power mode</description>
+    <description xml:lang="fr">Changer le mode d’énergie</description>
+    <message>Authentication is required to change the power mode</message>
+    <message xml:lang="fr">Une authentification est nécessaire pour changer le mode d’énergie</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/fili-power-apply</annotate>
+  </action>
+</policyconfig>

@@ -221,6 +221,10 @@ if want 'fili-assistant|SettingsAssistant|lib/ai-args'; then
 # The fili-assistant command (agent, model, sign-in state; the login files are never opened)
 "$ROOT/tests/fili-shell/check-fili-assistant.sh" || exit 1
 fi
+if want 'fili-power-profile|fili-power-apply|power-profile.rules'; then
+# Power mode of the processor: fili-power-profile and its root helper on a fake sysfs tree
+"$ROOT/tests/fili-shell/check-fili-power-profile.sh" || exit 1
+fi
 if want 'fili-region|fili-lang|SettingsRegion|FiliI18n'; then
 # The fili-region command and what fili-lang writes for the applications (language and region formats)
 "$ROOT/tests/fili-shell/check-fili-region.sh" || exit 1

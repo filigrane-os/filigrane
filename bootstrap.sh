@@ -343,6 +343,11 @@ setup_system_files() {
     $SUDO install -Dm755 "$ROOT/system/time/fili-time-zone" /usr/local/bin/fili-time-zone
     $SUDO install -Dm755 "$ROOT/system/time/fili-time-apply" /usr/local/bin/fili-time-apply
     $SUDO install -Dm644 "$ROOT/system/polkit/org.filigrane.time.policy" /usr/share/polkit-1/actions/org.filigrane.time.policy
+    # Power mode of the processor (power panel, fili-power-profile): without a password for the active session, and by
+    # source at boot and at each mains change (udev)
+    $SUDO install -Dm755 "$ROOT/system/power/fili-power-apply" /usr/local/bin/fili-power-apply
+    $SUDO install -Dm644 "$ROOT/system/polkit/org.filigrane.power.policy" /usr/share/polkit-1/actions/org.filigrane.power.policy
+    $SUDO install -Dm644 "$ROOT/system/udev/90-power-profile.rules" /etc/udev/rules.d/90-power-profile.rules
     for svc in iptables ip6tables; do
         $SUDO ln -sfn "/etc/sv/$svc" "/etc/runit/runsvdir/default/$svc"
     done
