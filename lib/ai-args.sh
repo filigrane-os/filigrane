@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # Options of the AI agents (FILI_AI_ARGS): each agent has its own (FILI_AI_ARGS_CLAUDE, FILI_AI_ARGS_CODEX,
 # FILI_AI_ARGS_OPENCODE; ollama runs the Codex CLI and uses FILI_AI_ARGS_CODEX). FILI_AI_ARGS in ai.env holds the options
 # of the active agent, the ones fili-ai and its daemon pass. Switching agent must never keep the options of another one:

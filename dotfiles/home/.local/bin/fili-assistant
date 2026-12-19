@@ -49,6 +49,7 @@ signed_in() {
 }
 value() { sed -n "s/^$1=//p" "$conf" 2> /dev/null | tail -1 | sed "s/^'//; s/'$//"; }
 # A value with shell quoting (options are written by bootstrap.sh with printf %q): read as the shell reads it
+# shellcheck source=/dev/null
 shvalue() { (. "$conf" > /dev/null 2>&1; eval "printf '%s' \"\${$1-}\""); }
 has() { grep -q "^$1=" "$conf" 2> /dev/null; }
 # setvar VAR VALUE: one line VAR='VALUE' in ai.env, the other lines kept
