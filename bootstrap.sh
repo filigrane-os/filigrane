@@ -846,6 +846,20 @@ setup_dotfiles() {
     if declare -F layer_dotfiles >/dev/null; then layer_dotfiles; fi
 }
 
+# A program installed by hand under /usr/local/bin (`sudo make install` of an app in development) comes before the
+# packaged one in PATH: the system keeps running the old version. Listed after each run, removed only by the user.
+warn_usr_local_shadows() {
+    local f b found="" lb="${FILI_LOCAL_BIN:-/usr/local/bin}" sb="${FILI_SYSTEM_BIN:-/usr/bin}"
+    for f in "$lb"/fili-* "$lb"/arrivage "$lb"/casier; do
+        [ -e "$f" ] || continue
+        b="${f##*/}"
+        [ -e "$sb/$b" ] && [ -n "$(xbps-query -o "$sb/$b" 2>/dev/null)" ] && found="$found $f"
+    done
+    [ -n "$found" ] || return 0
+    warn 'Old copies under /usr/local/bin hide the packaged programs:%s' "$found"
+    note 'Remove them (with their files under /usr/local/share and /usr/local/libexec): sudo rm%s' "$found"
+}
+
 # Optional functions of the personal layer: layer_system (root rights, after the distribution)
 # and layer_dotfiles (after the links). They have log, warn, read_list, install_list, run_as_user, $SUDO...
 if [ -n "$LAYER_DIR" ] && [ -f "$LAYER_DIR/layer.sh" ]; then
@@ -862,4 +876,5 @@ if [ "$PLAN" -eq 1 ]; then print_plan; exit; fi
 [ "$DO_SYSTEM" -eq 1 ] && [ "$IMAGE" != 1 ] && setup_ai
 [ "$DO_SYSTEM" -eq 1 ] && [ "$IMAGE" != 1 ] && setup_restricted
 if [ "$DO_SYSTEM" -eq 1 ] && declare -F layer_system >/dev/null; then layer_system; fi
+[ "$PLAN" -eq 1 ] || warn_usr_local_shadows
 log 'Done'

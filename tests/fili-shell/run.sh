@@ -344,6 +344,10 @@ fi
 if want 'FiliNotification|check-notification-buttons'; then
 python3 -I "$ROOT/tests/fili-shell/check-notification-buttons.py" "$ROOT" || exit 1
 fi
+if want 'bootstrap.sh|check-usr-local-shadow'; then
+# bootstrap.sh reports old copies under /usr/local/bin that hide the packaged programs
+sh "$ROOT/tests/fili-shell/check-usr-local-shadow.sh" || exit 1
+fi
 if want 'bin/bar-toggle|check-idle-auto-update'; then
 # swayidle gives Arrivage its idle tick for the automatic updates
 sh "$ROOT/tests/fili-shell/check-idle-auto-update.sh" || exit 1
