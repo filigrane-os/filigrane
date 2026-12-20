@@ -56,7 +56,8 @@ Extra niri settings go in `users/<login>/dotfiles/config/niri/local.kdl`: the ma
 | `FILI_AI_MODEL` | empty | Agent model (empty = the agent's default) |
 | `FILI_AGENT_MODEL` | `sonnet` | Model of the agent for the requests scoped to an application ("Ask the assistant", short and fast); `default` = `FILI_AI_MODEL` |
 | `FILI_AI_WORKDIR` | `work` | Agent working directory, relative to your home |
-| `FILI_AI_ARGS` | empty | Agent options replacing the defaults (permissions, sandbox) |
+| `FILI_AI_ARGS_CLAUDE`, `FILI_AI_ARGS_CODEX`, `FILI_AI_ARGS_OPENCODE` | empty | Options of each agent replacing its defaults (permissions, sandbox); ollama uses the Codex ones |
+| `FILI_AI_ARGS` | empty | Older single setting: used only for the agents that know all its options |
 
 Example `users/<login>/config.env`:
 

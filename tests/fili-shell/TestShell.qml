@@ -921,8 +921,7 @@ ShellRoot {
                 d.enabling = "";
                 FiliSettings.close();
             },
-            // The workspaces module is off by default (the strip of the taskbar replaces it): the tests of the module turn it on
-            () => { BarLayout.parsed = FiliTheme.parseToml('[modules.workspaces]\nenabled = true\n'); },
+            // The workspaces module is on by default: its numbers are always in sight
             wait(() => {}, () => BarLayout.left.indexOf("workspaces") >= 0, 5000),
             // fili-settings workspaces: numbering across the displays (left to right), open workspaces, applications
             () => {
@@ -1024,6 +1023,8 @@ ShellRoot {
                 ok(FiliTheme.ran[0] === "niri msg action focus-monitor '" + so + "' && niri msg action focus-workspace 1", "workspaces: click -> focus the display of the bar, then its workspace", JSON.stringify(FiliTheme.ran));
                 Niri.workspaces = [{ id: 94, idx: 1, output: so, is_active: true }, { id: 95, idx: 2, output: so, is_active: false }];
                 ok(t.find(wm, "ws-94").text === "1" && t.find(wm, "ws-95").text === "2", "workspaces: without numbering -> index of the display, empty one shown");
+                Niri.workspaces = [{ id: 94, idx: 1, output: so, is_active: true }, { id: 96, idx: 2, name: "minimized", output: so, is_active: false }];
+                ok(t.find(wm, "ws-94") !== null && t.find(wm, "ws-96") === null, "workspaces: the workspace of minimized windows is never shown");
                 // One screen: the empty workspaces that are not shown go, the pinned ones too
                 const one = (id, idx, name, active) => ({ id: id, idx: idx, name: name, output: so, is_active: active });
                 const sent = (kind, id) => FiliTheme.ran.some(r => r.indexOf(kind) >= 0 && r.indexOf('"Id":' + id + "}") >= 0);
@@ -1298,6 +1299,20 @@ ShellRoot {
                 FiliTheme.ran = [];
                 d.set("model", "");
                 ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-assistant set model ''", "fili-settings assistant: an empty model is quoted", JSON.stringify(FiliTheme.ran));
+                // All the agents, side by side: each one with its state and its own options
+                d.status = { agent: "claude", model: "", agent_model: "", models: [], agents: [
+                    { id: "claude", desc: "Claude Code (Anthropic)", installed: true, signed_in: true, args: "--add-dir ~" },
+                    { id: "codex", desc: "Codex CLI (OpenAI)", installed: false, signed_in: false, args: "" },
+                    { id: "ollama", desc: "Ollama", installed: false, signed_in: true, args: "" },
+                    { id: "none", desc: "No assistant", installed: true, signed_in: true, args: "" }] };
+                ok(t.find(d, "args-claude") && t.find(d, "args-claude").text === "--add-dir ~", "fili-settings assistant: the options of each agent", t.find(d, "args-claude") ? t.find(d, "args-claude").text : "missing");
+                ok(!t.find(d, "args-none") && t.find(d, "row-state-codex").text === "Not installed: downloaded when it first starts", "fili-settings assistant: every agent but none, its state in words", t.find(d, "row-state-codex").text);
+                ok(t.find(d, "row-install-codex").visible && !t.find(d, "row-install-claude").visible, "fili-settings assistant: Install on the row of an agent that is not installed");
+                FiliTheme.ran = [];
+                ok(d.setArgs("codex", "--sandbox read-only") && FiliTheme.ran[0] === FiliTheme.bin + "/fili-assistant set args codex '--sandbox read-only'", "fili-settings assistant: set args of one agent", JSON.stringify(FiliTheme.ran));
+                ok(d.status.agents[2].args === "--sandbox read-only" && d.status.agents[0].args === "--add-dir ~", "fili-settings assistant: codex and ollama share their options, the others keep theirs");
+                FiliTheme.ran = [];
+                ok(!d.setArgs("claude", "$(id)") && !d.setArgs("claude", "a; b") && FiliTheme.ran.length === 0, "fili-settings assistant: options with shell characters are refused", JSON.stringify(FiliTheme.ran));
                 FiliSettings.close();
             },
             // fili-settings region: the choices (the language first), a choice runs fili-region set, the example follows the region
@@ -1914,6 +1929,15 @@ ShellRoot {
                 FiliPanel.view = "power";
                 FiliPanel.loaded.firmwareSetup = true;
                 ok(t.findAll(FiliPanel.loaded, "system").some(b => b.modelData[2] === "Reboot"), "fili-panel power: Reboot again without Option");
+                // Power mode: three choices, hidden when the machine offers none; a choice runs fili-power-profile set
+                const pm = t.find(FiliPanel.loaded, "power-mode");
+                FiliPanel.loaded.powerProfile = "";
+                ok(pm && !pm.visible, "fili-panel power: no power mode section when the machine offers none");
+                FiliPanel.loaded.powerProfile = "balanced";
+                ok(pm.visible && pm.model.map(m => m.value).join() === "power-saver,balanced,performance" && pm.current === "balanced", "fili-panel power: power-saver, balanced, performance, current one marked", pm.current);
+                FiliTheme.ran = [];
+                pm.pick(2);
+                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-power-profile set performance" && pm.current === "performance", "fili-panel power: a power mode is applied at once", JSON.stringify(FiliTheme.ran));
                 FiliPanel.close();
             },
             // Captive portal (captive-portal check writes $XDG_RUNTIME_DIR/captive-portal): network icon turns to a warning,
@@ -2439,9 +2463,9 @@ ShellRoot {
             () => {
                 const p = FiliTheme.parseToml('[modules]\nleft = ["logo",\n    "workspaces", # comment\n]\nright = ["power", "clock"]\n');
                 ok(JSON.stringify(p.modules.left) === '["logo","workspaces"]' && JSON.stringify(p.modules.right) === '["power","clock"]', "FiliTheme.parseToml: array over several lines", JSON.stringify(p));
-                ok(BarLayout.ready && BarLayout.left.join() === "logo,appmenu" && BarLayout.right.indexOf("clock") > 0, "BarLayout: without a file, default modules (manifests)", BarLayout.left.join());
+                ok(BarLayout.ready && BarLayout.left.join() === "logo,workspaces,appmenu" && BarLayout.right.indexOf("clock") > 0, "BarLayout: without a file, default modules (manifests)", BarLayout.left.join());
                 BarLayout.parsed = FiliTheme.parseToml('[modules.clock]\nside = "left"\norder = 5\n[modules.power]\nenabled = false\n');
-                ok(BarLayout.left.join() === "clock,logo,appmenu", "BarLayout: [modules.<name>] changes side and order", BarLayout.left.join());
+                ok(BarLayout.left.join() === "clock,logo,workspaces,appmenu", "BarLayout: [modules.<name>] changes side and order", BarLayout.left.join());
                 ok(BarLayout.right.indexOf("clock") < 0 && BarLayout.right.indexOf("power") < 0, "BarLayout: enabled = false removes the module", BarLayout.right.join());
                 BarLayout.parsed = ({});
                 BarLayout.parsed = FiliTheme.parseToml('[modules]\nright = ["my-thing", "..."]\n');

@@ -1,7 +1,8 @@
 // Workspaces of the screen: click = go to the workspace, wheel = previous/next (no wrap-around).
 // Numbered across the displays (Settings > Workspaces): a named workspace shows its name; the unnamed ones (the empty
 // workspace niri keeps at the end of each display, or one a window was moved to) show a dot, and the empty one only
-// while it is active: its local index ("2") would clash with workspace "2" of another display.
+// while it is active: its local index ("2") would clash with workspace "2" of another display. The workspace where
+// minimized windows are put aside (TaskbarLayout.minimizedName) is not one to go to: never shown.
 // Clicks and the wheel act on the display of this bar (niri's focus-workspace N and focus-workspace-up/down act on the
 // display that has the focus), hence focus-monitor first.
 import QtQuick
@@ -15,7 +16,7 @@ BarModule {
                 const all = Niri.workspaces;
                 const numbered = all.some(w => /^[0-9]+$/.test(w.name ?? ""));
                 const wins = Object.values(Niri.windows);
-                return all.filter(w => w.output === bar.screen.name).map(w => Object.assign({}, w, {
+                return all.filter(w => w.output === bar.screen.name && w.name !== "minimized").map(w => Object.assign({}, w, {
                     label: w.name ?? (numbered ? "\u2022" : String(w.idx))
                 })).filter(w => !numbered || w.name || w.is_active || wins.some(x => x.workspace_id === w.id));
             }

@@ -1,5 +1,6 @@
-// fili-panel power: battery (FiliInfo power), system actions (lock, sleep, quit, restart, shut down).
-// No power profiles: Void has no power-profiles-daemon (see the filigrane skill for tlp/cpupower).
+// fili-panel power: battery (FiliInfo power), power mode of the processor (fili-power-profile: power-saver, balanced,
+// performance; Void has no power-profiles-daemon, the helper writes the CPU energy preference), caffeine, system actions
+// (lock, sleep, quit, restart, shut down).
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
@@ -18,10 +19,27 @@ ColumnLayout {
     property bool firmwareSetup: false
     // Option (Alt) held: Reboot becomes Reboot to Firmware, when the firmware allows it
     readonly property bool toFirmware: FiliShell.optionHeld && firmwareSetup
+    // Power mode (fili-power-profile status): "" while unknown or when the machine offers none (the section hides)
+    property string powerProfile: ""
 
     Component.onCompleted: {
         readIdle.running = true;
         readFirmware.running = true;
+        readProfile.running = true;
+    }
+    Process {
+        id: readProfile
+        command: [FiliTheme.bin + "/fili-power-profile", "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const st = JSON.parse(text);
+                    view.powerProfile = st.available ? st.profile : "";
+                } catch (e) {
+                    view.powerProfile = "";
+                }
+            }
+        }
     }
     Process {
         id: readFirmware
@@ -37,6 +55,18 @@ ColumnLayout {
     }
 
     PanelInfo { title: true; topic: "power" }
+    // Power mode: the choice holds until the next boot; then it follows the source (power-saver on battery, balanced on mains)
+    PanelSection { visible: view.powerProfile !== ""; text: FiliI18n.tr("POWER MODE") }
+    PanelChips {
+        objectName: "power-mode"
+        visible: view.powerProfile !== ""
+        model: [{ label: FiliI18n.tr("Power Saver"), value: "power-saver" }, { label: FiliI18n.tr("Balanced"), value: "balanced" }, { label: FiliI18n.tr("Performance"), value: "performance" }]
+        current: view.powerProfile
+        onPicked: v => {
+            view.powerProfile = v;
+            FiliTheme.run(FiliTheme.bin + "/fili-power-profile set " + v);
+        }
+    }
     PanelSection { text: FiliI18n.tr("CAFFEINE") }
     RowLayout {
         Layout.fillWidth: true

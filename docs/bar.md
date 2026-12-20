@@ -6,7 +6,7 @@ Idle, a module shows little or nothing: indicators such as alerts, the timer or 
 
 ## Default layout
 
-Left, from the edge: `logo`, `appmenu` (`workspaces` is off by default: the taskbar shows their numbers; `[modules.workspaces] enabled = true` brings it back). Right, in reading order: `status`, `tray`, `recorder`, `media`, `resources`, `agent`, `audio`, `keyboard`, `display`, `bluetooth`, `network`, `mail`, `notifications`, `clock`, `power`.
+Left, from the edge: `logo`, `workspaces` (the numbers of the workspaces of the screen, always shown, where the taskbar shows its own only while Mod is held or on hover; `[modules.workspaces] enabled = false` removes it), `appmenu`. Right, in reading order: `status`, `tray`, `recorder`, `media`, `resources`, `agent`, `audio`, `keyboard`, `display`, `bluetooth`, `network`, `mail`, `notifications`, `clock`, `power`.
 
 | Module | Shows | Click |
 |---|---|---|
@@ -28,7 +28,7 @@ Left, from the edge: `logo`, `appmenu` (`workspaces` is off by default: the task
 | `mail` | unread mail over every account (Facteur); hidden when there is none | open Facteur; right: menu (open Facteur) |
 | `notifications` | notification count | history; right: do not disturb |
 | `clock` | date and time | pinned calendar |
-| `power` | battery | panel; right: system menu |
+| `power` | battery | panel (power mode: power-saver, balanced, performance, `fili-power-profile`; caffeine; system actions); right: system menu |
 
 **One rule for every module**: click = the panel (the main action when there is no panel), right click = the module's menu (a small panel, `BarModule.contextMenu(items)`; its first row opens the module's application when it has one), middle click = a quick action also shown in the tooltip, wheel = the module's value. The application is also reachable from the panel itself (the cover of Baladeur, "Open Cassette", "Open" of Messages).
 
