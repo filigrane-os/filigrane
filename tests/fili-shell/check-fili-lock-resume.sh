@@ -66,7 +66,17 @@ done
 [ -n "$sock" ] || { ko "headless niri did not start"; exit 1; }
 disp=$(echo "$sock" | sed 's/^niri\.\(wayland-[0-9]*\)\..*/\1/')
 export WAYLAND_DISPLAY="$XDG_RUNTIME_DIR/$disp" NIRI_SOCKET="$XDG_RUNTIME_DIR/$sock"
-# The headless backend starts with one 1920x1080 output
+# Logical width of an output (the headless one is 1920 px wide here, but its scale differs between niri builds: 926 in
+# the CI), as the lock surface sees it
+width_of() {
+    niri msg -j outputs 2>/dev/null | python3 -Ic 'import json,sys
+o = json.load(sys.stdin)
+n = sys.argv[1]
+w = [v["logical"]["width"] for k, v in o.items() if v.get("logical") and (n == "*" or k == n)]
+print(w[0] if w else "")' "$1"
+}
+W=$(width_of '*')
+[ -n "$W" ] || { ko "no output in the headless niri"; exit 1; }
 
 fake=$tmp/bin
 mkdir -p "$fake"
@@ -96,16 +106,19 @@ wait_pad() {
 echo "not json" > "$H/status"
 HOME="$H" XDG_RUNTIME_DIR="$H/run" XDG_STATE_HOME="$H/state" PATH="$fake:$PATH" \
     sh "$ROOT/dotfiles/home/.local/bin/lock" >/dev/null 2>&1
-wait_pad "1920 false" 5 || ko "no probe from the lock surface"
+wait_pad "$W false" 5 || ko "no probe from the lock surface"
 sleep 1
 echo "$allowed" > "$H/status"
-wait_pad "1920 true" 5 && ok "a failed read of the state is tried again: the grid shows" \
+wait_pad "$W true" 5 && ok "a failed read of the state is tried again: the grid shows" \
     || ko "the grid stayed hidden after a failed read of the state"
 
 # 2. The password is required now and a screen is plugged in (docked after a resume): every screen reads it
 echo "$required" > "$H/status"
 niri msg create-virtual-output --name TEST-1 --width 1024 --height 768 >/dev/null 2>&1
-wait_pad "1024 false 1920 false" 5 && ok "a new screen reads the state again, on every screen" \
+sleep 0.5
+W2=$(width_of TEST-1)
+want_both() { printf '%s %s\n%s %s\n' "$W" "$1" "$W2" "$1" | sort | tr '\n' ' ' | sed 's/ $//'; }
+wait_pad "$(want_both false)" 5 && ok "a new screen reads the state again, on every screen" \
     || ko "a new screen did not read the state again"
 
 # 3. A suspend: the process stopped 16 s, the sign allowed again meanwhile
@@ -114,7 +127,7 @@ if [ -n "$qs" ] && kill -STOP "$qs" 2>/dev/null; then
     echo "$allowed" > "$H/status"
     sleep 16
     kill -CONT "$qs"
-    wait_pad "1024 true 1920 true" 5 && ok "after a suspend the state is read again: the grid shows" \
+    wait_pad "$(want_both true)" 5 && ok "after a suspend the state is read again: the grid shows" \
         || ko "the grid stayed hidden after a suspend"
 else
     ko "fili-lock pid not found"
