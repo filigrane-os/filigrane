@@ -3,7 +3,7 @@ title = "Workspaces"
 description = "niri workspaces"
 side = "left"
 order = 20
-# Off by default: the taskbar shows their numbers (bar/FiliTaskbar.qml). Set [modules.workspaces] enabled = true
-# in fili-bar.toml to have them in the fili-bar again (for example with [taskbar] enabled = false)
-enabled = false
+# On by default: the numbers are always in sight (the taskbar shows its own only while Mod is held or on hover).
+# [modules.workspaces] enabled = false in fili-bar.toml removes it
+enabled = true
 group = "desktop"

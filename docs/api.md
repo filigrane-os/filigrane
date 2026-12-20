@@ -15,6 +15,7 @@ it does not know and refuses a larger `v` than it understands.
 | [Handlers](#incident-handlers) | `shell/incident/<name>.toml` | an installed package (`fili-ai`) | `fili-incident` |
 | [Contacts](#contacts-the-people-an-application-knows) | `shell/contacts/<name>.toml` (provider) and its command | each application that knows people | the address book (Rolodex), `fili-api contacts` |
 | [Printing](#printing-a-document-on-paper) | `$XDG_RUNTIME_DIR/filigrane/print/` and `fili-print FILE...` | each application that prints | Épreuve's Print panel, `lp` |
+| [Event source](#event-source-what-an-event-was-made-from) | `X-FILI-SOURCE` of an iCalendar event, the producer's desktop entry | each application that adds events (`fili-cal add --source`) | Agenda's "Open in…" button |
 | [Share](#share-the-applications-files-can-be-handed-to) | `shell/share/<program>.toml` (declaration) | each application that receives files | `fili-share`, the Share sheet |
 | [Events](#events-something-happened) | `$XDG_RUNTIME_DIR/fili/events/` | anyone (`fili-event emit`) | anyone (`fili-event watch`) |
 | [Assistant state](#the-assistant) | `$XDG_RUNTIME_DIR/fili/ai/ui.json` | the assistant's interface | the shell (`AiState.qml`) |
@@ -239,6 +240,29 @@ accepts = ["png", "jpg"]                      # optional: the extensions it take
 An application never sends by itself: it opens with the files and the user finishes there. A third-party program that takes
 files on its command line needs this file only, no code. `fili-share-targets` (`dotfiles/home/.local/bin/`, rules in its
 header) defines and checks the format; neither `fili-share` nor the Share sheet names any application.
+
+## Event source: what an event was made from
+
+An application that adds an event to Agenda (a date of a note of Carnet, an invitation read in Facteur...) says which of its
+items the event comes from, so that Agenda can open it again with an "Open in Carnet" button. It is one iCalendar property of
+the event, kept by Agenda, by CalDAV servers and by other calendar programs:
+
+```text
+X-FILI-SOURCE;X-FILI-APP=fili-notes:/home/me/Notes/Plan.md
+```
+
+`fili-cal add|edit ... --source APP:ITEM` writes it (`--source ""` removes it), and `fili-cal list --json` shows it as
+`"source": {"app": ..., "item": ...}`. `APP` is the application id, the name of its desktop entry (`fili-notes.desktop`):
+letters, digits, `.`, `_`, `-`. `ITEM` is one line, an absolute path or a URI (`message:<id@host>` for a message), never
+something that starts with `-`.
+
+Nothing new to declare: Agenda opens the item **the way the system gives an application a file or a link**, with the `Exec`
+line of the desktop entry, `ITEM` in place of `%f`/`%F` (a local path; a `file://` URI is turned into one) or `%u`/`%U`, run
+without a shell. An application whose entry takes no file and no link gets no button; the name on the button is the entry's
+`Name` (in the language of the desktop). The application checks the item it is given like any file or link of its command line:
+an event can come from an imported file, and the button only ever does what opening that file or link would do.
+
+An application that adds events with an older Agenda, one that answers `unknown option: --source`, adds them again without it.
 
 ## Firewall: what an application may send to the network
 

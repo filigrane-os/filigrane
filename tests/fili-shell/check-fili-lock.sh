@@ -27,6 +27,9 @@ if awk '/function onFailed/,/^        }/' "$DIR/LockSurface.qml" | grep -q 'shak
     && grep -q 'transform: Translate { id: nudge }' "$DIR/LockSurface.qml" \
     && grep -A6 'id: shake' "$DIR/LockSurface.qml" | tail -1 | grep -q 'to: 0;'; then ok "the field shakes on a wrong password"; else ko "no shake on a wrong password"; fi
 
+# A sign refused because the password is required now (fili-lock-auth sign check exits 3) says why, not "Wrong sign"
+if awk '/id: signCheck/,/function checkSign/' "$DIR/LockState.qml" | grep -q 'code === 3 ? '; then ok "a sign refused for the password says why"; else ko "a sign refused for the password reads \"Wrong sign\""; fi
+
 # Readable whatever the wallpaper: with the veil and the band of LockSurface.qml over a white and a black
 # wallpaper, the dimmest text (text_secondary) keeps a 4.5:1 contrast; no text is made translucent
 kit=$("$ROOT/scripts/upstream-dir" fili-ui 2>/dev/null)

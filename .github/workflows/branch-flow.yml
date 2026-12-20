@@ -1,0 +1,28 @@
+name: Branch flow
+
+# Changes go develop -> test -> main, one step at a time: a pull request into test must come from develop, one into main
+# must come from test, both from this repository (a fork's branch named develop does not count). The rulesets of test and
+# main require this check, so GitHub refuses any other merge. The update channels follow the same branches (dev, test,
+# stable: see docs/development.md).
+on:
+  pull_request:
+    branches: [main, test]
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+jobs:
+  branch-flow:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: develop -> test -> main
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          case "$BASE:$HEAD" in
+            test:develop|main:test) [ "$SAME_REPO" = true ] && exit 0 ;;
+          esac
+          echo "::error::Only develop merges into test, and only test into main (got $HEAD -> $BASE)."
+          exit 1

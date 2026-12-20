@@ -53,6 +53,9 @@ case "$1" in
             [ "$lock" -gt 0 ] && set -- "$@" timeout "$lock" '$HOME/.local/bin/lock auto'
             [ "$off" -gt 0 ] && set -- "$@" timeout "$off" 'niri msg action power-off-monitors' resume 'niri msg action power-on-monitors'
             [ "$sleep_after" -gt 0 ] && set -- "$@" timeout "$sleep_after" 'sudo -n zzz'
+            # Automatic updates of Arrivage (off by default, see its docs/automatic-updates.md): after 15 min without
+            # input, one tick, which returns at once when they are off, not due or on battery
+            command -v fili-update >/dev/null && set -- "$@" timeout 900 'fili-update auto tick --idle'
             setsid swayidle -w "$@" \
                 before-sleep '$HOME/.local/bin/lock auto' \
                 after-resume '$HOME/.local/bin/bar-toggle night resume' >/dev/null 2>&1 &

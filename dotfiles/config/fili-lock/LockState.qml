@@ -156,25 +156,45 @@ Singleton {
     readonly property string hint: signOn && fingerprintOn ? tr("Draw your sign, touch the reader or type your password")
         : signOn ? tr("Draw your sign or type your password")
         : fingerprintOn ? tr("Touch the fingerprint reader or type your password")
-        : otherWaysOff ? (passwordReason === "restart" ? tr("Your password is required after a restart")
-            : passwordReason === "failures" ? tr("Your password is required after too many attempts")
-            : tr("Your password is required every 48 hours")) : ""
+        : otherWaysOff ? reasonText(passwordReason) : ""
+    function reasonText(reason) {
+        return reason === "restart" ? tr("Your password is required after a restart")
+            : reason === "failures" ? tr("Your password is required after too many attempts")
+            : reason === "time" ? tr("Your password is required every 48 hours")
+            : tr("Type your password");
+    }
 
+    // Read when the lock starts, and read again whenever it may have changed: after each sign or fingerprint, when a
+    // screen is added (a new surface: docked after a resume), after a suspend (the lock often spans one: the state
+    // read before the lid closed is stale, and a read cut by the suspend left the sign hidden until the next lock) and
+    // every minute (the 48 hours run out while locked). A read that fails is tried again.
+    property int authTries: 0
     Process {
         id: authStatus
         running: true
         command: root.auth(["status"])
+        onExited: {
+            if (root.authAgain) {
+                root.authAgain = false;
+                Qt.callLater(root.refreshAuth);
+            }
+        }
         stdout: StdioCollector {
             onStreamFinished: {
-                let st;
+                let st, sign, finger, allowed;
                 try {
                     st = JSON.parse(text);
+                    allowed = st.password === "";
+                    sign = !!(st.sign.enabled && st.sign.set);
+                    finger = !!(st.fingerprint.enabled && st.fingerprint.pam);
                 } catch (e) {
+                    if (root.authTries < 10) {
+                        root.authTries++;
+                        authRetry.start();
+                    }
                     return;
                 }
-                const allowed = st.password === "";
-                const sign = st.sign.enabled && st.sign.set;
-                const finger = st.fingerprint.enabled && st.fingerprint.pam;
+                root.authTries = 0;
                 root.passwordReason = st.password;
                 root.signOn = sign && allowed;
                 root.otherWaysOff = (sign || finger) && !allowed;
@@ -185,13 +205,47 @@ Singleton {
                         root.startFingerprint();
                     else if (fprint.active)
                         fprint.abort();
+                } else if (fp) {
+                    root.startFingerprint();
                 }
             }
         }
     }
+    Timer {
+        id: authRetry
+        interval: 1000
+        onTriggered: root.refreshAuth()
+    }
+    // A read under way is not cut (a cut read failed and used up the tries): the next one starts after it
+    property bool authAgain: false
     function refreshAuth() {
-        authStatus.running = false;
-        authStatus.running = true;
+        if (root.done)
+            return;
+        if (authStatus.running)
+            root.authAgain = true;
+        else
+            authStatus.running = true;
+    }
+    // Resume from a suspend: the wall clock jumped ahead of this timer (it does not run while suspended)
+    property double lastTick: Date.now()
+    property int authTicks: 0
+    signal resumed()
+    Timer {
+        interval: 2000
+        running: !root.done
+        repeat: true
+        onTriggered: {
+            const now = Date.now();
+            const gap = now - root.lastTick;
+            root.lastTick = now;
+            if (gap > 15000)
+                root.resumed();
+            if (gap > 15000 || ++root.authTicks >= 30) {
+                root.authTicks = 0;
+                root.authTries = 0;
+                root.refreshAuth();
+            }
+        }
     }
 
     // Sign: fili-lock-auth compares it (it keeps only a hash) and counts the failures; the sign goes through the
@@ -210,8 +264,11 @@ Singleton {
                 root.unlock();
                 return;
             }
-            const left = parseInt(signOut.text.trim());
-            root.error = code === 1 && left > 0 ? (left === 1 ? root.tr("Wrong sign, 1 attempt left") : root.tr("Wrong sign, %1 attempts left").replace("%1", left))
+            const out = signOut.text.trim();
+            const left = parseInt(out);
+            // 3: the password is required now (out: why, or 0 after the last wrong sign), not a wrong sign
+            root.error = code === 3 ? (isNaN(left) ? root.reasonText(out) : root.tr("Your password is required after too many attempts"))
+                : code === 1 && left > 0 ? (left === 1 ? root.tr("Wrong sign, 1 attempt left") : root.tr("Wrong sign, %1 attempts left").replace("%1", left))
                 : root.tr("Wrong sign");
             root.signRefused();
             root.refreshAuth();
@@ -264,6 +321,13 @@ Singleton {
         id: fingerprintAgain
         interval: 300
         onTriggered: root.startFingerprint()
+    }
+    // The reader went away with the suspend: wait for a finger again
+    onResumed: {
+        if (fprint.active) {
+            fprint.abort();
+            fingerprintAgain.start();
+        }
     }
     function startFingerprint() {
         if (!root.fingerprintOn || fprint.active || root.done)

@@ -19,7 +19,8 @@ _t_lookup() {
     'usage: fili-assistant install AGENT') _t_fmt='usage: fili-assistant install AGENT' ;;
     'usage: fili-assistant login AGENT') _t_fmt='usage: fili-assistant login AGENT' ;;
     'nothing to sign in to for %s') _t_fmt='rien à connecter pour %s' ;;
-    'usage: fili-assistant status | set KEY VALUE | install AGENT | login AGENT') _t_fmt='usage: fili-assistant status | set CLÉ VALEUR | install AGENT | login AGENT' ;;
+    'usage: fili-assistant status | set KEY VALUE | set args AGENT OPTIONS | install AGENT | login AGENT') _t_fmt='usage: fili-assistant status | set CLÉ VALEUR | set args AGENT OPTIONS | install AGENT | login AGENT' ;;
+    'usage: fili-assistant set args AGENT OPTIONS') _t_fmt='usage: fili-assistant set args AGENT OPTIONS' ;;
     'usage: fili-region zone-set ZONE') _t_fmt='usage: fili-region zone-set ZONE' ;;
     'not a time zone: %s') _t_fmt='fuseau horaire inconnu: %s' ;;
     'the time zone was not changed') _t_fmt='le fuseau horaire n'\''a pas été changé' ;;
@@ -444,7 +445,8 @@ _t_lookup() {
     'Saved settings reloaded') _t_fmt='Réglages sauvegardés rechargés' ;;
     'Filter %s not found (speaker DSP not loaded?)') _t_fmt='Filtre %s introuvable (DSP haut-parleurs non chargé ?)' ;;
     'Keyboard shortcuts') _t_fmt='Raccourcis clavier' ;;
-    'AI agent in a terminal (fili-ai)') _t_fmt='Agent IA dans un terminal (fili-ai)' ;;
+    'Default AI agent in a terminal (fili-ai)') _t_fmt='Agent IA par défaut dans un terminal (fili-ai)' ;;
+    'Open an AI agent (fili-ai open)') _t_fmt='Ouvrir un agent IA (fili-ai open)' ;;
     'AI chat (fili-ai)') _t_fmt='Chat IA (fili-ai)' ;;
     'Screenshot and mark it up') _t_fmt='Capture d’écran à annoter' ;;
     'Application menu') _t_fmt='Menu des applications' ;;
@@ -582,6 +584,8 @@ _t_lookup() {
     'Douane is not installed (package fili-firewall): outgoing connections are not filtered.') _t_fmt='Douane n'\''est pas installé (paquet fili-firewall) : les connexions sortantes ne sont pas filtrées.' ;;
     'fili-firewall-apply is not installed (run ./bootstrap.sh)') _t_fmt='fili-firewall-apply n'\''est pas installé (lancer ./bootstrap.sh)' ;;
     'fili-internal-panel: invalid threshold "%s" (a number is expected), ignored') _t_fmt='fili-internal-panel: seuil "%s" invalide (un nombre est attendu), ignoré' ;;
+    'Old copies under /usr/local/bin hide the packaged programs:%s') _t_fmt='D'\''anciennes copies dans /usr/local/bin masquent les programmes des paquets :%s' ;;
+    'Remove them (with their files under /usr/local/share and /usr/local/libexec): sudo rm%s') _t_fmt='À supprimer (avec leurs fichiers dans /usr/local/share et /usr/local/libexec) : sudo rm%s' ;;
     'Firewall: the rules were not loaded') _t_fmt='Pare-feu: les règles n'\''ont pas été chargées' ;;
     'Firewall: the rules were not loaded (%s)') _t_fmt='Pare-feu: les règles n'\''ont pas été chargées (%s)' ;;
     'go missing (packages/dev.txt): Go programs not built') _t_fmt='go absent (packages/dev.txt): programmes Go non construits' ;;
