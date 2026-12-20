@@ -845,8 +845,10 @@ binds {
     // The allow-inhibiting=false property can be applied to other binds as well,
     // which ensures niri always processes them, even when an inhibitor is active.
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
-    // Force Quit Applications (like Cmd+Option+Esc on the Mac): running applications and the fili-shell, killed after a confirmation
-    Mod+Alt+Escape allow-inhibiting=false hotkey-overlay-title="Force Quit Applications" { spawn-sh "$HOME/.local/bin/fili-shell forcequit"; }
+    // Force Quit Applications (like Cmd+Option+Esc on the Mac): running applications and the fili-shell, killed after a confirmation.
+    // Its own process at a high priority (fili-force-quit), not the fili-shell: it opens even when the shell is frozen;
+    // allow-inhibiting=false: an application inhibiting the shortcuts cannot hide it
+    Mod+Alt+Escape allow-inhibiting=false hotkey-overlay-title="Force Quit Applications" { spawn-sh "$HOME/.local/bin/fili-force-quit"; }
 
     // The quit action will show a confirmation dialog to avoid accidental exits.
     Mod+Shift+E { quit; }
