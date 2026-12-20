@@ -4,9 +4,12 @@ name: Dépôt xbps
 # as assets of the "repo" release (stable address: .../releases/download/repo/). Incremental: the packages already published
 # are downloaded first, build-repo.sh only rebuilds those whose version changed; only the new ones are uploaded.
 # Required secret: XBPS_PRIVKEY (RSA PEM key). Without it, nothing is published (never an unsigned repository online).
+# Update channels (docs of fili-update, docs/channels.md): with the repository variable REPO_CHANNELS = 1, main publishes
+# to "repo" (stable), test to "repo-test" and develop (and any other branch run by hand) to "repo-dev". Without it, as
+# before: everything to "repo", and the test branch publishes nothing.
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, test]
     paths: ['apps/**', 'packages/**', 'distro/build-repo.sh', 'distro/distro.env', '.github/workflows/repo.yml']
   workflow_dispatch:
 
@@ -18,10 +21,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: repo
+  TAG: ${{ vars.REPO_CHANNELS != '1' && 'repo' || github.ref_name == 'main' && 'repo' || github.ref_name == 'test' && 'repo-test' || 'repo-dev' }}
 
 jobs:
   publish:
+    if: github.ref_name != 'test' || vars.REPO_CHANNELS == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

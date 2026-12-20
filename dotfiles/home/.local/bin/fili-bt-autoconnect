@@ -1,12 +1,23 @@
 #!/bin/sh
 # fili-bt-autoconnect: connect the paired and trusted Bluetooth devices (keyboard, mouse,
-# headset) at session start. BlueZ only reconnects a device when it advertises, so one that
+# headset) at session start and after a wake-up. BlueZ only reconnects a device when it advertises, so one that
 # was already on before the login (or woke up before bluetoothd was ready) stays disconnected.
-# Retries a few times, then exits: no resident process.
-# $FILI_BTCTL overrides the bluetoothctl command, $FILI_BT_TRIES and $FILI_BT_DELAY the retries (tests).
+# Retries for a while, then exits: no resident process.
+#
+# A connection counts only once bluetoothctl info says "Connected: yes": `bluetoothctl --timeout N connect` exits 0
+# when its timeout runs out, connected or not. Input devices (mouse, keyboard) are tried longer than the others:
+# a Bluetooth LE mouse (MX Master) sleeps after the computer went away and answers only once it is moved, which can
+# be minutes after the lid opens; the others (headsets) are left alone sooner, so that a pair put away in its case
+# is not called for minutes.
+# $FILI_BTCTL overrides the bluetoothctl command; $FILI_BT_TRIES, $FILI_BT_INPUT_TRIES, $FILI_BT_DELAY and
+# $FILI_BT_TIMEOUT the rounds of tries, the rounds for input devices, the pause between rounds and the time given
+# to each connection (tests).
 BTCTL="${FILI_BTCTL:-bluetoothctl}"
 tries="${FILI_BT_TRIES:-6}"
+input_tries="${FILI_BT_INPUT_TRIES:-20}"
 delay="${FILI_BT_DELAY:-5}"
+timeout="${FILI_BT_TIMEOUT:-10}"
+[ "$input_tries" -lt "$tries" ] && input_tries=$tries
 # What each wake-up or login did goes to the system log (tag fili-bt-autoconnect, read by Synoptique) to debug a
 # device that does not come back. $FILI_BT_LOGGER overrides the command (tests).
 LOGGER="${FILI_BT_LOGGER:-logger -p daemon.info -t fili-bt-autoconnect}"
@@ -22,22 +33,42 @@ while ! $BTCTL show 2>/dev/null | grep -q 'Powered: yes'; do
     sleep "$delay"
 done
 
+connected() { $BTCTL info "$1" 2>/dev/null | grep -q 'Connected: yes'; }
+
+failed=' '   # addresses that failed at least once, to log when they come back (even by themselves)
 n=0
-while [ "$n" -lt "$tries" ]; do
-    pending=0
+while [ "$n" -lt "$input_tries" ]; do
+    pending=0 pending_input=0
     for addr in $($BTCTL devices Trusted 2>/dev/null | awk '$1 == "Device" { print $2 }'); do
-        $BTCTL info "$addr" 2>/dev/null | grep -q 'Paired: yes' || continue
-        $BTCTL info "$addr" 2>/dev/null | grep -q 'Connected: yes' && continue
-        if $BTCTL --timeout 8 connect "$addr" >/dev/null 2>&1; then
+        info=$($BTCTL info "$addr" 2>/dev/null)
+        printf '%s\n' "$info" | grep -q 'Paired: yes' || continue
+        if printf '%s\n' "$info" | grep -q 'Connected: yes'; then
+            case "$failed" in *" $addr "*)
+                log "try $((n + 1)): $addr connected"
+                failed=$(printf '%s' "$failed" | sed "s/ $addr / /") ;;
+            esac
+            continue
+        fi
+        # Past the common rounds, only input devices are still called
+        input=0
+        printf '%s\n' "$info" | grep -q 'Icon: input-' && input=1
+        [ "$n" -ge "$tries" ] && [ "$input" = 0 ] && continue
+        $BTCTL --timeout "$timeout" connect "$addr" >/dev/null 2>&1
+        if connected "$addr"; then
             log "try $((n + 1)): $addr connected"
+            failed=$(printf '%s' "$failed" | sed "s/ $addr / /")
         else
             log "try $((n + 1)): $addr failed"
+            case "$failed" in *" $addr "*) ;; *) failed="$failed$addr " ;; esac
             pending=1
+            [ "$input" = 1 ] && pending_input=1
         fi
     done
     [ "$pending" = 0 ] && { log "done"; exit 0; }
     n=$((n + 1))
+    # Only devices that are not input devices are missing and their rounds are over
+    [ "$pending_input" = 0 ] && [ "$n" -ge "$tries" ] && break
     sleep "$delay"
 done
-log "giving up after $tries tries"
+log "giving up after $n tries"
 exit 0

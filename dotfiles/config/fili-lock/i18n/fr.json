@@ -14,5 +14,6 @@
   "Wrong sign, %1 attempts left": "Signe incorrect, encore %1 essais",
   "Wrong sign": "Signe incorrect",
   "Fingerprint not recognised": "Empreinte non reconnue",
-  "A sign joins at least 4 dots": "Un signe relie au moins 4 points"
+  "A sign joins at least 4 dots": "Un signe relie au moins 4 points",
+  "Type your password": "Tapez votre mot de passe"
 }

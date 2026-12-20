@@ -213,10 +213,10 @@ watcher started at login, a week with Épreuve refused.
 - Loopback and local sockets stay open: a local proxy is a way out.
 - A refusal must be visible, or an application looks broken for no reason.
 
-## Next (state on 2026-12-15)
+## Next (state on 2026-12-16)
 
-Repository `filigrane-os/fili-firewall` (clone `~/Projects/fili-firewall`), everything on `develop`, pinned here with
-`ref=develop`; no tag yet. Built since step 4: medium and strict with questions (Allow once, Always allow, Local network
+Repository `filigrane-os/fili-firewall` (clone `~/Projects/fili-firewall`). **v0.1.0 released 2026-12-16** (`main` created
+at develop's head ee4f2f7, CI tagged it), pinned here with `ref=v0.1.0`. Built since step 4: medium and strict with questions (Allow once, Always allow, Local network
 only, Never), "unverified" and agent rows, Allow once, rules on the link of a program that updates itself
 (`~/.local/bin/claude`, older version kept while it runs), engine reloads itself when its programs changed, watcher
 follows a reloaded ring buffer, the language chosen in Filigrane, rule panel says "outgoing" and leads to the incoming
@@ -255,10 +255,15 @@ In this order:
    inherits it. Not offered in declarations nor in the notification answers. Limits (README): shared CDN addresses,
    DoH/DoT and DNS over TCP not read, TTL ignored, an address resolved before the rule refused until asked again.
    Bench passed 2026-12-16 (7 "sites" tests, after two fixes: the socket storage map needed BTF, replaced by an LRU
-   hash by cookie, d8e7282; the "under rule none" test aimed at an address, ff92d59). Left: a live try in the window
-   (package rebuilt with `FILI_SRC_FILI_FIREWALL`, `xbps-install -f`, `sv restart fili-firewall`).
-4. **Release v0.1.0**: PR `develop` → `main` of fili-firewall (CI tags), `apps/fili-firewall/upstream` `ref=v0.1.0`,
-   README line version / CPU / RAM, memory and this section updated.
+   hash by cookie, d8e7282; the "under rule none" test aimed at an address, ff92d59). Live try 2026-12-16: `curl` with
+   `sites = ["example.org"]` reaches example.org, not www.wikipedia.org; www.example.org passes too, because it has the
+   same Cloudflare addresses (the CDN limit, as documented). Found on the way: commands of PATH were missing from the
+   new rule sheet (commit 0d918f1).
+   Then, asked live: the new rule sheet made plainer (one search field, the four verdicts with what each means, filled
+   from the program's rule, 52b1159), and a refusal says why and where: one line in the terminal of the command that
+   failed (the event carries the controlling terminal and the address; the address is never written down), else a
+   notification (d63ea49, 02cc1f8; tried live 2026-12-16).
+4. Done: **v0.1.0** released, pinned, README rows (applications and weight). Next releases: a PR `develop` → `main`.
 
-Unrelated, seen on the way: 4 "keyboard" tests of `tests/fili-shell/run.sh` fail on this machine because Arrivage's
-`updates` bar module is installed (the test expects `power` last in the ring).
+Kit follow-up: `FiliDialog` caps its card at the window's height but does not scroll, so a tall sheet (Douane's new
+rule sheet with sites, in a window under about 680 px) loses its buttons; the body should scroll when too tall.

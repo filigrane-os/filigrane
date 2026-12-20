@@ -17,6 +17,9 @@ Rectangle {
     // The band is dense from this far above the clock
     readonly property int margin: FiliTheme.space6
 
+    // A new screen (docked after a resume) gets a new surface: the state is read again for it
+    Component.onCompleted: LockState.refreshAuth()
+
     Connections {
         target: LockState
         function onFailed() {

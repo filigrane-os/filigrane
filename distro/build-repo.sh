@@ -141,6 +141,11 @@ else
     mkdir -p "$rdest/etc/xbps.d" "$rdest/var/db/xbps/keys"
     printf '# Dépôt de la distribution %s (paquet %s-repo)\nrepository=%s\n' "$DISTRO" "$DISTRO" "$DISTRO_REPO_URL" >"$rdest/etc/xbps.d/10-$DISTRO.conf"
     cp "$ROOT"/distro/repo/keys/*.plist "$rdest/var/db/xbps/keys/"
+    # Update channels (Arrivage, fili-update channel set): the repository of each channel, read by fili-update-helper,
+    # which writes /etc/xbps.d/05-fili-channel.conf for test and dev. Stable is the address above.
+    mkdir -p "$rdest/usr/share/$DISTRO"
+    printf '# Repositories of the update channels (fili-update channel set): name url\nstable %s\ntest %s-test\ndev %s-dev\n' \
+        "$DISTRO_REPO_URL" "$DISTRO_REPO_URL" "$DISTRO_REPO_URL" >"$rdest/usr/share/$DISTRO/channels.conf"
     # No --config-files: xbps never replaces a configuration file that is already there (the one of bootstrap.sh, for
     # example), and the address must follow the package. Local setting: another file of /etc/xbps.d (20-local.conf...).
     create "$DISTRO-repo" "${VERSION}_1" noarch "Dépôt xbps de $DISTRO: adresse et clé de signature" "" "$rdest" >/dev/null

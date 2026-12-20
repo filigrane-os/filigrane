@@ -8,5 +8,9 @@
  "Reboot": "Redémarrer",
  "Reboot to Firmware…": "Redémarrer vers le firmware…",
  "Power off": "Éteindre",
- "Level": "Niveau"
+ "Level": "Niveau",
+ "POWER MODE": "MODE D’ÉNERGIE",
+ "Power Saver": "Économie",
+ "Balanced": "Équilibré",
+ "Performance": "Performance"
 }

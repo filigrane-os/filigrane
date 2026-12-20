@@ -217,9 +217,13 @@ if want 'fili-audio-guard'; then
 # fili-audio-guard: the sound stack restarted when a part of it stops, crash loop warned once (fakes, not the real stack)
 "$ROOT/tests/fili-shell/check-fili-audio-guard.sh" || exit 1
 fi
-if want 'fili-assistant|SettingsAssistant'; then
+if want 'fili-assistant|SettingsAssistant|lib/ai-args'; then
 # The fili-assistant command (agent, model, sign-in state; the login files are never opened)
 "$ROOT/tests/fili-shell/check-fili-assistant.sh" || exit 1
+fi
+if want 'fili-power-profile|fili-power-apply|power-profile.rules'; then
+# Power mode of the processor: fili-power-profile and its root helper on a fake sysfs tree
+"$ROOT/tests/fili-shell/check-fili-power-profile.sh" || exit 1
 fi
 if want 'fili-region|fili-lang|SettingsRegion|FiliI18n'; then
 # The fili-region command and what fili-lang writes for the applications (language and region formats)
@@ -244,8 +248,14 @@ fi
 if want 'fili-lock|bin/lock$|check-fili-lock'; then
 # The lock screen (fili-lock) and ~/.local/bin/lock with its swaylock fallback
 "$ROOT/tests/fili-shell/check-fili-lock.sh" || exit 1
+# The sign grid follows the state while locked (failed read, new screen, suspend), in a headless niri (no window, ~20 s)
+"$ROOT/tests/fili-shell/check-fili-lock-resume.sh" || exit 1
 # For real in a nested niri (opens a window for a few seconds): FILI_LOCK_NESTED=1
 if [ "${FILI_LOCK_NESTED:-0}" = 1 ]; then "$ROOT/tests/fili-shell/check-fili-lock-nested.sh" || exit 1; fi
+fi
+if want 'fili-force-quit|niri/config.kdl|bin/fili-shell$|check-fili-force-quit'; then
+# Force Quit Applications (Mod+Alt+Escape): its own process, opens with no fili-shell, kills after a confirmation
+"$ROOT/tests/fili-shell/check-fili-force-quit.sh" || exit 1
 fi
 if want 'fili-lock-auth|check-fili-lock-auth'; then
 # fili-lock-auth: the sign (hash only), the password required after a restart, 5 failures or 48 hours
@@ -333,6 +343,14 @@ python3 -I "$ROOT/tests/fili-shell/check-packaged-tools.py" "$ROOT" || exit 1
 fi
 if want 'FiliNotification|check-notification-buttons'; then
 python3 -I "$ROOT/tests/fili-shell/check-notification-buttons.py" "$ROOT" || exit 1
+fi
+if want 'bootstrap.sh|check-usr-local-shadow'; then
+# bootstrap.sh reports old copies under /usr/local/bin that hide the packaged programs
+sh "$ROOT/tests/fili-shell/check-usr-local-shadow.sh" || exit 1
+fi
+if want 'bin/bar-toggle|check-idle-auto-update'; then
+# swayidle gives Arrivage its idle tick for the automatic updates
+sh "$ROOT/tests/fili-shell/check-idle-auto-update.sh" || exit 1
 fi
 if want 'fili-share|lib/i18n/'; then
 # fili-share towards the applications that declare they receive files (Share sheet)
