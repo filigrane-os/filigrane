@@ -42,7 +42,7 @@ How the repository is organised, how to test a change, and what the CI checks.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on pull requests to `main` and on pushes to `main` and `develop`. Nothing installs a system; it checks:
+`.github/workflows/ci.yml` runs on pull requests to `main` and `test` and on pushes to `main`, `develop` and `test`. Nothing installs a system; it checks:
 
 | Job | Checks |
 |---|---|
@@ -102,6 +102,21 @@ Not translated: `config.env` comments and the agent skill. Documentation is in E
 ## Visual identity
 
 Edit `brand/` and `agents/skills/filigrane/references/brand.md` first, then run `scripts/brand-assets.sh` (needs `rsvg-convert`, ImageMagick and the Jost font) to regenerate the wallpaper and the Plymouth theme. Generated images are committed. Downloaded images are never added to the repo (unknown licence).
+
+## Branches and channels
+
+Changes go `develop` → `test` → `main`, one step at a time, and each branch feeds an update channel of Arrivage
+(`fili-update channel`) and its xbps repository (`.github/workflows/repo.yml`):
+
+| Branch | Channel | Repository (GitHub release) | Merged from |
+|---|---|---|---|
+| `develop` | dev | `repo-dev` | feature branches |
+| `test` | test | `repo-test` | `develop` only |
+| `main` | stable (default, the ISO) | `repo` | `test` only |
+
+`.github/workflows/branch-flow.yml` fails any pull request into `test` that does not come from `develop`, and any into
+`main` that does not come from `test`; the rulesets of both branches require it, with a pull request and no force push.
+A fix for stable goes through the same steps.
 
 ## Contributing
 

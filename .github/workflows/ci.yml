@@ -1,14 +1,14 @@
 name: CI
 
-# On pull requests to main and on pushes to main and develop.
+# On pull requests to main and test, and on pushes to main, develop and test.
 # Nothing installs a system: we check the selection logic
 # (profile, machine, CPU, GPU, architecture), the existence of the packages, the niri config and the placing of the dotfiles,
 # then the Rust tools (apps/) and the fili-shell (Quickshell tests in a niri without a screen).
 on:
   pull_request:
-    branches: [main]
+    branches: [main, test]
   push:
-    branches: [main, develop]
+    branches: [main, develop, test]
 
 permissions:
   contents: read
