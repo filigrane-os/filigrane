@@ -583,6 +583,8 @@ _t_lookup() {
     'Douane is not installed (package fili-firewall): outgoing connections are not filtered.') _t_fmt='Douane n'\''est pas installé (paquet fili-firewall) : les connexions sortantes ne sont pas filtrées.' ;;
     'fili-firewall-apply is not installed (run ./bootstrap.sh)') _t_fmt='fili-firewall-apply n'\''est pas installé (lancer ./bootstrap.sh)' ;;
     'fili-internal-panel: invalid threshold "%s" (a number is expected), ignored') _t_fmt='fili-internal-panel: seuil "%s" invalide (un nombre est attendu), ignoré' ;;
+    'Old copies under /usr/local/bin hide the packaged programs:%s') _t_fmt='D'\''anciennes copies dans /usr/local/bin masquent les programmes des paquets :%s' ;;
+    'Remove them (with their files under /usr/local/share and /usr/local/libexec): sudo rm%s') _t_fmt='À supprimer (avec leurs fichiers dans /usr/local/share et /usr/local/libexec) : sudo rm%s' ;;
     'Firewall: the rules were not loaded') _t_fmt='Pare-feu: les règles n'\''ont pas été chargées' ;;
     'Firewall: the rules were not loaded (%s)') _t_fmt='Pare-feu: les règles n'\''ont pas été chargées (%s)' ;;
     'go missing (packages/dev.txt): Go programs not built') _t_fmt='go absent (packages/dev.txt): programmes Go non construits' ;;
