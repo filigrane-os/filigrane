@@ -445,7 +445,8 @@ _t_lookup() {
     'Saved settings reloaded') _t_fmt='Réglages sauvegardés rechargés' ;;
     'Filter %s not found (speaker DSP not loaded?)') _t_fmt='Filtre %s introuvable (DSP haut-parleurs non chargé ?)' ;;
     'Keyboard shortcuts') _t_fmt='Raccourcis clavier' ;;
-    'AI agent in a terminal (fili-ai)') _t_fmt='Agent IA dans un terminal (fili-ai)' ;;
+    'Default AI agent in a terminal (fili-ai)') _t_fmt='Agent IA par défaut dans un terminal (fili-ai)' ;;
+    'Open an AI agent (fili-ai open)') _t_fmt='Ouvrir un agent IA (fili-ai open)' ;;
     'AI chat (fili-ai)') _t_fmt='Chat IA (fili-ai)' ;;
     'Screenshot and mark it up') _t_fmt='Capture d’écran à annoter' ;;
     'Application menu') _t_fmt='Menu des applications' ;;
