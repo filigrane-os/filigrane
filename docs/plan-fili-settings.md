@@ -125,11 +125,11 @@ The anatomy of every window (`app-window.md`), with the layout of System Prefere
 | Updates | System | `fili-update channel get --json`, `fili-update auto status --json` | `fili-update channel set C`, `auto on|off`, `auto set KEY VALUE` (polkit) | P1 |
 | Region | Personal | `fili-region list/zone/zones/time` | `fili-region set/zone-set/auto` | P3 |
 | Wallpaper | Personal | `~/.local/share/wallpapers`, `wallpaper` | `wallpaper IMAGE` | P3 |
-| Notifications | Personal | new `fili-shell notification settings --json` | new `fili-shell notification set KEY VALUE` | P3 |
+| Notifications | Personal | `fili-shell notification settings` (added by #92) | `fili-shell notification set KEY VALUE`, `app` / `app-sound` (#92) | P3 |
 | Default applications | Personal | `fili-defaults list` | `fili-defaults set/editor-*` | P3 |
 | Assistant | Personal | `fili-assistant` | `fili-assistant` | P3 |
 | Lock Screen | System | `fili-lock-auth status` | `fili-lock-auth enable/disable/sign clear` | P3 |
-| Login items | System | `fili-login list` | `fili-login add/edit/remove/enable/disable` | P3 |
+| Login items | System | `fili-login list --json` (added by #92) | `fili-login add/edit/remove/enable/disable` | P3 |
 | Workspaces | System | `fili-app-output` | `fili-app-output` | P3 |
 | Sound | Hardware | new `fili-sound status --json` (wpctl: outputs, inputs, volumes) | `fili-sound default ID`, `volume`, `sound-tune --set` | P4 |
 | Network | Network | `fili-net list` | `fili-net connect/forget/power` | P4 |
@@ -236,9 +236,9 @@ nothing when closed), against pages loaded inside the resident shell today; meas
 
 | Step | What | Where | Done when |
 |---|---|---|---|
-| P1 | Skeleton: home grid, search, Appearance, Language, Energy, Updates, Storage & Sync placeholder; ctl catalog, French, About, debug panel, `make check` | `~/Projects/fili-settings` (local) | screenshots, ctl tested with fake commands (done 2026-12-20: `make demo` runs the window on fake commands in `tests/bin`, `tests/commands.sh` checks `get`/`set`) |
+| P1 | Skeleton: home grid, search, Appearance, Language, Energy, Updates, Storage & Sync placeholder; ctl catalog, French, About, debug panel, `make check` | `~/Projects/fili-settings` (local) | screenshots, ctl tested with fake commands (done 2026-12-20: `make demo` runs the window on fake commands in `tests/bin`, `tests/commands.sh` checks `get`/`set`); compact layout done 2026-12-21 (theme grid, accent dots, mode cards, idle table, 720×640 window) |
 | P2 | Publication (GitHub repository, CI, xbps package, pin in `apps/`), `fili-shell settings` and the gears open it, launcher entry, appmenu linked | here + app repo | live test by Thomas |
-| P3 | The personal and system pages of the shell window: Region, Wallpaper, Notifications (command first), Default applications, Assistant, Lock Screen, Login items, Workspaces, About this computer | app repo, shell | each page removed from the shell window |
+| P3 | The personal and system pages of the shell window: Region, Wallpaper, Notifications (command first), Default applications, Assistant, Lock Screen, Login items, Workspaces, About this computer | app repo, shell | each page removed from the shell window (panes done 2026-12-21 in the local repo, ctl actions and fake-command tests, French; the commands Notifications and Login needed came in #92; shell pages not removed yet, waiting for Thomas's live test) |
 | P4 | Hardware and network: Sound and Bluetooth (commands first), Network, Keyboard (`fili-keyboard`), Firewall, Displays last | app repo, here | the same |
 | P5 | Manifests `shell/settings/*.toml`, `fili-settings-lint`, `docs/api.md` section; Passerelle, Quai, Casier, Aéroport, Arrivage as manifests | here + apps | a third-party program can add a pane with a file |
 | P6 | Accounts pane; Storage & Sync filled from `plan-fili-sync.md` | app repo | |
@@ -252,5 +252,5 @@ nothing when closed), against pages loaded inside the resident shell today; meas
   time zone), or should a layout chosen there live only in `~/.config/niri/keyboard.kdl`?
 - Panes of the applications: rows only (proposed), or also QML loaded in the window for richer panes?
 - Publication: a public `filigrane-os/fili-settings` repository like the other applications?
-- Notifications pane: the shell writes its "do not disturb" state itself; P3 needs a small command
-  (`fili-notify dnd on|off|get` or similar) so Réglages does not write the shell's files.
+- ~~Notifications pane: the shell writes its "do not disturb" state itself; P3 needs a small command.~~ Settled by #92:
+  `fili-shell notification settings` / `set`, so Réglages does not write the shell's files.
