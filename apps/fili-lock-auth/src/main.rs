@@ -2,11 +2,11 @@
 //!
 //! - A sign drawn on a grid of 3 x 3 dots (trackpad or mouse): 4 to 9 distinct dots, numbered 1 to 9 from the top left.
 //!   Only an Argon2id hash of it is kept (`$XDG_STATE_HOME/filigrane/lock/sign`, mode 0600).
-//! - A fingerprint: checked by PAM (pam_fprintd, `~/.config/fili-lock/pam/fili-lock-fingerprint`) inside fili-lock;
+//! - A fingerprint: checked by PAM (`pam_fprintd`, `~/.config/fili-lock/pam/fili-lock-fingerprint`) inside fili-lock;
 //!   this tool only says whether it is on and counts its failures.
 //!
-//! The password always works, and is the only way after a restart, after MAX_FAILURES failed signs or fingerprints, and
-//! MAX_AGE after it was last typed (like macOS and iOS). Which ways are on: `[unlock]` of `~/.config/filigrane/lock.toml`.
+//! The password always works, and is the only way after a restart, after `MAX_FAILURES` failed signs or fingerprints, and
+//! `MAX_AGE` after it was last typed (like macOS and iOS). Which ways are on: `[unlock]` of `~/.config/filigrane/lock.toml`.
 //! State (boot, last password, failures): `$XDG_STATE_HOME/filigrane/lock/state`.
 //!
 //! The threat is someone in front of the locked screen: the files belong to the user, whose session is what the lock
@@ -62,7 +62,7 @@ fn now() -> u64 {
     if let Some(n) = std::env::var("FILI_LOCK_NOW").ok().and_then(|v| v.parse().ok()) {
         return n;
     }
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 fn boot_id() -> String {
     std::env::var("FILI_LOCK_BOOT_ID")
@@ -182,9 +182,9 @@ fn sign_file() -> PathBuf {
     state_dir().join("sign")
 }
 fn sign_set() -> bool {
-    fs::read_to_string(sign_file()).map(|t| PasswordHash::new(t.trim()).is_ok()).unwrap_or(false)
+    fs::read_to_string(sign_file()).is_ok_and(|t| PasswordHash::new(t.trim()).is_ok())
 }
-/// The sign given to `sign set` / `sign check`: FILI_LOCK_SIGN (fili-lock and Settings: the environment of a process
+/// The sign given to `sign set` / `sign check`: `FILI_LOCK_SIGN` (fili-lock and Settings: the environment of a process
 /// is private to its user, its arguments are not), else stdin
 fn read_sign() -> String {
     if let Ok(v) = std::env::var("FILI_LOCK_SIGN") {

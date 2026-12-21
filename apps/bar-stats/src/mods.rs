@@ -13,11 +13,6 @@ const HELD: [usize; 4] = [KEY_LEFTALT, KEY_RIGHTALT, KEY_LEFTMETA, KEY_RIGHTMETA
 // KEY_MAX (0x2ff) + 1 bits
 const LEN: usize = 96;
 
-// _IOC(_IOC_READ, 'E', 0x18, len)
-fn eviocgkey(len: usize) -> libc::c_ulong {
-    ((2 as libc::c_ulong) << 30) | ((len as libc::c_ulong) << 16) | ((b'E' as libc::c_ulong) << 8) | 0x18
-}
-
 // Is any of the keys set in this key-state bitmap?
 pub fn any_held(bits: &[u8]) -> bool {
     HELD.iter().any(|&k| bits.get(k / 8).is_some_and(|b| b & (1 << (k % 8)) != 0))
@@ -33,8 +28,7 @@ pub fn held() -> Option<bool> {
             continue;
         };
         let mut bits = [0u8; LEN];
-        // SAFETY: the buffer is LEN bytes, the size encoded in the request
-        if unsafe { libc::ioctl(f.as_raw_fd(), eviocgkey(LEN) as _, bits.as_mut_ptr()) } < 0 {
+        if !crate::sys::evdev_keys(f.as_raw_fd(), &mut bits) {
             continue;
         }
         read_any = true;
@@ -65,10 +59,5 @@ mod tests {
         let mut other = [0u8; LEN];
         other[30 / 8] |= 1 << (30 % 8); // KEY_A
         assert!(!any_held(&other));
-    }
-
-    #[test]
-    fn ioctl_number() {
-        assert_eq!(eviocgkey(96), 0x8060_4518);
     }
 }

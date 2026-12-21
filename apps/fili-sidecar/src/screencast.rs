@@ -1,5 +1,5 @@
 //! Screen cast of one output through niri's own `org.gnome.Mutter.ScreenCast` (no portal dialog).
-//! The PipeWire node lives as long as the D-Bus connection and the session do.
+//! The `PipeWire` node lives as long as the D-Bus connection and the session do.
 
 use std::collections::HashMap;
 use std::sync::mpsc;

@@ -33,7 +33,7 @@ impl Display {
         } else {
             let (w, h) = cfg.dimensions()?;
             niri::create(cfg)?;
-            (cfg.output.clone(), (w as f64 / cfg.scale, h as f64 / cfg.scale), Some(cfg.output.clone()))
+            (cfg.output.clone(), (f64::from(w) / cfg.scale, f64::from(h) / cfg.scale), Some(cfg.output.clone()))
         };
         // From here on, Drop removes the virtual output again whatever fails next.
         let mut d = Display { output: made, cursor, video: None, cast: None, input: None };
