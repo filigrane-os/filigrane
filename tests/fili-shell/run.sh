@@ -179,6 +179,10 @@ fi
 if want 'bin/fili-workspace|check-fili-workspace'; then
 "$ROOT/tests/fili-shell/check-fili-workspace.sh" || exit 1
 fi
+if want 'bin/fili-arrange|check-fili-arrange'; then
+# Disposition: parsing, names, history, and the moves that build a layout, against a fake niri
+python3 -I "$ROOT/tests/fili-shell/check-fili-arrange.py" || exit 1
+fi
 if want 'bin/fili-open|bin/open|check-fili-open'; then
 "$ROOT/tests/fili-shell/check-fili-open.sh" || exit 1
 fi

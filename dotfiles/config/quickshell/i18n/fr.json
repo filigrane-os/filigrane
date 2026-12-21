@@ -533,5 +533,17 @@
  "PROGRAMS": "PROGRAMMES",
  "No rule yet. Add an application that has no reason to go online: it will be refused the network.": "Aucune règle. Ajoutez une application qui n'a aucune raison d'aller en ligne: le réseau lui sera refusé.",
  "Add a program…": "Ajouter un programme…",
- "Refuse the network to an application": "Refuser le réseau à une application"
+ "Refuse the network to an application": "Refuser le réseau à une application",
+ "Layout": "Disposition",
+ "Recent": "Récentes",
+ "Applications, → to the right, ↓ below": "Applications, → à droite, ↓ en dessous",
+ "Nothing is called “%1”": "Rien ne s’appelle « %1 »",
+ "Unknown": "Inconnue",
+ "Will open": "Sera ouverte",
+ "Minimized": "Réduite",
+ "right": "à droite",
+ "below": "en dessous",
+ "other window": "autre fenêtre",
+ "apply": "appliquer",
+ "undo the last one": "annuler la dernière"
 }

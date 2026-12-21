@@ -2378,6 +2378,68 @@ ShellRoot {
                 Niri.setWindows(saved);
                 Niri.setFocused(savedFocus);
             },
+            // Disposition: opens on the current layout with the history, completes names, → / ↓ separate, Tab walks the
+            // matches, and fili-arrange receives windows by id and applications by name
+            () => {
+                const state = { current: "Facteur | Google Chrome", undo: true,
+                    windows: [{ id: 4, name: "Google Chrome", app_id: "google-chrome", title: "Berceuse", icon: "", here: true, minimized: false },
+                        { id: 5, name: "Facteur", app_id: "fili-mail", title: "Inbox", icon: "", here: true, minimized: false },
+                        { id: 6, name: "Google Chrome", app_id: "google-chrome", title: "Docs", icon: "", here: false, minimized: true }],
+                    apps: [{ name: "Google Chrome", icon: "", uses: 9 }, { name: "Aiguillage", icon: "", uses: 3 }, { name: "Facteur", icon: "", uses: 2 }],
+                    history: ["Facteur | Google Chrome", "Aiguillage / Facteur"] };
+                const arrange = FiliTheme.bin + "/fili-arrange -- ";
+                FiliArrange.toggle();
+                FiliArrange.load(state);
+                ok(FiliArrange.open && FiliArrange.untouched && FiliArrange.text === "Facteur | Google Chrome" && FiliArrange.listing
+                    && JSON.stringify(FiliArrange.history) === '["Aiguillage / Facteur"]', "disposition: opens on the current layout, history without it");
+                FiliTheme.ran = [];
+                FiliArrange.move(1);
+                FiliArrange.apply();
+                ok(!FiliArrange.open && FiliTheme.ran[0] === arrange + "'Aiguillage / Facteur'", "disposition: ↓ Enter applies a recent layout", JSON.stringify(FiliTheme.ran));
+
+                FiliArrange.toggle();
+                FiliArrange.load(state);
+                FiliArrange.setText("ch");
+                ok(!FiliArrange.listing && FiliArrange.ghost === "  Google Chrome  ·  Berceuse", "disposition: grey name and title of the best match", FiliArrange.ghost);
+                FiliArrange.separate("|");
+                FiliArrange.setText(FiliArrange.text + "ai");
+                ok(FiliArrange.ghost === "guillage", "disposition: grey rest of a name the text starts", FiliArrange.ghost);
+                FiliArrange.separate("/");
+                FiliArrange.setText(FiliArrange.text + "fct");
+                ok(FiliArrange.text === "Google Chrome | Aiguillage / fct" && FiliArrange.parsed.columns.length === 2
+                    && FiliArrange.resolved.map(r => r.kind).join() === "window,app,window", "disposition: → completes and starts a column, ↓ a row", FiliArrange.text);
+                ok(FiliArrange.submitText() === "Google Chrome#4 | Aiguillage / Facteur#5", "disposition: windows sent by id, applications by name", FiliArrange.submitText());
+
+                FiliArrange.setText("ch | ch");
+                ok(FiliArrange.resolved.map(r => r.id).join() === "4,6", "disposition: each window once, the most recent first");
+                FiliArrange.cycle(1);
+                ok(FiliArrange.resolved[1].kind === "app", "disposition: Tab offers to open a new window", JSON.stringify(FiliArrange.resolved[1]));
+                FiliArrange.cycle(1);
+                ok(FiliArrange.resolved[1].id === 6, "disposition: Tab wraps around");
+                FiliArrange.cycle(1);
+                FiliArrange.separate("|");
+                ok(FiliArrange.text === "ch | Google Chrome | " && FiliArrange.resolved[1].kind === "app", "disposition: the Tab choice survives the completion", JSON.stringify(FiliArrange.resolved));
+                FiliArrange.setText('Google Chrome:"docs"');
+                ok(FiliArrange.resolved[0].id === 6, "disposition: a quoted title picks the window");
+
+                FiliArrange.setText("zzz / fa");
+                FiliTheme.ran = [];
+                FiliArrange.apply();
+                ok(FiliArrange.open && FiliTheme.ran.length === 0 && FiliArrange.error.indexOf("zzz") >= 0, "disposition: an unknown name is refused, with a message", FiliArrange.error);
+                FiliArrange.setText("fa");
+                ok(FiliArrange.error === "", "disposition: typing clears the message");
+                FiliArrange.undo();
+                ok(!FiliArrange.open && FiliTheme.ran[0] === FiliTheme.bin + "/fili-arrange --undo", "disposition: Ctrl+Z puts back the last layout", JSON.stringify(FiliTheme.ran));
+
+                FiliArrange.toggle();
+                FiliArrange.load(state);
+                FiliTheme.ran = [];
+                FiliArrange.apply();
+                ok(!FiliArrange.open && FiliTheme.ran.length === 0, "disposition: Enter on the untouched layout changes nothing");
+                FiliArrange.toggle();
+                FiliShell.popupOpened("panel");
+                ok(!FiliArrange.open, "disposition: closed when another panel opens");
+            },
             // fili-audio-switch: answer keeps or switches, the checkbox remembers the choice per device
             () => {
                 const fake = { id: -1, name: "bluez_output.AA", description: "Test headset", properties: { "api.bluez5.address": "AA" } };

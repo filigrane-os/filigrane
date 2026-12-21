@@ -1,0 +1,623 @@
+#!/usr/bin/python3 -I
+"""Disposition (fili-arrange): lay out the windows of the focused workspace from one line of text.
+
+  fili-arrange 'Google Chrome | Aiguillage / Facteur'   apply a layout
+  fili-arrange --dry-run LAYOUT                         print what would be done, change nothing
+  fili-arrange --current                                print the layout of the focused workspace
+  fili-arrange --undo                                   put back the layout that the last apply replaced
+  fili-arrange --state                                  JSON for the Disposition modal (current layout, windows, apps, history)
+
+Grammar (two levels, like niri: a workspace is a row of columns, a column a stack of windows):
+  `|` (or `→`) starts a new column on the right, `/` (or `↓`) puts the next item below in the same column.
+  An item is an application name (`Facteur`, `chrome`: exact, word prefix, then letters in order), optionally followed by
+  `:"part of a title"` to pick one of its windows, `:view` (a view the application declares, not used yet) or `#ID`
+  (a niri window id, as the modal sends them; ignored when that window is gone).
+An item with no open window starts the application (its desktop entry) and waits for its window.
+Columns share the screen equally, windows of a column share its height; windows not named move to the right of the layout.
+Every apply records the line in ~/.local/state/filigrane/arrange.json (history of the modal, and the layout to undo).
+Nothing moves when an item names nothing. Talks to niri on its socket ($NIRI_SOCKET).
+Exit code: 0 done, 1 an item could not be resolved or placed (or nothing to undo), 2 bad usage.
+"""
+import json
+import os
+import re
+import shlex
+import socket
+import subprocess
+import sys
+import time
+import unicodedata
+
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "filigrane", "arrange.json")
+APPCOUNT = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "menu-apps-count")
+HIDDEN = "minimized"
+HISTORY_MAX = 50
+LAUNCH_TIMEOUT = 10.0
+MAX_ACTIONS = 200
+
+
+# ------------------------------------------------------------------ text
+
+def fold(s):
+    """Lowercase without accents, for matching."""
+    s = unicodedata.normalize("NFKD", s or "")
+    return "".join(c for c in s if not unicodedata.combining(c)).lower().strip()
+
+
+def split_outside_quotes(s, seps):
+    """Split s on any character of seps that is not inside double quotes; returns (parts, separators)."""
+    parts, found, cur, quoted = [], [], [], False
+    for c in s:
+        if c == '"':
+            quoted = not quoted
+            cur.append(c)
+        elif c in seps and not quoted:
+            parts.append("".join(cur))
+            found.append(c)
+            cur = []
+        else:
+            cur.append(c)
+    parts.append("".join(cur))
+    return parts, found
+
+
+ITEM = re.compile(r'^(?P<name>[^:#"]+?)\s*(?::\s*(?:"(?P<title>[^"]*)"?|(?P<view>[^#"\s][^#"]*?)))?\s*(?:#(?P<id>\d+))?$')
+
+
+def parse(text):
+    """Layout text -> list of columns, each a list of items {name, title, view, id}. Raises ValueError."""
+    text = text.replace("→", "|").replace("↓", "/")
+    columns = []
+    cols, _ = split_outside_quotes(text, "|")
+    for col in cols:
+        items = []
+        raw_items, _ = split_outside_quotes(col, "/")
+        for raw in raw_items:
+            raw = raw.strip()
+            if not raw:
+                continue
+            m = ITEM.match(raw)
+            if not m:
+                raise ValueError("cannot read %r" % raw)
+            items.append({"name": m.group("name").strip(), "title": m.group("title"),
+                          "view": (m.group("view") or "").strip() or None,
+                          "id": int(m.group("id")) if m.group("id") else None})
+        if items:
+            columns.append(items)
+    if not columns:
+        raise ValueError("empty layout")
+    return columns
+
+
+def quote_title(t):
+    t = (t or "").replace('"', "").strip()
+    return t[:40].strip()
+
+
+def format_item(it, with_id=False):
+    s = it["name"]
+    if it.get("title"):
+        s += ':"%s"' % quote_title(it["title"])
+    elif it.get("view"):
+        s += ":" + it["view"]
+    if with_id and it.get("id") is not None:
+        s += "#%d" % it["id"]
+    return s
+
+
+def format_layout(columns, with_id=False):
+    return " | ".join(" / ".join(format_item(it, with_id) for it in col) for col in columns)
+
+
+def score(query, *names):
+    """3 exact, 2 word prefix, 1 letters in order, 0 no match (best over the names)."""
+    q = fold(query)
+    if not q:
+        return 0
+    best = 0
+    for n in names:
+        n = fold(n)
+        if not n:
+            continue
+        if n == q:
+            return 3
+        words = re.split(r"[\s\-_.]+", n)
+        if n.startswith(q) or any(w.startswith(q) for w in words):
+            best = max(best, 2)
+            continue
+        it = iter(n)
+        if all(c in it for c in q):
+            best = max(best, 1)
+    return best
+
+
+# ------------------------------------------------------------------ desktop entries
+
+def data_dirs():
+    home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    rest = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    return [home] + [d for d in rest.split(":") if d]
+
+
+def read_desktop(path):
+    entry, section = {}, None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("["):
+                    section = line
+                    continue
+                if section != "[Desktop Entry]" or "=" not in line or line.startswith("#"):
+                    continue
+                k, v = line.split("=", 1)
+                entry.setdefault(k.strip(), v.strip())
+    except OSError:
+        return None
+    return entry
+
+
+def load_apps():
+    """Visible applications: {id, name, exec, terminal, icon, wmclass}, the first data dir wins for an id."""
+    seen, apps = set(), []
+    for d in data_dirs():
+        base = os.path.join(d, "applications")
+        if not os.path.isdir(base):
+            continue
+        for root, _dirs, files in os.walk(base):
+            for fn in sorted(files):
+                if not fn.endswith(".desktop"):
+                    continue
+                did = os.path.relpath(os.path.join(root, fn), base)[:-8].replace("/", "-")
+                if did in seen:
+                    continue
+                seen.add(did)
+                e = read_desktop(os.path.join(root, fn))
+                if not e or e.get("Type", "Application") != "Application":
+                    continue
+                apps.append({"id": did, "name": e.get("Name", did), "exec": e.get("Exec", ""),
+                             "terminal": e.get("Terminal", "false").lower() == "true", "icon": e.get("Icon", ""),
+                             "wmclass": e.get("StartupWMClass", ""),
+                             "hidden": e.get("NoDisplay", "false").lower() == "true" or e.get("Hidden", "false").lower() == "true"})
+    return apps
+
+
+def app_for(app_id, apps):
+    """Desktop entry of a window's app_id (same order as Quickshell's heuristic lookup)."""
+    if not app_id:
+        return None
+    low = app_id.lower()
+    for test in (lambda a: a["id"] == app_id, lambda a: a["id"].lower() == low,
+                 lambda a: a["wmclass"].lower() == low, lambda a: a["id"].lower().split(".")[-1] == low,
+                 lambda a: a["id"].lower() == low.split(".")[-1]):
+        for a in apps:
+            if test(a):
+                return a
+    return None
+
+
+def exec_line(app):
+    """Exec of a desktop entry without its field codes, as an argument list."""
+    try:
+        args = shlex.split(app["exec"])
+    except ValueError:
+        return []
+    out = []
+    for a in args:
+        if re.fullmatch(r"%[fFuUdDnNickvm]", a):
+            continue
+        out.append(a.replace("%%", "%"))
+    if app["terminal"]:
+        out = ["fili-terminal", "-e"] + out
+    return out
+
+
+# ------------------------------------------------------------------ niri
+
+class Niri:
+    """niri on its socket: state() and act(action)."""
+
+    def __init__(self):
+        self.path = os.environ.get("NIRI_SOCKET")
+        if not self.path:
+            raise SystemExit("fili-arrange: NIRI_SOCKET is not set (not in a niri session)")
+        self.log = []
+
+    def req(self, r):
+        s = socket.socket(socket.AF_UNIX)
+        s.connect(self.path)
+        s.sendall((json.dumps(r) + "\n").encode())
+        reply = json.loads(s.makefile().readline())
+        s.close()
+        if "Err" in reply:
+            raise RuntimeError(reply["Err"])
+        return reply["Ok"]
+
+    def state(self):
+        return self.req("Windows")["Windows"], self.req("Workspaces")["Workspaces"]
+
+    def act(self, action):
+        self.log.append(action)
+        self.req({"Action": action})
+
+
+class Layout:
+    """Columns of one workspace from niri's window list."""
+
+    def __init__(self, windows, ws_id):
+        self.by_id = {w["id"]: w for w in windows}
+        cols = {}
+        for w in windows:
+            pos = (w.get("layout") or {}).get("pos_in_scrolling_layout")
+            if w.get("workspace_id") == ws_id and pos and not w.get("is_floating"):
+                cols.setdefault(pos[0], []).append((pos[1], w["id"]))
+        self.columns = [[i for _, i in sorted(cols[k])] for k in sorted(cols)]
+
+    def column_of(self, wid):
+        for i, c in enumerate(self.columns):
+            if wid in c:
+                return i, c
+        return None, None
+
+
+def focused_workspace(workspaces):
+    return next((w for w in workspaces if w.get("is_focused")), None) or next((w for w in workspaces if w.get("is_active")), None)
+
+
+# ------------------------------------------------------------------ names
+
+def window_name(w, apps):
+    a = app_for(w.get("app_id"), apps)
+    return a["name"] if a else (w.get("app_id") or "?")
+
+
+def current_layout(windows, ws_id, apps, with_id=False):
+    """Items of the focused workspace's columns; a title only when one name stands for several windows."""
+    lay = Layout(windows, ws_id)
+    names = {}
+    for c in lay.columns:
+        for i in c:
+            names.setdefault(window_name(lay.by_id[i], apps), []).append(i)
+    cols = []
+    for c in lay.columns:
+        col = []
+        for i in c:
+            w = lay.by_id[i]
+            n = window_name(w, apps)
+            col.append({"name": n, "title": w.get("title") if len(names[n]) > 1 else None, "view": None, "id": i})
+        cols.append(col)
+    return cols
+
+
+def resolve(columns, windows, apps):
+    """Each item gets "wid" (an open window) or "app" (an entry to start). Returns the list of errors."""
+    used, errors = set(), []
+    recent = lambda w: (w.get("focus_timestamp") or {}).get("secs", 0) * 1e9 + (w.get("focus_timestamp") or {}).get("nanos", 0)
+    by_id = {w["id"]: w for w in windows}
+    items = [it for col in columns for it in col]
+    # Explicit ids first, so a name never takes the window another item names by id
+    for it in items:
+        if it["id"] is not None and it["id"] in by_id and it["id"] not in used:
+            it["wid"] = it["id"]
+            it["name"] = window_name(by_id[it["id"]], apps)
+            used.add(it["id"])
+    for it in items:
+        if it.get("wid") is not None:
+            continue
+        best, best_key = None, None
+        for w in windows:
+            if w["id"] in used:
+                continue
+            s = score(it["name"], window_name(w, apps), w.get("app_id") or "")
+            if s == 0:
+                continue
+            if it["title"] and fold(it["title"]) not in fold(w.get("title")):
+                continue
+            key = (s, recent(w))
+            if best_key is None or key > best_key:
+                best, best_key = w, key
+        cand = [(score(it["name"], a["name"], a["id"]), not a["hidden"], a) for a in apps if exec_line(a)] if not it["title"] else []
+        cand = sorted((c for c in cand if c[0] > 0), key=lambda c: (c[0], c[1]), reverse=True)
+        # A window matched worse than an application is not that application ("ai" is Aiguillage, not fili-mail)
+        if best is not None and cand and cand[0][0] > best_key[0]:
+            best = None
+        if best is not None:
+            it["wid"] = best["id"]
+            it["name"] = window_name(best, apps)
+            used.add(best["id"])
+            continue
+        if it["title"]:
+            errors.append('no open window of "%s" with "%s" in its title' % (it["name"], it["title"]))
+            continue
+        if not cand:
+            errors.append('no application named "%s"' % it["name"])
+            continue
+        it["app"] = cand[0][2]
+        it["name"] = it["app"]["name"]
+    return errors
+
+
+# ------------------------------------------------------------------ placing
+
+def launch(niri, columns, ws_id, dry):
+    """Start the applications of the items without a window and give each its new window. Returns the errors."""
+    todo = [it for col in columns for it in col if it.get("wid") is None and it.get("app")]
+    if not todo:
+        return []
+    if dry:
+        for it in todo:
+            print("start %s" % " ".join(exec_line(it["app"])))
+            it["wid"] = -1 - todo.index(it)
+        return []
+    before = {w["id"] for w in niri.state()[0]}
+    for it in todo:
+        subprocess.Popen(exec_line(it["app"]), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    deadline = time.monotonic() + LAUNCH_TIMEOUT
+    taken = set()
+    while time.monotonic() < deadline and any(it.get("wid") is None for it in todo):
+        time.sleep(0.15)
+        new = [w for w in niri.state()[0] if w["id"] not in before and w["id"] not in taken]
+        for it in todo:
+            if it.get("wid") is not None:
+                continue
+            a = it["app"]
+            match = next((w for w in new if w["id"] not in taken and app_for(w.get("app_id"), [a])), None)
+            if match:
+                it["wid"] = match["id"]
+                taken.add(match["id"])
+    # A window that came but under another app_id (a launcher script, a web app): given in order to what is left
+    if any(it.get("wid") is None for it in todo):
+        new = [w for w in niri.state()[0] if w["id"] not in before and w["id"] not in taken]
+        for it in todo:
+            if it.get("wid") is None and new:
+                it["wid"] = new.pop(0)["id"]
+    return ["%s did not open a window within %d s" % (it["app"]["name"], LAUNCH_TIMEOUT) for it in todo if it.get("wid") is None]
+
+
+def arrange(niri, plan, ws_id):
+    """Move the windows of plan (columns of window ids) into place on workspace ws_id, first columns on the left."""
+    ids = [w for col in plan for w in col]
+    target = {w: tuple(col) for col in plan for w in col}
+    windows, workspaces = niri.state()
+    hidden = {w["id"] for w in workspaces if w.get("name") == HIDDEN}
+    by_id = {w["id"]: w for w in windows}
+
+    def act(a):
+        if len(niri.log) >= MAX_ACTIONS:
+            raise RuntimeError("too many steps, stopped")
+        niri.act(a)
+
+    # 1. Every window on the workspace, tiled; a minimized one leaves the list of minimized windows
+    for w in ids:
+        win = by_id.get(w)
+        if win is None:
+            continue
+        if win.get("workspace_id") != ws_id:
+            act({"MoveWindowToWorkspace": {"window_id": w, "reference": {"Id": ws_id}, "focus": False}})
+            if win.get("workspace_id") in hidden:
+                forget_minimized(w)
+        if win.get("is_floating"):
+            act({"MoveWindowToTiling": {"id": w}})
+    # 2. Each window alone in its column, unless that column is already exactly its target column
+    while True:
+        lay = Layout(niri.state()[0], ws_id)
+        w = next((w for w in ids if (lambda c: c is not None and len(c) > 1 and tuple(c) != target[w])(lay.column_of(w)[1])), None)
+        if w is None:
+            break
+        act({"FocusWindow": {"id": w}})
+        act({"ExpelWindowFromColumn": {}})
+    # 3. Columns in order: the first window's column to its index, the others consumed into it, at the bottom
+    for i, col in enumerate(plan):
+        lay = Layout(niri.state()[0], ws_id)
+        if lay.column_of(col[0])[0] != i:
+            act({"FocusWindow": {"id": col[0]}})
+            act({"MoveColumnToIndex": {"index": i + 1}})
+        for j in range(1, len(col)):
+            lay = Layout(niri.state()[0], ws_id)
+            ci, c = lay.column_of(col[j])
+            if ci == i and c[:j + 1] == list(col[:j + 1]):
+                continue
+            act({"FocusWindow": {"id": col[j]}})
+            act({"MoveColumnToIndex": {"index": i + 2}})
+            act({"ConsumeOrExpelWindowLeft": {"id": None}})
+    # 4. Equal widths, equal heights, no tabs
+    share = 100.0 / len(plan)
+    for col in plan:
+        act({"FocusWindow": {"id": col[0]}})
+        act({"SetColumnDisplay": {"display": "Normal"}})
+        act({"SetColumnWidth": {"change": {"SetProportion": share}}})
+        for w in col:
+            act({"ResetWindowHeight": {"id": w}})
+    # 5. The last column focused first so the view scrolls to show the whole layout, then the first window
+    act({"FocusWindow": {"id": plan[-1][-1]}})
+    act({"FocusWindow": {"id": plan[0][0]}})
+
+
+def forget_minimized(wid):
+    """Drop a window from fili-window's list of minimized windows (it is placed elsewhere now)."""
+    path = os.path.join(os.path.dirname(STATE), "minimized.json")
+    try:
+        with open(path) as f:
+            data = json.load(f)
+        if data.pop(str(wid), None) is not None:
+            with open(path + ".tmp", "w") as f:
+                json.dump(data, f)
+            os.replace(path + ".tmp", path)
+    except (OSError, ValueError):
+        pass
+
+
+class DryNiri:
+    """Records the actions instead of doing them (state read from the real niri once)."""
+
+    def __init__(self, real):
+        self.snapshot = real.state()
+        self.log = []
+
+    def state(self):
+        return self.snapshot
+
+    def act(self, action):
+        self.log.append(action)
+
+
+# ------------------------------------------------------------------ state file
+
+def load_state():
+    try:
+        with open(STATE) as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(data):
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    with open(STATE + ".tmp", "w") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(STATE + ".tmp", STATE)
+
+
+def remember(layout_text, undo_text, ws_id):
+    data = load_state()
+    hist = [h for h in data.get("history", []) if isinstance(h, dict) and h.get("layout") != layout_text]
+    old = next((h for h in data.get("history", []) if isinstance(h, dict) and h.get("layout") == layout_text), {})
+    hist.insert(0, {"layout": layout_text, "count": int(old.get("count", 0)) + 1, "last": int(time.time())})
+    data["history"] = hist[:HISTORY_MAX]
+    if undo_text:
+        data["undo"] = {"workspace": ws_id, "layout": undo_text}
+    else:
+        data.pop("undo", None)
+    save_state(data)
+
+
+def app_counts():
+    out = {}
+    try:
+        with open(APPCOUNT) as f:
+            for line in f:
+                parts = line.rstrip("\n").split("\t")
+                if len(parts) == 2 and parts[0].isdigit():
+                    out[parts[1]] = int(parts[0])
+    except OSError:
+        pass
+    return out
+
+
+# ------------------------------------------------------------------ commands
+
+def cmd_state(niri):
+    """Everything the modal needs, in one read."""
+    windows, workspaces = niri.state()
+    apps = load_apps()
+    ws = focused_workspace(workspaces)
+    ws_id = ws["id"] if ws else None
+    hidden = {w["id"] for w in workspaces if w.get("name") == HIDDEN}
+    data = load_state()
+    counts = app_counts()
+    used = {}
+    for h in data.get("history", []):
+        try:
+            for col in parse(h.get("layout", "")):
+                for it in col:
+                    used[it["name"]] = used.get(it["name"], 0) + int(h.get("count", 1))
+        except (ValueError, AttributeError):
+            continue
+    recent = lambda w: (w.get("focus_timestamp") or {}).get("secs", 0) + (w.get("focus_timestamp") or {}).get("nanos", 0) / 1e9
+    out_windows = []
+    for w in sorted(windows, key=recent, reverse=True):
+        a = app_for(w.get("app_id"), apps)
+        out_windows.append({"id": w["id"], "name": window_name(w, apps), "app_id": w.get("app_id") or "",
+                            "title": w.get("title") or "", "icon": (a or {}).get("icon", ""),
+                            "here": w.get("workspace_id") == ws_id, "minimized": w.get("workspace_id") in hidden})
+    names, out_apps = set(), []
+    for a in apps:
+        if a["hidden"] or not exec_line(a) or a["name"] in names:
+            continue
+        names.add(a["name"])
+        out_apps.append({"name": a["name"], "icon": a["icon"], "uses": counts.get(a["name"], 0) + 3 * used.get(a["name"], 0)})
+    out_apps.sort(key=lambda a: (-a["uses"], fold(a["name"])))
+    cur = current_layout(windows, ws_id, apps) if ws_id is not None else []
+    print(json.dumps({"current": format_layout(cur) if cur else "", "windows": out_windows, "apps": out_apps,
+                      "history": [h["layout"] for h in data.get("history", []) if isinstance(h, dict) and h.get("layout")][:4],
+                      "undo": bool(data.get("undo"))}, ensure_ascii=False))
+    return 0
+
+
+def apply(niri, text, dry=False, record=True):
+    try:
+        columns = parse(text)
+    except ValueError as e:
+        print("fili-arrange: %s" % e, file=sys.stderr)
+        return 2
+    if dry:
+        niri = DryNiri(niri)
+    windows, workspaces = niri.state()
+    ws = focused_workspace(workspaces)
+    if ws is None:
+        print("fili-arrange: no focused workspace", file=sys.stderr)
+        return 1
+    apps = load_apps()
+    errors = resolve(columns, windows, apps)
+    if errors:
+        # Nothing moves when a name means nothing: the line is wrong, not the screen
+        for e in errors:
+            print("fili-arrange: %s" % e, file=sys.stderr)
+        return 1
+    undo = format_layout(current_layout(windows, ws["id"], apps, with_id=True), with_id=True)
+    errors += launch(niri, columns, ws["id"], dry)
+    plan = [[it["wid"] for it in col if it.get("wid") is not None] for col in columns]
+    plan = [c for c in plan if c]
+    if dry:
+        for col in columns:
+            for it in col:
+                what = "window %d" % it["wid"] if (it.get("wid") or -1) >= 0 else ("start " + it["app"]["name"] if it.get("app") else "nothing")
+                print("%s -> %s" % (format_item(it), what))
+    if plan and not dry:
+        try:
+            arrange(niri, plan, ws["id"])
+        except RuntimeError as e:
+            errors.append(str(e))
+    elif plan and dry:
+        # The steps depend on niri's answers between them: only the target is printed
+        print("layout: " + " | ".join(" / ".join(str(w) for w in c) for c in plan))
+    for e in errors:
+        print("fili-arrange: %s" % e, file=sys.stderr)
+    if not dry and record and plan and not errors:
+        remember(format_layout(columns), undo, ws["id"])
+    return 1 if errors else 0
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if argv else 2
+    niri = Niri()
+    if argv[0] == "--current":
+        windows, workspaces = niri.state()
+        ws = focused_workspace(workspaces)
+        print(format_layout(current_layout(windows, ws["id"], load_apps())) if ws else "")
+        return 0
+    if argv[0] == "--state":
+        return cmd_state(niri)
+    if argv[0] == "--undo":
+        undo = load_state().get("undo")
+        if not undo:
+            print("fili-arrange: nothing to undo", file=sys.stderr)
+            return 1
+        rc = apply(niri, undo["layout"], record=False)
+        data = load_state()
+        data.pop("undo", None)
+        save_state(data)
+        return rc
+    if argv[0] == "--dry-run":
+        return apply(niri, " ".join(argv[1:]), dry=True)
+    if argv[0] == "--":
+        argv = argv[1:]
+    return apply(niri, " ".join(argv))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
