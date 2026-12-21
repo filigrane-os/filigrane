@@ -361,5 +361,10 @@ ok(st["saved"] == [{"name": "Travail", "layout": "fa 60% / ch | aig"}] and st["w
    and next(a for a in st["apps"] if a["name"] == "Baladeur")["views"] == [{"name": "albums", "label": "Albums"}],
    "--state gives the saved layouts and the views of windows and applications", out.getvalue()[:300])
 ok(fa.forget_layout("travail") == 0 and fa.load_state()["saved"] == {}, "a saved layout forgotten")
+env = os.environ.pop("FILI_SHELL_DIRS", None)
+os.environ["XDG_DATA_HOME"] = "/x/data"
+ok(fa.shell_dirs() == ["/x/data/filigrane/shell", "/usr/share/filigrane/shell"], "a catalog of a build from source wins over the package", repr(fa.shell_dirs()))
+if env is not None:
+    os.environ["FILI_SHELL_DIRS"] = env
 
 sys.exit(fail)

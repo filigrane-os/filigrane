@@ -262,7 +262,8 @@ def shell_dirs():
     if v:
         return [d for d in v.split(":") if d]
     home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
-    return ["/usr/share/filigrane/shell", os.path.join(home, "filigrane", "shell")]
+    # A build from source (~/.local) wins over the package, as a file of your own does
+    return [os.path.join(home, "filigrane", "shell"), "/usr/share/filigrane/shell"]
 
 
 def load_catalogs():
