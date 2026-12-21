@@ -1,0 +1,114 @@
+#!/bin/sh
+# Sound outputs and inputs (WirePlumber, through wpctl): the Sound pane of Réglages, scripts and the assistant. Usage:
+# fili-sound status [--json]        the outputs and inputs, the default ones, their volume. JSON:
+#                                   {"available", "outputs": [{id, name, node, default, volume, muted}], "inputs": [...]}
+#                                   (volume in percent; a filter such as the speaker DSP of a Mac counts as an output)
+# fili-sound default ID             make output or input ID the default one (wpctl set-default)
+# fili-sound volume ID|output|input PERCENT   volume of a device, or of the default output or input (0 to 150)
+# fili-sound mute ID|output|input on|off|toggle
+# $FILI_WPCTL replaces wpctl (tests: never a test PipeWire, it takes the sound cards of the session).
+# Messages in English, translated by lib/i18n/<language>.sh (see lib/i18n.sh)
+FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
+# shellcheck source=/dev/null disable=SC2059
+if [ -r "$FILI_LIB/i18n.sh" ]; then . "$FILI_LIB/i18n.sh"; else t() { _t=$1; shift; printf -- "$_t" "$@"; }; fi
+set -u
+WPCTL="${FILI_WPCTL:-wpctl}"
+
+usage() { t 'usage: fili-sound status [--json] | default ID | volume ID|output|input PERCENT | mute ID|output|input on|off|toggle\n' >&2; exit 2; }
+
+# The audio devices of `wpctl status`, one per line: "output|input ID DEFAULT(0|1)". Sinks and sources of the Audio
+# section, and the filters that are a sink or a source themselves (the speaker DSP); streams and video are left out.
+devices() {
+    $WPCTL status 2> /dev/null | awk '
+        /^Audio/ { audio = 1; next }
+        /^[A-Za-z]/ { audio = 0 }
+        !audio { next }
+        /Sinks:/ { part = "output"; next }
+        /Sources:/ { part = "input"; next }
+        /Filters:/ { part = "filter"; next }
+        /Devices:|Streams:/ { part = ""; next }
+        part == "" { next }
+        match($0, /[0-9]+\. /) {
+            id = substr($0, RSTART, RLENGTH - 2)
+            star = index(substr($0, 1, RSTART), "*") > 0
+            kind = part
+            if (part == "filter") {
+                if ($0 ~ /\[Audio\/Sink\]/) kind = "output"
+                else if ($0 ~ /\[Audio\/Source\]/) kind = "input"
+                else next
+            }
+            print kind, id, star
+        }'
+}
+
+# name ID: what the user knows the device by (node.description, else node.nick, else node.name), then its node.name
+info() {
+    $WPCTL inspect "$1" 2> /dev/null | awk -F' = ' '
+        { gsub(/^[ *]+/, "", $1); v = $2; gsub(/^"|"$/, "", v) }
+        $1 == "node.description" { d = v } $1 == "node.nick" { k = v } $1 == "node.name" { n = v }
+        END { print (d != "" ? d : k != "" ? k : n); print n }'
+}
+
+# volume ID: "PERCENT MUTED(0|1)" from `wpctl get-volume` ("Volume: 0.40 [MUTED]")
+volume_of() {
+    $WPCTL get-volume "$1" 2> /dev/null | awk '{ printf "%d %d\n", $2 * 100 + 0.5, ($0 ~ /MUTED/) }'
+}
+
+status_json() {
+    list="$(devices)"
+    if [ -z "$list" ] && ! $WPCTL status > /dev/null 2>&1; then
+        echo '{"available":false,"outputs":[],"inputs":[]}'
+        return
+    fi
+    printf '%s\n' "$list" | while read -r kind id def; do
+        [ -n "$id" ] || continue
+        names="$(info "$id")"
+        name="$(printf '%s\n' "$names" | sed -n 1p)"
+        node="$(printf '%s\n' "$names" | sed -n 2p)"
+        v="$(volume_of "$id")"; [ -n "$v" ] || v="0 0"
+        jq -cn --arg kind "$kind" --argjson id "$id" --arg name "$name" --arg node "$node" --argjson def "$def" \
+            --argjson vol "${v%% *}" --argjson muted "${v##* }" \
+            '{kind: $kind, id: $id, name: $name, node: $node, default: ($def == 1), volume: $vol, muted: ($muted == 1)}'
+    done | jq -sc '{available: true,
+        outputs: [.[] | select(.kind == "output") | del(.kind)],
+        inputs: [.[] | select(.kind == "input") | del(.kind)]}'
+}
+
+# target ID|output|input: the wpctl name of a device, refused when it is not an audio output or input
+target() {
+    case "$1" in
+    output) echo '@DEFAULT_AUDIO_SINK@'; return ;;
+    input) echo '@DEFAULT_AUDIO_SOURCE@'; return ;;
+    '' | *[!0-9]*) t 'not a sound device: %s\n' "$1" >&2; exit 2 ;;
+    esac
+    devices | awk -v id="$1" '$2 == id { found = 1 } END { exit !found }' || { t 'not a sound device: %s\n' "$1" >&2; exit 2; }
+    echo "$1"
+}
+
+case "${1:-status}" in
+status)
+    if [ "${2:-}" = --json ]; then status_json; exit; fi
+    status_json | jq -r '(.outputs[] | "output \(.id)\t\(if .default then "*" else " " end) \(.name)\t\(.volume)%\(if .muted then " muted" else "" end)"),
+        (.inputs[] | "input  \(.id)\t\(if .default then "*" else " " end) \(.name)\t\(.volume)%\(if .muted then " muted" else "" end)")'
+    ;;
+default)
+    [ $# = 2 ] || usage
+    case "$2" in output | input) usage ;; esac
+    id="$(target "$2")" || exit 2
+    $WPCTL set-default "$id" || { t 'could not make %s the default device\n' "$2" >&2; exit 1; }
+    ;;
+volume)
+    [ $# = 3 ] || usage
+    case "$3" in '' | *[!0-9]*) t 'not a volume: %s (0 to 150)\n' "$3" >&2; exit 2 ;; esac
+    [ "$3" -le 150 ] || { t 'not a volume: %s (0 to 150)\n' "$3" >&2; exit 2; }
+    id="$(target "$2")" || exit 2
+    $WPCTL set-volume "$id" "$3%" || { t 'could not change the volume\n' >&2; exit 1; }
+    ;;
+mute)
+    [ $# = 3 ] || usage
+    case "$3" in on) m=1 ;; off) m=0 ;; toggle) m=toggle ;; *) usage ;; esac
+    id="$(target "$2")" || exit 2
+    $WPCTL set-mute "$id" "$m" || { t 'could not change the volume\n' >&2; exit 1; }
+    ;;
+*) usage ;;
+esac
