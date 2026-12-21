@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# display-save against a fake niri: save, status, update and remove, in a throwaway HOME
+# display-save against a fake niri: save, status, update, remove and reset, in a throwaway HOME
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 tool="$root/dotfiles/home/.local/bin/display-save"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/home"
-printf '#!/bin/sh\ncat "%s/outputs.json"\n' "$tmp" >"$tmp/bin/niri"
+printf '#!/bin/sh\nif [ "$2" = output ]; then echo "$*" >>"%s/moved"; else cat "%s/outputs.json"; fi\n' "$tmp" "$tmp" >"$tmp/bin/niri"
 for c in pkill notify-send; do printf '#!/bin/sh\n' >"$tmp/bin/$c"; done
 printf '#!/bin/sh\nmv "$2" "%s/trashed"\n' "$tmp" >"$tmp/bin/gio"
 chmod +x "$tmp"/bin/*
@@ -52,4 +52,12 @@ rm "$tmp/home/.config/kanshi/profiles.d/05-turned.conf"
 run remove 10-desk.conf 2>/dev/null && { echo "check-display-save: removed a hand-written file" >&2; exit 1; }
 printf 'profile other {\n    output eDP-9 disable\n}\n' >"$tmp/home/.config/kanshi/profiles.d/10-desk.conf"
 expect "$(field 'd["state"]')" saved "a hand-written profile for other screens"
+# Reset: the screens that are on side by side, the built-in one first, a screen that is off left alone
+cat >"$tmp/outputs.json" <<J
+{"HDMI-A-1": {"name": "HDMI-A-1", "logical": {"x": 0, "y": 500, "width": 2560, "height": 1440}},
+ "DP-2": {"name": "DP-2", "logical": null},
+ "eDP-1": {"name": "eDP-1", "logical": {"x": 2560, "y": 0, "width": 1280, "height": 800}}}
+J
+run reset
+expect "$(tr '\n' ';' <"$tmp/moved")" "msg output eDP-1 position set 0 0;msg output HDMI-A-1 position set 1280 0;" "reset side by side"
 echo "ok - display-save"

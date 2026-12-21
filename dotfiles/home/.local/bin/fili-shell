@@ -33,6 +33,7 @@
 # fili-shell taskbar [hint|DIGIT]                    taskbar: type the number of a window (Mod+Alt+0..9), release the keys to go there
 # fili-shell switcher next|prev [app]               window switcher (Mod+Tab / Alt+Tab, hold and release); app: current application only
 # fili-shell arrange                               opens/closes Disposition: type the layout of the workspace (Mod+G, fili-arrange)
+# fili-shell identify                              shows the name of each screen on it for a few seconds (Displays > Identify)
 # fili-shell osd volume|brightness|keyboard up|down [fine]   changes the level and shows it (volume also: mute); fine = small step (Alt)
 # fili-shell reload                                 reloads the config
 D="${XDG_RUNTIME_DIR:-/tmp}"
@@ -51,7 +52,7 @@ request() {
     cat "$r"
     rm -f "$r"
 }
-usage() { sed -n '6,37p' "$0" >&2; exit 2; }
+usage() { sed -n '6,38p' "$0" >&2; exit 2; }
 
 case "$1 $2" in
     "bar refresh") shift 2; send "bar refresh $*"; exit 0 ;;
@@ -88,6 +89,7 @@ case "$1 $2" in
     "taskbar "*) send "taskbar ${2:-hint}"; exit 0 ;;
     "switcher "*) send "switcher ${2:-next}${3:+ $3}"; exit 0 ;;
     "arrange "*) send "arrange toggle"; exit 0 ;;
+    "identify "*) send identify; exit 0 ;;
     "osd "*) send "osd ${2:-} ${3:-} ${4:-}"; exit 0 ;;
     "reload "*) send reload; exit 0 ;;
     "launcher "*) shift ;;
