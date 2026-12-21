@@ -37,6 +37,8 @@ Singleton {
     property var choices: ({})
     // Message under the line (an item that names nothing), cleared by typing
     property string error: ""
+    // Enter took the name being typed (completed, its list closed): the next Enter applies the layout
+    property bool accepted: false
 
     readonly property var parsed: parse(text)
     readonly property var resolved: resolveAll(parsed, choices)
@@ -47,7 +49,7 @@ Singleton {
     // Every match of the name being typed, listed under the line when there is a choice (two windows of Chrome, a new
     // one): { list, at } (at = the one taken), or null
     readonly property var matches: {
-        const r = !untouched && active >= 0 ? resolved[active] : null;
+        const r = !untouched && !accepted && active >= 0 ? resolved[active] : null;
         if (!r || r.kind === "none" || r.list.length < 2)
             return null;
         return { list: r.list, at: Math.max(0, r.list.findIndex(c => keyOf(c) === keyOf(r))) };
@@ -204,6 +206,7 @@ Singleton {
         text = s;
         cursor = pos === undefined ? s.length : pos;
         untouched = false;
+        accepted = false;
         pick = -1;
         error = "";
         reset();
@@ -242,6 +245,77 @@ Singleton {
         next[active] = { raw: parsed.tokens[active].raw, key: keyOf(m.list[k]) };
         choices = next;
     }
+    // Enter: first takes the name being typed (completion, choice in the list), then applies the layout
+    function enter() {
+        if (!untouched && !accepted && active >= 0 && pick < 0 && (ghost !== "" || matches !== null)) {
+            complete();
+            accepted = true;
+            return;
+        }
+        apply();
+    }
+
+    // ------------------------------------------------------------ the sketch, with the mouse
+
+    // Text of a token once moved: the name it resolves to (its title, view or id kept), else what was typed
+    function tokenText(t) {
+        const r = resolved[t.i];
+        if (!r || r.kind === "none" || t.bad)
+            return t.raw;
+        return r.name + (t.title !== null ? ':"' + t.title + '"' : "") + (t.view ? ":" + t.view : "") + (t.id !== null ? "#" + t.id : "");
+    }
+    // Where a tile dropped at (x, y) of a sketch w × h goes: { col, row, newCol } (newCol: a new column at index col,
+    // else row = the place in column col). The outer quarters of a column make a new column, the middle stacks.
+    function dropAt(x, y, w, h, gap) {
+        const cols = parsed.columns, n = cols.length;
+        if (n === 0)
+            return null;
+        const cw = (w - (n - 1) * gap) / n;
+        const c = Math.max(0, Math.min(n - 1, Math.floor(x / (cw + gap))));
+        const rx = x - c * (cw + gap);
+        if (rx < cw / 4)
+            return { col: c, row: 0, newCol: true };
+        if (rx > cw * 3 / 4)
+            return { col: c + 1, row: 0, newCol: true };
+        const m = cols[c].length, rh = (h - (m - 1) * gap) / m;
+        return { col: c, row: Math.max(0, Math.min(m, Math.floor((y + (rh + gap) / 2) / (rh + gap)))), newCol: false };
+    }
+    // Move token i to a drop place: the line is written again, each window keeps the match it had
+    function moveToken(i, d) {
+        const t = parsed.tokens[i];
+        if (!t || !d)
+            return;
+        const cols = parsed.columns.map(c => c.slice());
+        cols[t.col][t.row] = null;
+        if (d.newCol)
+            cols.splice(d.col, 0, [t]);
+        else
+            cols[d.col].splice(d.row, 0, t);
+        const out = cols.map(c => c.filter(x => x !== null)).filter(c => c.length > 0);
+        const next = {};
+        let k = 0;
+        for (const c of out)
+            for (const x of c) {
+                const r = resolved[x.i];
+                if (r && r.kind !== "none")
+                    next[k] = { raw: tokenText(x), key: keyOf(r) };
+                k++;
+            }
+        const line = out.map(c => c.map(tokenText).join(" / ")).join(" | ");
+        choices = next;
+        setText(line);
+        accepted = true;
+    }
+    // A click on a tile: the cursor goes to that name
+    function focusToken(i) {
+        const t = parsed.tokens[i];
+        if (!t)
+            return;
+        untouched = false;
+        cursor = t.end;
+        accepted = true;
+        reset();
+    }
     // Tab: the next match of the active token (Shift+Tab: the previous one)
     function cycle(d) {
         if (active < 0)
@@ -254,6 +328,7 @@ Singleton {
         next[active] = { raw: t.raw, key: keyOf(r.list[(at + d + r.list.length) % r.list.length]) };
         choices = next;
         untouched = false;
+        accepted = false;
     }
 
     // ------------------------------------------------------------ applying
@@ -491,7 +566,7 @@ Singleton {
                             if (k.key === Qt.Key_Escape)
                                 ar.close();
                             else if (k.key === Qt.Key_Return || k.key === Qt.Key_Enter)
-                                ar.apply();
+                                ar.enter();
                             else if (ctrl && k.key === Qt.Key_Z)
                                 ar.undo();
                             else if (ar.untouched && k.key === Qt.Key_Backspace && input.selectedText === "")
@@ -647,6 +722,25 @@ Singleton {
                     implicitHeight: 200
                     visible: !ar.listing && ar.parsed.columns.length > 0
                     readonly property int gap: FiliTheme.space1
+                    // Drag of a tile: the token moved and where it would go
+                    property int from: -1
+                    property var hint: null
+                    // Where the dragged tile goes: a bar between columns, or between the tiles of a column
+                    Rectangle {
+                        z: 2
+                        visible: sketch.hint !== null
+                        color: FiliTheme.voile
+                        radius: FiliTheme.radiusMark
+                        readonly property int n: Math.max(1, ar.parsed.columns.length)
+                        readonly property real cw: (sketch.width - (n - 1) * sketch.gap) / n
+                        readonly property int m: sketch.hint && !sketch.hint.newCol ? ar.parsed.columns[sketch.hint.col]?.length ?? 1 : 1
+                        readonly property real rh: (sketch.height - (m - 1) * sketch.gap) / m
+                        x: !sketch.hint ? 0 : sketch.hint.newCol ? Math.max(0, Math.min(sketch.width - 3, sketch.hint.col * (cw + sketch.gap) - sketch.gap / 2 - 1.5))
+                            : sketch.hint.col * (cw + sketch.gap)
+                        y: !sketch.hint || sketch.hint.newCol ? 0 : Math.max(0, Math.min(sketch.height - 3, sketch.hint.row * (rh + sketch.gap) - sketch.gap / 2 - 1.5))
+                        width: sketch.hint && !sketch.hint.newCol ? cw : 3
+                        height: sketch.hint && !sketch.hint.newCol ? 3 : sketch.height
+                    }
                     Row {
                         anchors.fill: parent
                         spacing: sketch.gap
@@ -672,6 +766,7 @@ Singleton {
                                         height: (colItem.height - (colItem.modelData.length - 1) * sketch.gap) / colItem.modelData.length
                                         radius: FiliTheme.radiusControl
                                         color: tile.here ? FiliTheme.nuit3 : FiliTheme.nuit2
+                                        opacity: sketch.from === tile.idx ? 0.4 : 1
                                         border { width: 1; color: tile.none ? FiliTheme.cendre : tile.here ? FiliTheme.voile : FiliTheme.nuit4 }
                                         clip: true
                                         Column {
@@ -708,6 +803,33 @@ Singleton {
                                                     : tile.res.minimized ? FiliI18n.tr("Minimized") : (tile.res.title !== tile.res.name ? tile.res.title : "")
                                                 color: tile.none ? FiliTheme.cendre : FiliTheme.ardoise
                                                 font { family: FiliTheme.font; pixelSize: FiliTheme.sizeSmall }
+                                            }
+                                        }
+                                        // Drag to rearrange (the line is written again), click to edit that name
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            property point start
+                                            cursorShape: sketch.from === tile.idx ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                            preventStealing: true
+                                            onPressed: m => start = Qt.point(m.x, m.y)
+                                            onPositionChanged: m => {
+                                                if (sketch.from < 0 && Math.abs(m.x - start.x) + Math.abs(m.y - start.y) < 6)
+                                                    return;
+                                                sketch.from = tile.idx;
+                                                const p = mapToItem(sketch, m.x, m.y);
+                                                sketch.hint = ar.dropAt(p.x, p.y, sketch.width, sketch.height, sketch.gap);
+                                            }
+                                            onReleased: {
+                                                if (sketch.from === tile.idx)
+                                                    ar.moveToken(tile.idx, sketch.hint);
+                                                else
+                                                    ar.focusToken(tile.idx);
+                                                sketch.from = -1;
+                                                sketch.hint = null;
+                                            }
+                                            onCanceled: {
+                                                sketch.from = -1;
+                                                sketch.hint = null;
                                             }
                                         }
                                     }

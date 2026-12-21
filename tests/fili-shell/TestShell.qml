@@ -2433,6 +2433,32 @@ ShellRoot {
                 FiliArrange.setText('Google Chrome:"docs"');
                 ok(FiliArrange.resolved[0].id === 6, "disposition: a quoted title picks the window");
 
+                FiliArrange.setText("ch | ch");
+                FiliArrange.cycle(1);
+                const before = FiliArrange.resolved.map(r => r.id ?? r.kind);
+                FiliArrange.moveToken(1, { col: 0, row: 0, newCol: true });
+                ok(FiliArrange.text === "Google Chrome | Google Chrome" && FiliArrange.resolved.map(r => r.id ?? r.kind).join() === [before[1], before[0]].join(),
+                    "disposition: a tile dragged to a new column rewrites the line, each keeps its window", FiliArrange.text + " " + JSON.stringify(FiliArrange.resolved));
+                FiliArrange.setText("ch | aig / fa");
+                FiliArrange.moveToken(2, { col: 0, row: 1, newCol: false });
+                ok(FiliArrange.text === "Google Chrome / Facteur | Aiguillage", "disposition: a tile dropped under another stacks with it", FiliArrange.text);
+                FiliArrange.moveToken(0, { col: 2, row: 0, newCol: true });
+                ok(FiliArrange.text === "Facteur | Aiguillage | Google Chrome", "disposition: a tile dropped right of the last column", FiliArrange.text);
+                const d1 = FiliArrange.dropAt(10, 100, 620, 200, 10), d2 = FiliArrange.dropAt(195, 100, 620, 200, 10), d3 = FiliArrange.dropAt(100, 150, 620, 200, 10);
+                ok(d1.newCol && d1.col === 0 && d2.newCol && d2.col === 1 && !d3.newCol && d3.col === 0 && d3.row === 1,
+                    "disposition: column edges make a column, the middle stacks", JSON.stringify([d1, d2, d3]));
+                FiliArrange.focusToken(1);
+                ok(FiliArrange.active === 1, "disposition: a click on a tile edits that name");
+
+                FiliArrange.setText("ch");
+                FiliTheme.ran = [];
+                FiliArrange.enter();
+                ok(FiliArrange.open && FiliArrange.text === "Google Chrome" && FiliArrange.matches === null && FiliTheme.ran.length === 0,
+                    "disposition: the first Enter takes the name and closes its list", FiliArrange.text);
+                FiliArrange.enter();
+                ok(!FiliArrange.open && FiliTheme.ran[0] === arrange + "'Google Chrome#4'", "disposition: the second Enter applies", JSON.stringify(FiliTheme.ran));
+                FiliArrange.toggle();
+                FiliArrange.load(state);
                 FiliArrange.setText("zzz / fa");
                 FiliTheme.ran = [];
                 FiliArrange.apply();
