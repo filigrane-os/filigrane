@@ -2390,7 +2390,7 @@ ShellRoot {
                 const arrange = FiliTheme.bin + "/fili-arrange -- ";
                 FiliArrange.toggle();
                 FiliArrange.load(state);
-                ok(FiliArrange.open && FiliArrange.untouched && FiliArrange.text === "Facteur | Google Chrome" && !FiliArrange.listing
+                ok(FiliArrange.open && FiliArrange.untouched && FiliArrange.text === "Facteur | Google Chrome" && !FiliArrange.listing && FiliArrange.matches === null
                     && FiliArrange.cursor === FiliArrange.text.length
                     && JSON.stringify(FiliArrange.history) === '["Aiguillage / Facteur"]', "disposition: opens on the windows on screen, cursor at the end");
                 FiliArrange.separate("/");
@@ -2423,6 +2423,13 @@ ShellRoot {
                 FiliArrange.cycle(1);
                 FiliArrange.separate("|");
                 ok(FiliArrange.text === "ch | Google Chrome | " && FiliArrange.resolved[1].kind === "app", "disposition: the Tab choice survives the completion", JSON.stringify(FiliArrange.resolved));
+                FiliArrange.setText("ch");
+                ok(FiliArrange.matches && FiliArrange.matches.list.map(c => c.id ?? c.kind).join() === "4,6,app" && FiliArrange.matches.at === 0,
+                    "disposition: every window of the name is listed, then a new one", JSON.stringify(FiliArrange.matches));
+                FiliArrange.choose(1);
+                ok(FiliArrange.resolved[0].id === 6 && FiliArrange.matches.at === 1, "disposition: a click in the list chooses the window");
+                FiliArrange.setText("aig");
+                ok(FiliArrange.matches === null, "disposition: no list when there is no choice");
                 FiliArrange.setText('Google Chrome:"docs"');
                 ok(FiliArrange.resolved[0].id === 6, "disposition: a quoted title picks the window");
 

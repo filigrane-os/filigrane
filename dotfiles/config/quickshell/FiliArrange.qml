@@ -29,7 +29,7 @@ Singleton {
     // Line typed, cursor position (both mirrored from the input so the logic can be tested without it)
     property string text: ""
     property int cursor: 0
-    // The line is still the layout read at the opening (selected): the history is listed, ↓ walks it
+    // The line is still the windows on screen read at the opening (cursor at the end, nothing typed yet)
     property bool untouched: true
     // Row of the history list chosen with ↓ / ↑, -1 = none
     property int pick: -1
@@ -44,6 +44,14 @@ Singleton {
     readonly property int active: activeToken(parsed, cursor)
     readonly property bool listing: text.trim() === "" && history.length > 0
     readonly property string ghost: ghostText()
+    // Every match of the name being typed, listed under the line when there is a choice (two windows of Chrome, a new
+    // one): { list, at } (at = the one taken), or null
+    readonly property var matches: {
+        const r = !untouched && active >= 0 ? resolved[active] : null;
+        if (!r || r.kind === "none" || r.list.length < 2)
+            return null;
+        return { list: r.list, at: Math.max(0, r.list.findIndex(c => keyOf(c) === keyOf(r))) };
+    }
 
     readonly property string output: {
         const wsId = Niri.focused?.workspace_id ?? -1;
@@ -224,6 +232,15 @@ Singleton {
         if (base === "" || /[|/]$/.test(base))
             return;
         setText(base + (sep === "|" ? " | " : " / "));
+    }
+    // A click in the list of matches: that one for the active token
+    function choose(k) {
+        const m = matches;
+        if (!m || k < 0 || k >= m.list.length)
+            return;
+        const next = Object.assign({}, choices);
+        next[active] = { raw: parsed.tokens[active].raw, key: keyOf(m.list[k]) };
+        choices = next;
     }
     // Tab: the next match of the active token (Shift+Tab: the previous one)
     function cycle(d) {
@@ -556,6 +573,67 @@ Singleton {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 onClicked: ar.run(row.modelData)
+                            }
+                        }
+                    }
+                }
+
+                // Every match of the name being typed: Tab / Shift+Tab or a click choose
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: ar.matches !== null && !ar.listing
+                    spacing: 0
+                    Repeater {
+                        model: ar.matches ? ar.matches.list.slice(0, 8) : []
+                        delegate: Rectangle {
+                            id: mrow
+                            required property var modelData
+                            required property int index
+                            readonly property bool sel: index === ar.matches?.at
+                            Layout.fillWidth: true
+                            implicitHeight: 32
+                            radius: FiliTheme.radiusControl
+                            color: sel ? FiliTheme.nuit3 : mhover.containsMouse ? FiliTheme.alpha(FiliTheme.nuit3, 0.5) : "transparent"
+                            Rectangle {
+                                visible: mrow.sel
+                                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                                width: 3
+                                height: 18
+                                radius: FiliTheme.radiusMark
+                                color: FiliTheme.voile
+                            }
+                            Image {
+                                id: micon
+                                anchors { left: parent.left; leftMargin: FiliTheme.space3; verticalCenter: parent.verticalCenter }
+                                width: 18
+                                height: 18
+                                sourceSize: Qt.size(18, 18)
+                                source: FiliTheme.icon(mrow.modelData.icon ?? "")
+                            }
+                            Text {
+                                id: mname
+                                anchors { left: micon.right; leftMargin: FiliTheme.space2; verticalCenter: parent.verticalCenter }
+                                width: Math.min(implicitWidth, parent.width * 0.4)
+                                text: mrow.modelData.name
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                color: mrow.sel ? FiliTheme.brume : FiliTheme.brume2
+                                font { family: FiliTheme.font; pixelSize: FiliTheme.size }
+                            }
+                            Text {
+                                anchors { left: mname.right; right: parent.right; leftMargin: FiliTheme.space2; rightMargin: FiliTheme.space3; verticalCenter: parent.verticalCenter }
+                                text: mrow.modelData.kind === "app" ? "＋ " + FiliI18n.tr("New window")
+                                    : (mrow.modelData.minimized ? FiliI18n.tr("Minimized") + "  ·  " : "") + mrow.modelData.title
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                color: FiliTheme.ardoise
+                                font { family: FiliTheme.font; pixelSize: FiliTheme.size }
+                            }
+                            MouseArea {
+                                id: mhover
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: ar.choose(mrow.index)
                             }
                         }
                     }
