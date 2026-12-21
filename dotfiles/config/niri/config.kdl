@@ -472,6 +472,12 @@ window-rule {
     default-window-height { fixed 600; }
 }
 
+// Questions of Douane (fili-firewall-window --ask): a small floating window, not a tile in the middle of the work
+window-rule {
+    match app-id=r#"^fili-firewall$"# title="^Douane . Question$"
+    open-floating true
+}
+
 // Quick look of fili-file (~/.local/bin/quicklook, Space key): floating window
 window-rule {
     match app-id=r#"^quicklook$"#
