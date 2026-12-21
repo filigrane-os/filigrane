@@ -141,7 +141,7 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 | Lia | 0.6.0 | ~161 MB | ~68 MB | 50 MB | < 1 % | drawer open; its daemon ~1 MB |
 | Aiguillage | | | | | | not measured yet |
 | Sismographe | 0.2.1 | ~101 MB | 57 MB | 52 MB | none measurable | offscreen; its collector stays resident: ~4.5 MB (2 MB of its own), 0.06 % of a core |
-| Douane | 0.2.1 | ~162 MB | 67 MB | 51 MB | none measurable | real window on niri, six rules; its fili-bar module adds no process and no polling (inotify); its watcher stays resident in the session: ~3 MB (1 MB of its own), no CPU between refusals; the filter itself runs in the kernel, no daemon |
+| Douane | 0.2.0 | ~162 MB | 67 MB | 51 MB | none measurable | real window on niri, six rules; its fili-bar module adds no process and no polling (inotify); its watcher stays resident in the session: ~3 MB (1 MB of its own), no CPU between refusals; the filter itself runs in the kernel, no daemon |
 
 ## The AI
 
