@@ -25,7 +25,7 @@ ColumnLayout {
                 if (modelData.run)
                     modelData.run();
                 else if (modelData.settings !== undefined)
-                    FiliSettings.show(modelData.settings);
+                    FiliSettings.openPane(modelData.settings);
                 else
                     FiliTheme.run(modelData.cmd);
             }

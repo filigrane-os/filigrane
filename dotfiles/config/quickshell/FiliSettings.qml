@@ -5,7 +5,9 @@ pragma Singleton
 // here (`FiliSettings.show("display")`). Pages are loaded when the window opens and freed when it closes (nothing runs
 // while it is closed). Unlike a fili-panel, it is a window: it closes on Esc or with the button at the top right, never
 // when it loses focus (a change pending confirmation is reverted by its page, see SettingsDisplay).
-// Opening: `fili-shell settings [PAGE]`, the gear of a fili-panel, menu > System > Settings.
+// Opening: `fili-shell settings [PAGE]`, the gear of a fili-panel, menu > System > Settings. All of them go through
+// `fili-shell settings` (openPane() here): it opens Réglages, the Settings application (fili-settings), on the matching pane
+// when it is installed, and this window only without it or for a page Réglages does not have yet.
 // Keyboard: Tab / Shift+Tab through the page list then the page, Enter acts, Esc closes.
 import QtQuick
 import QtQuick.Layouts
@@ -49,6 +51,11 @@ Singleton {
         if (id && pages.some(p => p.id === id))
             page = id;
         open = true;
+    }
+    // The gear of a panel, an item of a context menu: Réglages when installed, else this window (fili-shell settings decides)
+    function openPane(id) {
+        FiliPanel.close();
+        FiliTheme.run('"' + FiliTheme.bin + '/fili-shell" settings' + (id ? " " + id : ""));
     }
     function toggle(id) {
         if (open)

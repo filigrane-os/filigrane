@@ -364,7 +364,7 @@ Singleton {
                     function press(button) {
                         const p = page;
                         panel.close();
-                        FiliSettings.show(p);
+                        FiliSettings.openPane(p);
                     }
                     Keys.onReturnPressed: { FiliShell.keyNav = true; press(Qt.LeftButton); }
                     Keys.onEnterPressed: { FiliShell.keyNav = true; press(Qt.LeftButton); }

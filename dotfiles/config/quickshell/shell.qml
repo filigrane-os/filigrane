@@ -58,6 +58,8 @@ ShellRoot {
             }
             else if (target === "arrange")
                 FiliArrange.toggle();
+            else if (target === "identify")
+                FiliIdentify.identify();
             else if (target === "switcher")
                 FiliSwitcher.step(action, args[0] === "app");
             else if (target === "osd")
