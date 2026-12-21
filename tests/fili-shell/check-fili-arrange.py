@@ -205,6 +205,12 @@ f.tiles = {1: 1280.0, 2: 1280.0, 3: 2560.0, 4: 1280.0, 5: 1280.0}
 f.focused, f.stamp = 4, {5: 3, 3: 5}
 ok(fa.visible_columns(f.state()[0], 1, 2560.0) == [3, 4], "on screen: focused column and the neighbour that fits")
 ok(fa.visible_columns(f.state()[0], 1, None) == [3], "on screen, output unknown: the focused column")
+ok(fa.visible_columns(f.state()[0], 1, 2560.0, placed=[3]) == [3, 4] and fa.visible_columns(f.state()[0], 1, 1280.0 * 2, placed=[5]) == [3, 4],
+   "on screen: a wide neighbour never fits, even placed")
+g = Fake([[1], [2], [3]])
+g.focused, g.stamp = 2, {1: 9}
+ok(fa.visible_columns(g.state()[0], 1, 2000.0) == [0, 1] and fa.visible_columns(g.state()[0], 1, 2000.0, placed=[2, 3]) == [1, 2],
+   "on screen: the windows the last layout placed win over focus times (niri debounces them)")
 f.stamp = {5: 3, 3: 5}
 f.tiles[3] = 1280.0
 ok(fa.visible_columns(f.state()[0], 1, 2560.0) == [2, 3], "on screen: the neighbour used last wins")
@@ -216,6 +222,7 @@ f.view, f.focused = 2000.0, 3
 f.stamp = {3: 9}
 rc = fa.apply(f, "aig / ch", record=False)
 ok(rc == 0 and f.ws[1] == [[1], [3, 2], [4]], "apply starts from the column in view", repr(f.ws[1]))
+ok(fa.placed_windows(1) == [3, 2] and fa.placed_windows(2) == [], "apply remembers the windows it placed, per workspace")
 
 
 # ---------------------------------------------------------------- apply

@@ -275,10 +275,13 @@ def stamp(w):
     return t.get("secs", 0) + t.get("nanos", 0) / 1e9
 
 
-def visible_columns(windows, ws_id, width):
+def visible_columns(windows, ws_id, width, placed=()):
     """Indices of the columns on screen, estimated: niri gives no view position for tiled windows. The column of the
-    focused (else most recent) window, then the neighbour used last, while the columns fit in the output's width."""
+    focused (else most recent) window, then a neighbour holding a window the last layout placed (placed: their ids),
+    else the neighbour used last, while the columns fit in the output's width. The last layout counts because niri
+    debounces focus times: the quick focus changes of arrange() do not date the windows it placed."""
     lay = Layout(windows, ws_id)
+    placed = set(placed)
     if not lay.columns:
         return []
     used = [max(stamp(lay.by_id[i]) + (1e12 if lay.by_id[i].get("is_focused") else 0) for i in c) for c in lay.columns]
@@ -291,7 +294,7 @@ def visible_columns(windows, ws_id, width):
         sides = [k for k in (lo - 1, hi + 1) if 0 <= k < len(used) and total + wide[k] <= width + 1]
         if not sides:
             return list(range(lo, hi + 1))
-        k = max(sides, key=lambda k: used[k])
+        k = max(sides, key=lambda k: (bool(placed & set(lay.columns[k])), used[k]))
         total += wide[k]
         lo, hi = min(lo, k), max(hi, k)
 
@@ -533,6 +536,18 @@ def save_state(data):
     os.replace(STATE + ".tmp", STATE)
 
 
+def placed_windows(ws_id):
+    """Ids of the windows the last layout placed on workspace ws_id."""
+    v = load_state().get("view") or {}
+    return v.get("ids", []) if v.get("workspace") == ws_id else []
+
+
+def remember_view(ws_id, plan):
+    data = load_state()
+    data["view"] = {"workspace": ws_id, "ids": [w for col in plan for w in col]}
+    save_state(data)
+
+
 def remember(layout_text, undo_text, ws_id):
     data = load_state()
     hist = [h for h in data.get("history", []) if isinstance(h, dict) and h.get("layout") != layout_text]
@@ -593,7 +608,7 @@ def cmd_state(niri):
         out_apps.append({"name": a["name"], "icon": a["icon"], "uses": counts.get(a["name"], 0) + 3 * used.get(a["name"], 0)})
     out_apps.sort(key=lambda a: (-a["uses"], fold(a["name"])))
     # The line starts from what is on screen: the columns in view, not the whole workspace
-    cur = current_layout(windows, ws_id, apps, only=visible_columns(windows, ws_id, niri.view_width(ws))) if ws_id is not None else []
+    cur = current_layout(windows, ws_id, apps, only=visible_columns(windows, ws_id, niri.view_width(ws), placed_windows(ws_id))) if ws_id is not None else []
     print(json.dumps({"current": format_layout(cur) if cur else "", "windows": out_windows, "apps": out_apps,
                       "history": [h["layout"] for h in data.get("history", []) if isinstance(h, dict) and h.get("layout")][:4],
                       "undo": bool(data.get("undo"))}, ensure_ascii=False))
@@ -622,7 +637,7 @@ def apply(niri, text, dry=False, record=True):
         return 1
     undo = format_layout(current_layout(windows, ws["id"], apps, with_id=True), with_id=True)
     # The layout takes the place of the view (the whole workspace for an undo, whose line names every window)
-    shown = visible_columns(windows, ws["id"], niri.view_width(ws))
+    shown = visible_columns(windows, ws["id"], niri.view_width(ws), placed_windows(ws["id"]))
     anchor = shown[0] if shown else 0
     errors += launch(niri, columns, ws["id"], dry)
     plan = [[it["wid"] for it in col if it.get("wid") is not None] for col in columns]
@@ -635,6 +650,7 @@ def apply(niri, text, dry=False, record=True):
     if plan and not dry:
         try:
             arrange(niri, plan, ws["id"], anchor)
+            remember_view(ws["id"], plan)
         except RuntimeError as e:
             errors.append(str(e))
     elif plan and dry:
@@ -655,7 +671,7 @@ def main(argv):
     if argv[0] in ("--current", "--workspace"):
         windows, workspaces = niri.state()
         ws = focused_workspace(workspaces)
-        only = visible_columns(windows, ws["id"], niri.view_width(ws)) if ws and argv[0] == "--current" else None
+        only = visible_columns(windows, ws["id"], niri.view_width(ws), placed_windows(ws["id"])) if ws and argv[0] == "--current" else None
         print(format_layout(current_layout(windows, ws["id"], load_apps(), only=only)) if ws else "")
         return 0
     if argv[0] == "--state":
