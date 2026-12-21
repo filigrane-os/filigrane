@@ -113,6 +113,7 @@ Small native programs (Rust and Qt Quick), built on one shared kit, [`fili-ui`](
 | **Aiguillage** | [`fili-branch`](https://github.com/filigrane-os/fili-branch) | The git branches of the machine: conflicts, tests, merge with undo. |
 | **Douane** | [`fili-firewall`](https://github.com/filigrane-os/fili-firewall) | Outgoing firewall per program, enforced in the kernel (eBPF): all, chosen sites, local network only or nothing, and a refusal that says why. |
 | **Sismographe** | [`fili-stats`](https://github.com/filigrane-os/fili-stats) | What each application and service uses over time: processor, memory, network, disk, and what looks wrong. |
+| **Réglages** | [`fili-settings`](https://github.com/filigrane-os/fili-settings) | The settings of the computer in one window, like the System Preferences of Mac OS X; each pane changes a setting through the command that owns it. |
 | **Arrivage** | [`fili-update`](https://github.com/filigrane-os/fili-update) | The updates of the computer by source (packages, Filigrane), installed in one click. |
 | **PhotoCraft** | [`fili-photocraft`](https://github.com/filigrane-os/fili-photocraft) | Image editor on the PhotoCraft engine (young, not part of the distribution yet). |
 | **Lia** | [`fili-ai`](https://github.com/filigrane-os/fili-ai) | The optional AI assistant, [below](#the-ai). |

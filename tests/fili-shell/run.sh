@@ -130,6 +130,7 @@ if want "$SHELL_RE|^apps/fili-firewall/upstream|^apps/fili-file/upstream"; then 
 if want "$SHELL_RE|^apps/fili-contact/upstream|^apps/fili-file/upstream"; then app_parity fili-contact Rolodex; app_anatomy fili-contact; fi
 if want "$SHELL_RE|^apps/fili-notes/upstream|^apps/fili-file/upstream"; then app_parity fili-notes Carnet; app_anatomy fili-notes; fi
 if want "$SHELL_RE|^apps/fili-ai/upstream|^apps/fili-file/upstream"; then app_parity fili-ai Lia; fi
+if want "$SHELL_RE|^apps/fili-settings/upstream|^apps/fili-file/upstream"; then app_parity fili-settings Réglages; app_anatomy fili-settings; fi
 app_suite fili-file Casier check
 app_suite fili-ai Lia check
 app_suite fili-term Aeroport test
@@ -182,6 +183,9 @@ fi
 if want 'bin/fili-arrange|check-fili-arrange'; then
 # Disposition: parsing, names, history, and the moves that build a layout, against a fake niri
 python3 -I "$ROOT/tests/fili-shell/check-fili-arrange.py" || exit 1
+fi
+if want 'bin/fili-shell$|check-fili-shell-settings'; then
+"$ROOT/tests/fili-shell/check-fili-shell-settings.sh" || exit 1
 fi
 if want 'bin/fili-open|bin/open|check-fili-open'; then
 "$ROOT/tests/fili-shell/check-fili-open.sh" || exit 1

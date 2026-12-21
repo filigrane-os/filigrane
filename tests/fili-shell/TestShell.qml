@@ -1774,8 +1774,11 @@ ShellRoot {
             // fili-settings: page list, page loaded on opening and freed on closing, foot of the display panel
             () => {
                 FiliPanel.view = "display";
+                FiliTheme.ran = [];
                 FiliPanel.gearButton.press(Qt.LeftButton);
-                ok(FiliSettings.open && !FiliPanel.open && FiliSettings.page === "display", "fili-settings: the gear of the display panel opens the Display page, panel closed", FiliSettings.page);
+                ok(FiliTheme.ran[0] === '"' + FiliTheme.bin + '/fili-shell" settings display' && !FiliPanel.open, "fili-settings: the gear of the display panel goes through fili-shell settings display (Réglages when installed), panel closed", JSON.stringify(FiliTheme.ran));
+                FiliSettings.show("display");
+                ok(FiliSettings.open && FiliSettings.page === "display", "fili-settings: show opens the Display page of the shell window", FiliSettings.page);
                 ok(FiliSettings.loaded !== null && FiliSettings.pages.length > 0 && FiliSettings.pages.every(p => p.label !== ""), "fili-settings: page loaded, pages named");
                 FiliSettings.show("inconnue");
                 ok(FiliSettings.page === "display", "fili-settings: unknown page ignored", FiliSettings.page);
