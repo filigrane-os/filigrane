@@ -37,7 +37,7 @@ fn notify(title: &str, body: &str, urgent: bool) {
 
 // A udev event (block of "KEY=value" lines) that announces a new volume with a file system
 fn new_volume(props: &std::collections::HashMap<String, String>) -> Option<String> {
-    let get = |k: &str| props.get(k).map(String::as_str).unwrap_or("");
+    let get = |k: &str| props.get(k).map_or("", String::as_str);
     let fresh = match get("ACTION") {
         "add" => true,
         // card reader: the card arrives through a "change" of the disk
@@ -64,7 +64,7 @@ fn handle(dev: &str) {
     match volumes::mount(dev) {
         Ok(path) => notify(&trf("%1 mounted", &[&v.name]), &path, false),
         Err(e) => {
-            notify(&trf("Cannot mount %1", &[&v.name]), if e.is_empty() { tr("the tool reported an error") } else { &e }, true)
+            notify(&trf("Cannot mount %1", &[&v.name]), if e.is_empty() { tr("the tool reported an error") } else { &e }, true);
         }
     }
 }

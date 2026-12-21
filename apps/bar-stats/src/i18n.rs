@@ -69,7 +69,7 @@ fn load(lang: &str) -> HashMap<String, String> {
 
 // Unit symbol written the way of the region ("MiB" -> "Mio" in a French region)
 pub fn unit(s: &str) -> &str {
-    formats().get(s).map(String::as_str).unwrap_or(s)
+    formats().get(s).map_or(s, String::as_str)
 }
 
 // Flat JSON object {"key": "value", ...}; whatever is not a pair of strings is ignored
@@ -108,7 +108,7 @@ fn parse(text: &str) -> HashMap<String, String> {
 }
 
 pub fn tr(s: &str) -> &str {
-    catalog().get(s).map(String::as_str).unwrap_or(s)
+    catalog().get(s).map_or(s, String::as_str)
 }
 
 // Translated text, %1, %2... replaced by the arguments

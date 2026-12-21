@@ -14,18 +14,19 @@ mod i18n;
 mod info;
 mod mods;
 mod oom;
+// The libc calls, behind safe functions: the only module allowed unsafe code
+#[allow(unsafe_code)]
+mod sys;
 mod traffic;
 
 use i18n::{num, tr, trf, unit};
 use info::js;
+use sys::{ipv4, local_time, nonblock, uevent_socket};
 
 use std::{
     collections::HashMap,
-    env,
-    ffi::CStr,
-    fs,
+    env, fs,
     io::{Read, Write},
-    net::Ipv4Addr,
     os::{
         fd::AsRawFd,
         unix::fs::{MetadataExt, OpenOptionsExt},
@@ -73,7 +74,7 @@ fn clean(s: &str) -> String {
 
 fn emit(line: &str) {
     let mut out = std::io::stdout().lock();
-    if writeln!(out, "{line}").and_then(|_| out.flush()).is_err() {
+    if writeln!(out, "{line}").and_then(|()| out.flush()).is_err() {
         process::exit(0);
     }
 }
@@ -99,6 +100,8 @@ impl Usage {
     }
 
     // % of a CPU used by the process since the previous reading (same pid and same name)
+    // display figures: f64 is exact up to 2^53, far above any counter shown here
+    #[allow(clippy::cast_precision_loss)]
     fn pct(&self, pid: u32, p: &Proc, secs: f64) -> f64 {
         let d = p.ticks.saturating_sub(self.prev.get(&pid).filter(|q| q.name == p.name).map_or(p.ticks, |q| q.ticks));
         d as f64 / self.hz / secs * 100.0
@@ -113,6 +116,8 @@ impl Usage {
         self.top = top.iter().take(5).map(|(pct, p)| (clean(&p.name), *pct)).collect();
     }
 
+    // display figures: f64 is exact up to 2^53, far above any counter shown here
+    #[allow(clippy::cast_precision_loss)]
     fn step(&mut self) {
         let now = procs(self.page_kb);
         let cur_cpu = cpu_times();
@@ -237,7 +242,7 @@ fn human(b: f64) -> String {
         v /= 1024.0;
         i += 1;
     }
-    format!("{} {}", num(v, if i == 0 { 0 } else { 1 }), units[i])
+    format!("{} {}", num(v, usize::from(i != 0)), units[i])
 }
 
 // Mounts watched for free space: the system disk and /tmp (a tmpfs is its own filesystem, in RAM, and fills up
@@ -252,13 +257,11 @@ struct DiskWatch {
 }
 
 // (used, total, avail, percent) of a mount, like df
+// display figures: f64 is exact up to 2^53, far above any counter shown here
+#[allow(clippy::cast_precision_loss)]
 fn mount_usage(path: &str) -> Option<(f64, f64, f64, f64)> {
     let c = std::ffi::CString::new(path).ok()?;
-    // SAFETY: statvfs fills a zero-initialised structure, valid C path
-    let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
-    if unsafe { libc::statvfs(c.as_ptr(), &mut s) } != 0 {
-        return None;
-    }
+    let s = sys::statvfs(&c)?;
     let f = s.f_frsize as f64;
     let (total, free, avail) = (s.f_blocks as f64 * f, s.f_bfree as f64 * f, s.f_bavail as f64 * f);
     let used = total - free;
@@ -298,8 +301,8 @@ fn warn_disk_full(mount: &'static str, pct: f64) {
 // from 95 % the bar item turns critical and one notification names the biggest entry
 fn disk(w: &mut DiskWatch) {
     use std::os::unix::fs::MetadataExt;
-    let root_dev = fs::metadata("/").map(|m| m.dev()).ok();
     type Usage = (f64, f64, f64, f64);
+    let root_dev = fs::metadata("/").map(|m| m.dev()).ok();
     let mut worst: Option<(&'static str, Usage)> = None;
     for (i, mount) in DISK_MOUNTS.iter().enumerate() {
         if i > 0 && fs::metadata(mount).map(|m| m.dev()).ok() == root_dev {
@@ -343,38 +346,6 @@ fn default_iface() -> Option<String> {
     })
 }
 
-// First IPv4 address of the interface and the length of its prefix (getifaddrs)
-fn ipv4(iface: &str) -> Option<(Ipv4Addr, u32)> {
-    let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
-    // SAFETY: list allocated by getifaddrs, walked read-only then freed by freeifaddrs
-    unsafe {
-        if libc::getifaddrs(&mut list) != 0 {
-            return None;
-        }
-        let mut cur = list;
-        let mut found = None;
-        while !cur.is_null() {
-            let a = &*cur;
-            if !a.ifa_addr.is_null()
-                && i32::from((*a.ifa_addr).sa_family) == libc::AF_INET
-                && CStr::from_ptr(a.ifa_name).to_str() == Ok(iface)
-            {
-                let sin = &*(a.ifa_addr as *const libc::sockaddr_in);
-                let mask = if a.ifa_netmask.is_null() {
-                    0
-                } else {
-                    (*(a.ifa_netmask as *const libc::sockaddr_in)).sin_addr.s_addr.count_ones()
-                };
-                found = Some((Ipv4Addr::from(u32::from_be(sin.sin_addr.s_addr)), mask));
-                break;
-            }
-            cur = a.ifa_next;
-        }
-        libc::freeifaddrs(list);
-        found
-    }
-}
-
 fn counter(iface: &str, name: &str) -> u64 {
     fs::read_to_string(format!("/sys/class/net/{iface}/statistics/{name}")).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(0)
 }
@@ -393,6 +364,8 @@ struct Net {
 }
 
 impl Net {
+    // display figures: f64 is exact up to 2^53, far above any counter shown here; saturates, NaN becomes 0, intended clamp
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
     fn step(&mut self) {
         let iface = default_iface();
         let ip = iface.as_deref().and_then(ipv4).map(|(a, _)| a);
@@ -421,10 +394,8 @@ impl Net {
             3
         } else if q >= 45 {
             2
-        } else if q >= 20 {
-            1
         } else {
-            0
+            i64::from(q >= 20)
         };
         if changed && wifi {
             let out = process::Command::new("iw").args(["dev", iface.as_deref().unwrap_or(""), "link"]).output();
@@ -450,7 +421,7 @@ impl Net {
         self.since = Some(Instant::now());
         self.last_key = key;
         self.last_level = level;
-        let ipt = ip.map(|a| a.to_string()).unwrap_or_else(|| tr("no IPv4").into());
+        let ipt = ip.map_or_else(|| tr("no IPv4").into(), |a| a.to_string());
         let bw = format!("↓ {}/s  ↑ {}/s", human(self.rates.0), human(self.rates.1));
         let line = match iface.as_deref() {
             None => format!(
@@ -460,7 +431,7 @@ impl Net {
             ),
             Some(_) if wifi => {
                 // Icon by quality (codes md-wifi_strength_1..4, Fili Icons font): solid stroke = good signal
-                let glyph = ['\u{F091F}', '\u{F0922}', '\u{F0925}', '\u{F0928}'][level as usize];
+                let glyph = ['\u{F091F}', '\u{F0922}', '\u{F0925}', '\u{F0928}'][usize::try_from(level).unwrap_or(0)];
                 let ghz = self.freq.parse::<f64>().map(|f| num(f / 1000.0, 1)).unwrap_or_default();
                 let full = clean(&self.ssid);
                 let name = if full.chars().count() > 16 {
@@ -542,18 +513,6 @@ fn ac_online() -> Option<bool> {
     found
 }
 
-// Date locale d'un instant (strftime)
-fn local_time(t: i64, fmt: &CStr) -> String {
-    // SAFETY: zero-initialised local structures, buffer of the given size, valid C format
-    unsafe {
-        let mut tm: libc::tm = std::mem::zeroed();
-        libc::localtime_r(&t, &mut tm);
-        let mut buf = [0u8; 64];
-        let n = libc::strftime(buf.as_mut_ptr().cast(), buf.len(), fmt.as_ptr(), &tm);
-        String::from_utf8_lossy(&buf[..n]).into_owned()
-    }
-}
-
 // restic backup (watch-backup): hidden without configuration (distribution without a NAS), active during the backup
 // (lock held), failed if the last attempt failed, idle otherwise; the drawer (BarState.qml) hides it at rest
 fn backup(dir: &str, env: &str) -> String {
@@ -596,7 +555,7 @@ impl WeakCharger {
             return self.warned.take().map(|_| Charger::Unplugged);
         }
         self.samples = ((self.samples << 1) | u32::from(discharging)) & 0xff_ffff;
-        let due = self.warned.is_none_or(|t| now.duration_since(t) >= Duration::from_secs(1800));
+        let due = self.warned.is_none_or(|t| now.duration_since(t) >= Duration::from_mins(30));
         (self.samples.count_ones() >= 6 && due).then(|| {
             self.warned = Some(now);
             Charger::Warn
@@ -710,40 +669,16 @@ impl Watch {
     }
 }
 
-// Kernel events (like `udevadm monitor --kernel`): netlink socket, group 1
-fn uevent_socket() -> Option<i32> {
-    // SAFETY: system calls on a zero-initialised structure; the descriptor stays open until the end
-    unsafe {
-        let fd = libc::socket(
-            libc::AF_NETLINK,
-            libc::SOCK_DGRAM | libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK,
-            libc::NETLINK_KOBJECT_UEVENT,
-        );
-        if fd < 0 {
-            return None;
-        }
-        let mut sa: libc::sockaddr_nl = std::mem::zeroed();
-        sa.nl_family = libc::AF_NETLINK as u16;
-        sa.nl_groups = 1;
-        if libc::bind(fd, &sa as *const _ as *const libc::sockaddr, size_of::<libc::sockaddr_nl>() as u32) != 0 {
-            libc::close(fd);
-            return None;
-        }
-        Some(fd)
-    }
-}
-
 // Subsystems of the pending events (SUBSYSTEM=...), without blocking
 fn uevents(fd: i32) -> Vec<String> {
     let mut out = Vec::new();
     let mut buf = [0u8; 8192];
     loop {
-        // SAFETY: read into a local buffer of the given size
-        let n = unsafe { libc::recv(fd, buf.as_mut_ptr().cast(), buf.len(), 0) };
+        let n = sys::recv(fd, &mut buf);
         if n <= 0 {
             return out;
         }
-        for kv in buf[..n as usize].split(|&b| b == 0) {
+        for kv in buf[..n.unsigned_abs()].split(|&b| b == 0) {
             if let Some(s) = kv.strip_prefix(b"SUBSYSTEM=") {
                 out.push(String::from_utf8_lossy(s).into_owned());
             }
@@ -755,15 +690,14 @@ fn uevents(fd: i32) -> Vec<String> {
 fn lines(fd: i32, buf: &mut Vec<u8>) -> Option<Vec<String>> {
     let mut chunk = [0u8; 4096];
     loop {
-        // SAFETY: read into a local buffer of the given size
-        let n = unsafe { libc::read(fd, chunk.as_mut_ptr().cast(), chunk.len()) };
+        let n = sys::read(fd, &mut chunk);
         if n == 0 {
             return None;
         }
         if n < 0 {
             break;
         }
-        buf.extend_from_slice(&chunk[..n as usize]);
+        buf.extend_from_slice(&chunk[..n.unsigned_abs()]);
     }
     let mut out = Vec::new();
     while let Some(i) = buf.iter().position(|&b| b == b'\n') {
@@ -771,11 +705,6 @@ fn lines(fd: i32, buf: &mut Vec<u8>) -> Option<Vec<String>> {
         out.push(String::from_utf8_lossy(&l[..i]).into_owned());
     }
     Some(out)
-}
-
-fn nonblock(fd: i32) {
-    // SAFETY: flags of a descriptor opened by this process
-    unsafe { libc::fcntl(fd, libc::F_SETFL, libc::fcntl(fd, libc::F_GETFL) | libc::O_NONBLOCK) };
 }
 
 // Title of the throughput card: the Wi-Fi network (SSID known to Net, else asked to iw), else the interface
@@ -826,9 +755,10 @@ fn info_cli(topic: &str, page_kb: u64, hz: f64) {
     println!("{json}");
 }
 
+// the deadline names follow the modules they pace; the main loop, one linear sequence of steps; splitting it would scatter the flow
+#[allow(clippy::similar_names, clippy::too_many_lines)]
 fn main() {
-    // SAFETY: sysconf n'a pas d'effet de bord
-    let (page_kb, hz) = unsafe { (libc::sysconf(libc::_SC_PAGESIZE) as u64 / 1024, libc::sysconf(libc::_SC_CLK_TCK) as f64) };
+    let (page_kb, hz) = (sys::page_size() / 1024, sys::clock_ticks());
     let args: Vec<String> = env::args().collect();
     if args.get(1).map(String::as_str) == Some("info") {
         return info_cli(args.get(2).map_or("", String::as_str), page_kb, hz);
@@ -838,8 +768,7 @@ fn main() {
         process::exit(2);
     };
     // Started by `exec` from the bar: stops with it
-    // SAFETY: prctl only touches the attributes of this process
-    unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) };
+    sys::term_with_parent();
     // Read-write: never an end of file when a client closes the pipe (like `cat 0<>pipe`)
     let pipe = fs::OpenOptions::new().read(true).write(true).custom_flags(libc::O_NONBLOCK).open(fifo).unwrap_or_else(|e| {
         eprintln!("bar-stats: {fifo}: {e}");
@@ -899,16 +828,14 @@ fn main() {
         let wait =
             next.iter().chain(traffic_due.iter()).min().map_or(Duration::ZERO, |d| d.saturating_duration_since(Instant::now()));
 
-        let ping_fd = ping.as_ref().and_then(|c| c.stdout.as_ref()).map_or(-1, |o| o.as_raw_fd());
+        let ping_fd = ping.as_ref().and_then(|c| c.stdout.as_ref()).map_or(-1, std::os::fd::AsRawFd::as_raw_fd);
         let mut fds = [
             libc::pollfd { fd: pipe.as_raw_fd(), events: libc::POLLIN, revents: 0 },
             libc::pollfd { fd: uev.unwrap_or(-1), events: libc::POLLIN, revents: 0 },
             libc::pollfd { fd: stdin_fd, events: libc::POLLIN, revents: 0 },
             libc::pollfd { fd: ping_fd, events: libc::POLLIN, revents: 0 },
         ];
-        // SAFETY: local array of valid pollfd (negative fd ignored by poll)
-        let r =
-            unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, wait.as_millis().min(i32::MAX as u128) as i32 + 1) };
+        let r = sys::poll(&mut fds, i32::try_from(wait.as_millis()).unwrap_or(i32::MAX).saturating_add(1));
         if r <= 0 {
             continue;
         }
@@ -1032,7 +959,7 @@ mod tests {
         // Flipping status
         let events: Vec<_> = (0..40).filter_map(|i| w.sample(true, i % 3 != 0, t)).collect();
         assert_eq!(events, [Charger::Warn]);
-        assert_eq!(w.sample(true, true, t + Duration::from_secs(1800)), Some(Charger::Warn));
+        assert_eq!(w.sample(true, true, t + Duration::from_mins(30)), Some(Charger::Warn));
         assert_eq!(w.sample(false, false, t), Some(Charger::Unplugged));
         assert_eq!(w.sample(false, false, t), None);
     }

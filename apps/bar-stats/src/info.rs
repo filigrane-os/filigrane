@@ -2,7 +2,9 @@
 // (rows with an empty value removed). Requested by the bar on the standard input (`info TOPIC`, reply `info TOPIC JSON`)
 // or on the command line (`bar-stats info TOPIC`). Read from /proc and /sys; only `iw` (Wi-Fi) and `ping` are run.
 use crate::i18n::{self, tr, trf};
-use crate::{Usage, ac_online, counter, default_iface, human, ipv4};
+use crate::sys::{self, ipv4};
+use crate::{Usage, ac_online, counter, default_iface, human};
+use std::fmt::Write as _;
 use std::{fs, net::Ipv4Addr, net::Ipv6Addr, process};
 
 // Escaped JSON string
@@ -13,7 +15,9 @@ pub fn js(s: &str) -> String {
             '"' => o.push_str("\\\""),
             '\\' => o.push_str("\\\\"),
             '\n' => o.push_str("\\n"),
-            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c if u32::from(c) < 0x20 => {
+                let _ = write!(o, "\\u{:04x}", u32::from(c));
+            }
             c => o.push(c),
         }
     }
@@ -82,6 +86,8 @@ fn net_hint() -> &'static str {
 }
 
 // Network card; ping: time to the gateway if already measured
+// display figures: f64 is exact up to 2^53, far above any counter shown here
+#[allow(clippy::cast_precision_loss)]
 pub fn network(ping: &str) -> String {
     let Some(iface) = default_iface() else {
         let mut all: Vec<String> = fs::read_dir("/sys/class/net")
@@ -153,6 +159,8 @@ pub fn battery_level(dir: &str) -> Option<u8> {
         .or_else(|| num("capacity").map(|c| c.min(100) as u8))
 }
 
+// saturates, NaN becomes 0, intended clamp; short names of a battery formula
+#[allow(clippy::cast_possible_truncation, clippy::many_single_char_names)]
 pub fn power() -> String {
     let b = "/sys/class/power_supply/BAT0";
     let r = |f: &str| read(&format!("{b}/{f}"));
@@ -221,6 +229,8 @@ fn short(b: f64) -> String {
     if v < 10.0 { format!("{:.1}{u}", (v * 10.0).ceil() / 10.0) } else { format!("{:.0}{u}", v.ceil()) }
 }
 
+// saturates, NaN becomes 0, intended clamp; display figures: f64 is exact up to 2^53, far above any counter shown here
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
 pub fn monitor(usage: &Usage) -> String {
     let load: Vec<String> = read("/proc/loadavg").split_whitespace().take(3).map(String::from).collect();
     let info = read("/proc/meminfo");
@@ -236,9 +246,7 @@ pub fn monitor(usage: &Usage) -> String {
     let mem = trf("%1 / %2 GiB", &[&i18n::num((mt - ma) / gio, 1), &i18n::num(mt / gio, 1)]);
     let swap =
         if st > 0.0 { trf("%1 / %2 GiB", &[&i18n::num((st - sf) / gio, 1), &i18n::num(st / gio, 1)]) } else { String::new() };
-    // SAFETY: statvfs fills a zero-initialised structure, valid C path
-    let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
-    let disk = if unsafe { libc::statvfs(c"/".as_ptr(), &mut s) } == 0 {
+    let disk = if let Some(s) = sys::statvfs(c"/") {
         let f = s.f_frsize as f64;
         let (total, used, avail) = (s.f_blocks as f64 * f, (s.f_blocks - s.f_bfree) as f64 * f, s.f_bavail as f64 * f);
         format!("{} / {} ({}%)", short(used), short(total), (used * 100.0 / (used + avail)).ceil())
@@ -274,6 +282,8 @@ pub fn monitor(usage: &Usage) -> String {
 }
 
 // Brightness in % (screen: backlight class excluding the Touch Bar; keyboard: *kbd_backlight leds), -1 if absent
+// saturates, NaN becomes 0, intended clamp
+#[allow(clippy::cast_possible_truncation)]
 fn level(class: &str, pick: impl Fn(&str) -> bool) -> i64 {
     let mut names: Vec<String> = fs::read_dir(format!("/sys/class/{class}"))
         .into_iter()
@@ -314,5 +324,5 @@ fn sidecar_on() -> bool {
         .split_once("\"pid\"")
         .and_then(|(_, rest)| rest.trim_start_matches([':', ' ']).split(|c: char| !c.is_ascii_digit()).next())
         .and_then(|n| n.parse::<i32>().ok());
-    pid.is_some_and(|p| p > 0 && unsafe { libc::kill(p, 0) } == 0)
+    pid.is_some_and(|p| p > 0 && sys::alive(p))
 }
