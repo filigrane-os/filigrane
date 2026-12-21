@@ -611,6 +611,7 @@ _t_lookup() {
     'Usage: fili-login add NAME COMMAND') _t_fmt='Usage: fili-login add NAME COMMAND' ;;
     'Usage: fili-login edit ID NAME COMMAND') _t_fmt='Usage: fili-login edit ID NAME COMMAND' ;;
     'Windows: go to by number (hold Mod+Shift, type it)') _t_fmt='Fenêtres: aller à une fenêtre par son numéro (maintenir Mod+Maj, le taper)' ;;
+    'Windows: lay out by typing (Disposition)') _t_fmt='Fenêtres: disposer en tapant (Disposition)' ;;
     'Power: panel') _t_fmt='Alimentation: panneau' ;;
     'Power button: system panel on a press, power off on a long press') _t_fmt='Bouton d’alimentation: panneau système à l’appui, extinction à l’appui long' ;;
     'elogind not reloaded: effective at the next boot') _t_fmt='elogind non rechargé: effectif au prochain démarrage' ;;
