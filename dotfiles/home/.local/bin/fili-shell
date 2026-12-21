@@ -12,6 +12,9 @@
 # fili-shell panel network|audio|bluetooth|power|monitor|keyboard|display|close   opens/closes a fili-panel (under its module)
 # fili-shell panel toggle                           reopens the last fili-panel or closes (Mod+A, keyboard navigation)
 # fili-shell notification history                   history as JSON (fields of makoctl history -j)
+# fili-shell notification settings                  what Settings > Notifications shows, as JSON (sounds, applications)
+# fili-shell notification set KEY VALUE [APP]       dnd|fullscreen|sound|plug on|off, default-sound NAME,
+#                                                   app-enabled on|off APP, app-sound NAME|default|none APP (code 1 + why if refused)
 # fili-shell launcher [fuzzel options]                  fili-launcher in the style of `fuzzel --dmenu`: entries on stdin, choice on
 # stdout, code 1 if cancelled, 10 for Shift+Backspace. Options: --prompt P, --prompt-only P, --lines N,
 # --width N (characters), --font F, --no-sort, --with-nth N, --accept-nth N, --search-nth N (tab-separated columns; the --search-nth column
@@ -47,7 +50,7 @@ request() {
     cat "$r"
     rm -f "$r"
 }
-usage() { sed -n '6,32p' "$0" >&2; exit 2; }
+usage() { sed -n '6,35p' "$0" >&2; exit 2; }
 
 case "$1 $2" in
     "bar refresh") shift 2; send "bar refresh $*"; exit 0 ;;
@@ -61,6 +64,10 @@ case "$1 $2" in
     "notification dismiss") send "notification dismiss $(printf '%s' "$3" | tr '\n' ' ')"; exit 0 ;;
     "panel "*) send "panel $2"; exit 0 ;;
     "notification history") request "notification history"; exit ;;
+    "notification settings") request "notification settings"; exit ;;
+    "notification set") shift 2; [ $# -ge 2 ] || usage
+        out="$(request "notification set $(printf '%s' "$*" | tr '\n' ' ')")" || exit 1
+        [ "$out" = ok ] && exit 0; printf '%s\n' "${out:-error: no reply}" >&2; exit 1 ;;
     "launcher close") [ "$(request "launcher close")" = 1 ]; exit ;;
     "appmenu "*) send "appmenu ${2:-toggle}"; exit 0 ;;
     "hotkeys "*) send "hotkeys toggle"; exit 0 ;;
