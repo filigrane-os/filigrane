@@ -308,6 +308,9 @@ environment {
     XDG_SESSION_TYPE "wayland"
     // Qt apps ask the portal for file dialogs (Casier answers them) instead of drawing their own
     QT_QPA_PLATFORMTHEME "xdgdesktopportal"
+    // Qt Quick draws through Vulkan: with Mesa's OpenGL each window loads Gallium and LLVM (about 60 MB more per
+    // window). Cinema and Cassette set OpenGL for themselves (mpv and video frames need it); the shell draws in software
+    QSG_RHI_BACKEND "vulkan"
 }
 
 // Programs started on demand by D-Bus (keyring, portals, password prompts)
