@@ -363,6 +363,10 @@ fi
 if want 'fili-print|lib/i18n/'; then
 "$ROOT/tests/fili-shell/check-fili-print.sh" || exit 1
 fi
+if want 'bin/fili-bt$|check-fili-bt.sh|lib/i18n/'; then
+# fili-bt (the Bluetooth pane of Réglages) against a fake bluetoothctl
+"$ROOT/tests/fili-shell/check-fili-bt.sh" || exit 1
+fi
 if want 'fili-bt-pair|fili-bt-autoconnect|fili-bt-log|bluetooth|zzz.d'; then
 "$ROOT/tests/fili-shell/check-fili-bt-pair.sh" || exit 1
 "$ROOT/tests/fili-shell/check-fili-bt-autoconnect.sh" || exit 1

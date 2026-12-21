@@ -625,5 +625,12 @@ _t_lookup() {
     'Restart failed') _t_fmt='Redémarrage échoué' ;;
     'Wi-Fi') _t_fmt='Wi-Fi' ;;
     'Bluetooth') _t_fmt='Bluetooth' ;;
+    'usage: fili-bt list [--json] | power on|off | connect|disconnect|forget|pair ADDRESS | scan [SECONDS]\n') _t_fmt='usage: fili-bt list [--json] | power on|off | connect|disconnect|forget|pair ADRESSE | scan [SECONDES]\n' ;;
+    'not a Bluetooth address: %s\n') _t_fmt='pas une adresse Bluetooth: %s\n' ;;
+    'could not turn Bluetooth on\n') _t_fmt='impossible d'\''allumer le Bluetooth\n' ;;
+    'could not turn Bluetooth off\n') _t_fmt='impossible d'\''éteindre le Bluetooth\n' ;;
+    'could not connect %s\n') _t_fmt='impossible de connecter %s\n' ;;
+    'could not disconnect %s\n') _t_fmt='impossible de déconnecter %s\n' ;;
+    'could not forget %s\n') _t_fmt='impossible d'\''oublier %s\n' ;;
     esac
 }
