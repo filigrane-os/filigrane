@@ -241,6 +241,10 @@ if want '^apps/(bar-stats|fili-incident)/|check-oom'; then
 # Applications killed for lack of memory: log reader of bar-stats, incident and notification
 "$ROOT/tests/fili-shell/check-oom.sh" || exit 1
 fi
+if want '^apps/bar-stats/|check-bar-stats-route'; then
+# Network module: a network with only an IPv6 default route is online
+"$ROOT/tests/fili-shell/check-bar-stats-route.sh" || exit 1
+fi
 if want '^apps/(fili-stats|fili-incident)/|check-stats'; then
 # Sismographe: rules on a made-up history, a warning becomes one incident
 "$ROOT/tests/fili-shell/check-stats.sh" || exit 1

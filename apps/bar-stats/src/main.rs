@@ -338,11 +338,34 @@ fn disk(w: &mut DiskWatch) {
     );
 }
 
-// Interface of the default route (/proc/net/route, destination 0)
+// Interface of the default route: IPv4 (/proc/net/route, destination 0), else IPv6 (/proc/net/ipv6_route). A network
+// that only has IPv6 for a while (DHCPv4 not done yet, router advertisements already in) still reaches the internet: it
+// is not "offline".
 fn default_iface() -> Option<String> {
-    fs::read_to_string("/proc/net/route").ok()?.lines().skip(1).find_map(|l| {
+    let read = |p| fs::read_to_string(p).unwrap_or_default();
+    default_route_v4(&read("/proc/net/route")).or_else(|| default_route_v6(&read("/proc/net/ipv6_route")))
+}
+
+fn default_route_v4(table: &str) -> Option<String> {
+    table.lines().skip(1).find_map(|l| {
         let f: Vec<&str> = l.split_whitespace().collect();
         (f.len() > 1 && f[1] == "00000000").then(|| f[0].to_string())
+    })
+}
+
+// ::/0 on an interface other than lo, up (RTF_UP 0x1) and not a reject route (RTF_REJECT 0x200: the kernel's own
+// "unreachable" default on lo)
+fn default_route_v6(table: &str) -> Option<String> {
+    table.lines().find_map(|l| {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        let flags = u32::from_str_radix(f.get(8)?, 16).ok()?;
+        (f.len() == 10
+            && f[0].bytes().all(|b| b == b'0')
+            && f[1] == "00"
+            && f[9] != "lo"
+            && flags & 0x1 != 0
+            && flags & 0x200 == 0)
+            .then(|| f[9].to_string())
     })
 }
 
@@ -924,6 +947,23 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_route_ipv6_only_network_is_not_offline() {
+        let v4_empty = "Iface\tDestination\tGateway \tFlags\n";
+        let v4 = "Iface\tDestination\tGateway \tFlags\nwlp1\t0001A8C0\t00000000\t0001\nwlp1\t00000000\t0101A8C0\t0003\n";
+        let v6 = "\
+fe800000000000000000000000000000 40 00000000000000000000000000000000 00 00000000000000000000000000000000 00000100 00000009 00000000 00000001 wlp1
+00000000000000000000000000000000 00 00000000000000000000000000000000 00 fe80000000000000f6f91efffe853b70 0000012f 00000005 00000000 08400003 wlp1
+00000000000000000000000000000000 00 00000000000000000000000000000000 00 00000000000000000000000000000000 ffffffff 00000001 00000000 00200200       lo
+";
+        let unreachable_only = v6.lines().filter(|l| l.ends_with(" lo")).collect::<Vec<_>>().join("\n");
+        assert_eq!(default_route_v4(v4).as_deref(), Some("wlp1"));
+        assert_eq!(default_route_v4(v4_empty), None);
+        assert_eq!(default_route_v6(v6).as_deref(), Some("wlp1"));
+        assert_eq!(default_route_v6(&unreachable_only), None, "the kernel's unreachable default on lo is offline");
+        assert_eq!(default_route_v6(""), None);
+    }
 
     #[test]
     fn watched_mounts_report_a_percentage_and_a_missing_one_nothing() {
