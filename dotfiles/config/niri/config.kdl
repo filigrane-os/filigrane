@@ -24,7 +24,7 @@ input {
             // If this section is empty, niri will fetch xkb settings
             // from org.freedesktop.locale1. You can control these using
             // localectl set-x11-keymap.
-            // Layout: ~/.config/niri/keyboard.kdl, written by bootstrap.sh from config.env (XKB_*)
+            // Layout: ~/.config/niri/keyboard.kdl, written by bootstrap.sh from config.env (XKB_*) or by fili-keyboard set
         }
         // Like Omarchy: repeat 40/s after 600 ms
         repeat-delay 600
