@@ -318,6 +318,9 @@ fi
 if want 'fili-internal-panel|internal-panel\.toml|\.zprofile|config/niri/config\.kdl'; then
 "$ROOT/tests/fili-shell/check-fili-internal-panel.sh" || exit 1
 fi
+if want 'fili-vulkan-check|\.zprofile|config/niri/config\.kdl'; then
+"$ROOT/tests/fili-shell/check-fili-vulkan-check.sh" || exit 1
+fi
 if want 'fili-app-output'; then
 "$ROOT/tests/fili-shell/check-fili-app-output.sh" || exit 1
 fi
