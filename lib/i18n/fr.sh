@@ -11,6 +11,13 @@ _t_lookup() {
     'usage: fili-audio-guard [run|status]\n') _t_fmt='usage: fili-audio-guard [run|status]\n' ;;
     'Sound: %s keeps stopping') _t_fmt='Son: %s s'\''arrête sans cesse' ;;
     'Restarted %s times in 2 minutes; trying again every 5 minutes. Log: %s') _t_fmt='Relancé %s fois en 2 minutes; nouvel essai toutes les 5 minutes. Journal: %s' ;;
+    'usage: fili-keyboard get [--json] | layouts | variants LAYOUT | set LAYOUT [VARIANT]\n') _t_fmt='usage: fili-keyboard get [--json] | layouts | variants DISPOSITION | set DISPOSITION [VARIANTE]\n' ;;
+    'no keyboard layouts: %s is missing\n') _t_fmt='aucune disposition de clavier: %s manque\n' ;;
+    'not a keyboard layout: %s %s\n') _t_fmt='pas une disposition de clavier: %s %s\n' ;;
+    'unknown keyboard layout: %s\n') _t_fmt='disposition de clavier inconnue: %s\n' ;;
+    'unknown variant %s of the layout %s\n') _t_fmt='variante %s inconnue pour la disposition %s\n' ;;
+    'more variants than layouts: %s\n') _t_fmt='plus de variantes que de dispositions: %s\n' ;;
+    'niri refused the layout %s, the keyboard is unchanged\n') _t_fmt='niri a refusé la disposition %s, le clavier reste le même\n' ;;
     'local models') _t_fmt='modèles locaux' ;;
     'No assistant') _t_fmt='Aucun assistant' ;;
     'usage: fili-assistant set agent|model|agent-model VALUE') _t_fmt='usage: fili-assistant set agent|model|agent-model VALEUR' ;;

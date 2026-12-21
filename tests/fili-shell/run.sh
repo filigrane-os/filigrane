@@ -360,6 +360,10 @@ if want 'fili-share|lib/i18n/'; then
 # fili-share towards the applications that declare they receive files (Share sheet)
 "$ROOT/tests/fili-shell/check-fili-share-apps.sh" || exit 1
 fi
+if want 'bin/fili-keyboard|check-fili-keyboard|lib/i18n/'; then
+# fili-keyboard (the Keyboard pane of Réglages) against a fake niri
+"$ROOT/tests/fili-shell/check-fili-keyboard.sh" || exit 1
+fi
 if want 'fili-print|lib/i18n/'; then
 "$ROOT/tests/fili-shell/check-fili-print.sh" || exit 1
 fi
