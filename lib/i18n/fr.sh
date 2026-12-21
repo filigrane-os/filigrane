@@ -11,6 +11,13 @@ _t_lookup() {
     'usage: fili-audio-guard [run|status]\n') _t_fmt='usage: fili-audio-guard [run|status]\n' ;;
     'Sound: %s keeps stopping') _t_fmt='Son: %s s'\''arrête sans cesse' ;;
     'Restarted %s times in 2 minutes; trying again every 5 minutes. Log: %s') _t_fmt='Relancé %s fois en 2 minutes; nouvel essai toutes les 5 minutes. Journal: %s' ;;
+    'usage: fili-keyboard get [--json] | layouts | variants LAYOUT | set LAYOUT [VARIANT]\n') _t_fmt='usage: fili-keyboard get [--json] | layouts | variants DISPOSITION | set DISPOSITION [VARIANTE]\n' ;;
+    'no keyboard layouts: %s is missing\n') _t_fmt='aucune disposition de clavier: %s manque\n' ;;
+    'not a keyboard layout: %s %s\n') _t_fmt='pas une disposition de clavier: %s %s\n' ;;
+    'unknown keyboard layout: %s\n') _t_fmt='disposition de clavier inconnue: %s\n' ;;
+    'unknown variant %s of the layout %s\n') _t_fmt='variante %s inconnue pour la disposition %s\n' ;;
+    'more variants than layouts: %s\n') _t_fmt='plus de variantes que de dispositions: %s\n' ;;
+    'niri refused the layout %s, the keyboard is unchanged\n') _t_fmt='niri a refusé la disposition %s, le clavier reste le même\n' ;;
     'local models') _t_fmt='modèles locaux' ;;
     'No assistant') _t_fmt='Aucun assistant' ;;
     'usage: fili-assistant set agent|model|agent-model VALUE') _t_fmt='usage: fili-assistant set agent|model|agent-model VALEUR' ;;
@@ -611,6 +618,7 @@ _t_lookup() {
     'Usage: fili-login add NAME COMMAND') _t_fmt='Usage: fili-login add NAME COMMAND' ;;
     'Usage: fili-login edit ID NAME COMMAND') _t_fmt='Usage: fili-login edit ID NAME COMMAND' ;;
     'Windows: go to by number (hold Mod+Shift, type it)') _t_fmt='Fenêtres: aller à une fenêtre par son numéro (maintenir Mod+Maj, le taper)' ;;
+    'Windows: lay out by typing (Disposition)') _t_fmt='Fenêtres: disposer en tapant (Disposition)' ;;
     'Power: panel') _t_fmt='Alimentation: panneau' ;;
     'Power button: system panel on a press, power off on a long press') _t_fmt='Bouton d’alimentation: panneau système à l’appui, extinction à l’appui long' ;;
     'elogind not reloaded: effective at the next boot') _t_fmt='elogind non rechargé: effectif au prochain démarrage' ;;
@@ -624,5 +632,17 @@ _t_lookup() {
     'Restart failed') _t_fmt='Redémarrage échoué' ;;
     'Wi-Fi') _t_fmt='Wi-Fi' ;;
     'Bluetooth') _t_fmt='Bluetooth' ;;
+    'usage: fili-sound status [--json] | default ID | volume ID|output|input PERCENT | mute ID|output|input on|off|toggle\n') _t_fmt='usage: fili-sound status [--json] | default ID | volume ID|output|input POURCENT | mute ID|output|input on|off|toggle\n' ;;
+    'not a sound device: %s\n') _t_fmt='pas un appareil de son: %s\n' ;;
+    'could not make %s the default device\n') _t_fmt='impossible de faire de %s l'\''appareil par défaut\n' ;;
+    'not a volume: %s (0 to 150)\n') _t_fmt='volume invalide: %s (0 à 150)\n' ;;
+    'could not change the volume\n') _t_fmt='impossible de changer le volume\n' ;;
+    'usage: fili-bt list [--json] | power on|off | connect|disconnect|forget|pair ADDRESS | scan [SECONDS]\n') _t_fmt='usage: fili-bt list [--json] | power on|off | connect|disconnect|forget|pair ADRESSE | scan [SECONDES]\n' ;;
+    'not a Bluetooth address: %s\n') _t_fmt='pas une adresse Bluetooth: %s\n' ;;
+    'could not turn Bluetooth on\n') _t_fmt='impossible d'\''allumer le Bluetooth\n' ;;
+    'could not turn Bluetooth off\n') _t_fmt='impossible d'\''éteindre le Bluetooth\n' ;;
+    'could not connect %s\n') _t_fmt='impossible de connecter %s\n' ;;
+    'could not disconnect %s\n') _t_fmt='impossible de déconnecter %s\n' ;;
+    'could not forget %s\n') _t_fmt='impossible d'\''oublier %s\n' ;;
     esac
 }

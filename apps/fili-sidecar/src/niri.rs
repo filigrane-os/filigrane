@@ -19,10 +19,12 @@ pub fn outputs() -> Result<serde_json::Value, String> {
 }
 
 pub fn has_output(name: &str) -> bool {
-    outputs().map(|o| o.get(name).is_some()).unwrap_or(false)
+    outputs().is_ok_and(|o| o.get(name).is_some())
 }
 
 /// Creates the output, sets its scale and puts it next to the focused output.
+// saturates, NaN becomes 0, intended clamp
+#[allow(clippy::cast_possible_truncation)]
 pub fn create(cfg: &Config) -> Result<(), String> {
     let (w, h) = cfg.dimensions()?;
     if has_output(&cfg.output) {
@@ -49,8 +51,8 @@ pub fn create(cfg: &Config) -> Result<(), String> {
     })?;
     niri(&["output", &cfg.output, "scale", &cfg.scale.to_string()])?;
     let (ax, ay, aw, ah) = anchor;
-    let lw = (w as f64 / cfg.scale).round() as i64;
-    let lh = (h as f64 / cfg.scale).round() as i64;
+    let lw = (f64::from(w) / cfg.scale).round() as i64;
+    let lh = (f64::from(h) / cfg.scale).round() as i64;
     let (x, y) = match cfg.side.as_str() {
         "left" => (ax - lw, ay),
         "above" => (ax, ay - lh),

@@ -8,7 +8,7 @@ use std::path::PathBuf;
 pub struct Config {
     /// TCP port of the page and the signalling, UDP port of the media.
     pub port: u16,
-    /// Size of the virtual output in pixels, "WIDTHxHEIGHT".
+    /// Size of the virtual output in pixels, "`WIDTHxHEIGHT`".
     pub size: String,
     /// Scale of the virtual output (2 for a tablet held at arm's length).
     pub scale: f64,
@@ -89,22 +89,19 @@ impl Config {
 }
 
 fn config_dir() -> PathBuf {
-    std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")).join("filigrane")
+    std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home().join(".config"), PathBuf::from).join("filigrane")
 }
 
 pub fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| "/".into())
+    std::env::var_os("HOME").map_or_else(|| "/".into(), PathBuf::from)
 }
 
 /// `$XDG_RUNTIME_DIR/fili-sidecar`: state of the running daemon.
 pub fn runtime_dir() -> PathBuf {
-    std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("fili-sidecar")
+    std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from).join("fili-sidecar")
 }
 
 /// `~/.local/state/filigrane/fili-sidecar`: the log.
 pub fn state_dir() -> PathBuf {
-    std::env::var_os("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home().join(".local/state"))
-        .join("filigrane/fili-sidecar")
+    std::env::var_os("XDG_STATE_HOME").map_or_else(|| home().join(".local/state"), PathBuf::from).join("filigrane/fili-sidecar")
 }

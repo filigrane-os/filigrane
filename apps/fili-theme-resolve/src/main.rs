@@ -12,6 +12,7 @@
 //   fili-theme-resolve check FILE|ID...                         validate themes (exit 1 on an error)
 use fili_ui::theme::{self, Layers};
 use std::env;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -76,7 +77,9 @@ fn sh(args: &[String]) -> String {
     let chosen = flag(args, "--accent").unwrap_or_else(|| state("accent"));
     let accent = if accents.contains(&chosen) { chosen } else { "default".into() };
     let mut out = String::new();
-    let mut put = |k: &str, v: &str| out.push_str(&format!("{k}={}\n", q(v)));
+    let mut put = |k: &str, v: &str| {
+        let _ = writeln!(out, "{k}={}", q(v));
+    };
     put("mode", &mode);
     put("accent", &accent);
     put("accents", &accents.join(" "));

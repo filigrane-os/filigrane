@@ -796,7 +796,7 @@ setup_dotfiles() {
     run_as_user mkdir -p "$TARGET_HOME/.config/niri"
     run_as_user sh -c 'printf "%s\n" "$1" "input {" "    keyboard {" "        xkb {" \
         "            layout \"$2\"" "            variant \"$3\"" "            options \"$4\"" "        }" "    }" "}" > "$5"' _ \
-        "// Généré par bootstrap.sh depuis config.env (XKB_LAYOUT, XKB_VARIANT, XKB_OPTIONS), ne pas modifier ici" \
+        "// Generated from config.env (XKB_LAYOUT, XKB_VARIANT, XKB_OPTIONS) by bootstrap.sh or fili-keyboard, do not edit here" \
         "$XKB_LAYOUT" "$XKB_VARIANT" "$XKB_OPTIONS" "$TARGET_HOME/.config/niri/keyboard.kdl"
     # Filigrane identity: master files of the logo (brand/) in ~/.local/share/filigrane (logo of the fili-bar),
     # Jost and JetBrains Mono fonts (dotfiles/home/.local/share/fonts, OFL, absent from the Void repositories)

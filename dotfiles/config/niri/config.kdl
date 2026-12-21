@@ -24,7 +24,7 @@ input {
             // If this section is empty, niri will fetch xkb settings
             // from org.freedesktop.locale1. You can control these using
             // localectl set-x11-keymap.
-            // Layout: ~/.config/niri/keyboard.kdl, written by bootstrap.sh from config.env (XKB_*)
+            // Layout: ~/.config/niri/keyboard.kdl, written by bootstrap.sh from config.env (XKB_*) or by fili-keyboard set
         }
         // Like Omarchy: repeat 40/s after 600 ms
         repeat-delay 600
@@ -308,6 +308,8 @@ environment {
     XDG_SESSION_TYPE "wayland"
     // Qt apps ask the portal for file dialogs (Casier answers them) instead of drawing their own
     QT_QPA_PLATFORMTHEME "xdgdesktopportal"
+    // No QSG_RHI_BACKEND here: ~/.zprofile sets it to vulkan before niri starts, only when fili-vulkan-check finds a
+    // working hardware Vulkan device (Qt does not fall back to OpenGL when Vulkan fails: windows would not open)
 }
 
 // Programs started on demand by D-Bus (keyring, portals, password prompts)
@@ -403,7 +405,7 @@ animations {
 // by setting an empty default-column-width.
 // Background blur behind the fili-launcher: its fullscreen window (fili-launcher layer), present only while the menu is open
 layer-rule {
-    match namespace="^fili-launcher$"
+    match namespace="^fili-(launcher|arrange)$"
     background-effect {
         blur true
         xray false
@@ -468,6 +470,12 @@ window-rule {
     open-floating true
     default-column-width { fixed 960; }
     default-window-height { fixed 600; }
+}
+
+// Questions of Douane (fili-firewall-window --ask): a small floating window, not a tile in the middle of the work
+window-rule {
+    match app-id=r#"^fili-firewall$"# title="^Douane . Question$"
+    open-floating true
 }
 
 // Quick look of fili-file (~/.local/bin/quicklook, Space key): floating window
@@ -559,6 +567,8 @@ binds {
     Alt+XF86KbdBrightnessDown allow-when-locked=true { spawn-sh "$HOME/.local/bin/fili-shell osd keyboard down fine"; }
     // Window switcher (fili-switcher), as on macOS and Windows: hold Mod (or Alt), press Tab to walk the windows from the
     // most recently used, release to go there; Shift goes back, Escape cancels. Mod+` walks the current application only.
+    // Disposition (fili-arrange): type the layout of the workspace, e.g. "chrome → aig ↓ fac" (→ right, ↓ below)
+    Mod+G hotkey-overlay-title="Windows: lay out by typing (Disposition)" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell arrange"; }
     Mod+Tab hotkey-overlay-title="Windows: switch (hold Mod, Tab, release)" { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher next"; }
     Mod+Shift+Tab hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher prev"; }
     Alt+Tab hotkey-overlay-title=null { spawn "sh" "-c" "exec $HOME/.local/bin/fili-shell switcher next"; }

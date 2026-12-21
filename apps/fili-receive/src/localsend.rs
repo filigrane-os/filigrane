@@ -31,10 +31,10 @@ struct Session {
 
 type Sessions = Arc<Mutex<HashMap<String, Session>>>;
 
-pub fn run(dir: String, always: bool) {
+pub fn run(dir: &str, always: bool) {
     let sessions: Sessions = Arc::default();
     {
-        let (sessions, dir) = (sessions.clone(), dir.clone());
+        let (sessions, dir) = (sessions.clone(), dir.to_owned());
         thread::spawn(move || {
             loop {
                 thread::sleep(Duration::from_secs(1));
@@ -48,7 +48,7 @@ pub fn run(dir: String, always: bool) {
                     ids.iter().filter_map(|k| m.remove(k)).collect()
                 };
                 for s in done {
-                    finish(&dir, s);
+                    finish(&dir, &s);
                 }
             }
         });
@@ -64,7 +64,7 @@ pub fn run(dir: String, always: bool) {
         if let Some(out) = child.stdout.take() {
             for line in BufReader::new(out).lines().map_while(Result::ok) {
                 if let Some(ev) = json::parse(&line) {
-                    handle(&ev, &dir, always, &sessions);
+                    handle(&ev, dir, always, &sessions);
                 }
             }
         }
@@ -78,6 +78,8 @@ pub fn run(dir: String, always: bool) {
     }
 }
 
+// saturates, NaN becomes 0, intended clamp
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn handle(ev: &Json, dir: &str, always: bool, sessions: &Sessions) {
     let Some(data) = ev.get("data") else { return };
     let Some(sid) = data.str("session_id") else { return };
@@ -149,17 +151,18 @@ fn handle(ev: &Json, dir: &str, always: bool, sessions: &Sessions) {
                 }
             };
             if let Some(s) = done {
-                finish(dir, s);
+                finish(dir, &s);
             }
         }
         _ => {}
     }
 }
 
-fn finish(dir: &str, s: Session) {
+fn finish(dir: &str, s: &Session) {
     let mut names = Vec::new();
     let mut size = 0;
     for id in &s.ok {
+        // Owned: the same id can complete twice and keeps its name both times
         let (name, sz) = s.files.get(id).cloned().unwrap_or_else(|| (id.clone(), 0));
         journal("localsend", &s.sender, &format!("{dir}/{name}"), sz);
         size += sz;

@@ -31,6 +31,7 @@ ShellRoot {
         FiliAudioSwitch.open;
         FiliPolkit.open;
         FiliSwitcher.open;
+        FiliArrange.open;
         FiliOsd.open;
         FiliShell.fifo;
         FiliHotkeys.startup();
@@ -55,6 +56,8 @@ ShellRoot {
                 else
                     TaskbarHint.type(action);
             }
+            else if (target === "arrange")
+                FiliArrange.toggle();
             else if (target === "switcher")
                 FiliSwitcher.step(action, args[0] === "app");
             else if (target === "osd")

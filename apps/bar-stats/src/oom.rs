@@ -48,7 +48,7 @@ pub fn parse(line: &str) -> Option<Kill> {
                 name = program.to_string();
             }
         }
-        let uid = number_after(line, " uid ")? as u32;
+        let uid = u32::try_from(number_after(line, " uid ")?).ok()?;
         let mib = number_after(line, "VmRSS ").unwrap_or(0);
         let name = clean_name(&name);
         return (!name.is_empty()).then_some(Kill { name, mib, uid });
@@ -58,7 +58,7 @@ pub fn parse(line: &str) -> Option<Kill> {
     }
     let rest = &line[line.find("ut of memory: Killed process ")?..];
     let name = clean_name(&rest[rest.find('(')? + 1..rest.find(") ")?]);
-    let uid = number_after(rest, "UID:")? as u32;
+    let uid = u32::try_from(number_after(rest, "UID:")?).ok()?;
     let mib = number_after(rest, "anon-rss:").unwrap_or(0) / 1024;
     (!name.is_empty()).then_some(Kill { name, mib, uid })
 }
@@ -109,8 +109,7 @@ impl Watch {
     pub fn new() -> Self {
         // FILI_SOCKLOG: another log folder, for the tests
         let dir = PathBuf::from(env::var("FILI_SOCKLOG").unwrap_or_else(|_| "/var/log/socklog".into()));
-        // SAFETY: getuid cannot fail
-        let uid = unsafe { libc::getuid() };
+        let uid = crate::sys::uid();
         Watch { logs: ["daemon", "kernel"].map(|n| Tail::new(dir.join(n).join("current"))), uid, told: HashMap::new() }
     }
 
@@ -165,8 +164,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let log = dir.join("current");
         fs::write(&log, format!("{EARLY}\n")).unwrap();
-        // SAFETY: getuid cannot fail
-        let uid = unsafe { libc::getuid() };
+        let uid = crate::sys::uid();
         let mine = EARLY.replace("uid 1000", &format!("uid {uid}"));
         let mut w = Watch { logs: [Tail::new(log.clone()), Tail::new(dir.join("none"))], uid, told: HashMap::new() };
         let t = Instant::now();

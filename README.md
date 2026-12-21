@@ -129,7 +129,7 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 |---|---|---|---|---|---|---|
 | Casier | 1.32.2 | ~91 MB | 47 MB | 43 MB | none measurable | offscreen, empty home folder; optional resident mode |
 | Agenda | 0.7.1 | ~100 MB | 71 MB | 64 MB | < 0.1 % | offscreen, empty profile; the bar runs `fili-cal tick` once a minute |
-| Carnet | 0.9.0 | ~97 MB | 53 MB | 47 MB | none measurable | offscreen, one text note; media playback not measured |
+| Carnet | 0.12.0 | ~187 MB | 86 MB | 68 MB | none measurable | real window on the desktop (RSS includes the GPU and Wayland buffers: not comparable with the offscreen rows; 0.11.0 offscreen: ~106 MB, PSS 75 MB), one text note, one pane; media playback not measured |
 | Épreuve | 1.9.2 | ~92 MB | 43 MB | 35 MB | none | offscreen, no document |
 | Facteur | 1.20.0 | ~231 MB | | 101 MB | 0.4 % | a message with two attachments open; plus its daemon |
 | Aéroport | 3.18.1 | ~73 MB | 33 MB | 29 MB | < 0.1 % | offscreen, one tab; session daemon not included |
@@ -141,7 +141,7 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 | Lia | 0.6.0 | ~161 MB | ~68 MB | 50 MB | < 1 % | drawer open; its daemon ~1 MB |
 | Aiguillage | | | | | | not measured yet |
 | Sismographe | 0.2.1 | ~101 MB | 57 MB | 52 MB | none measurable | offscreen; its collector stays resident: ~4.5 MB (2 MB of its own), 0.06 % of a core |
-| Douane | 0.1.0 | ~85 MB | 42 MB | 34 MB | none measurable | offscreen, five rules; its watcher stays resident in the session: ~3 MB (1 MB of its own), no CPU between refusals; the filter itself runs in the kernel, no daemon |
+| Douane | 0.2.0 | ~162 MB | 67 MB | 51 MB | none measurable | real window on niri, six rules; its fili-bar module adds no process and no polling (inotify); its watcher stays resident in the session: ~3 MB (1 MB of its own), no CPU between refusals; the filter itself runs in the kernel, no daemon |
 
 ## The AI
 

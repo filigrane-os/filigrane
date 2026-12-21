@@ -129,7 +129,18 @@ Singleton {
         return FiliI18n.tr(id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, " "));
     }
     // Files of `ls`: distribution ids without extension, then the files of the user
+    // Calls waiting for the sounds to be listed (fili-shell notification settings): the folders are listed again first
+    property var waiting: []
+    function whenListed(fn) {
+        if (FiliTheme.testing)
+            return fn();
+        waiting = waiting.concat([fn]);
+        refresh();
+    }
     function listed(text) {
+        const done = waiting;
+        waiting = [];
+        Qt.callLater(() => done.forEach(fn => fn()));
         const parts = text.split("@\n");
         const dist = parts[0].split("\n").filter(f => f.endsWith(".wav")).map(f => f.slice(0, -4));
         const own = (parts[1] || "").split("\n").filter(f => /\.(wav|ogg|oga|flac|mp3|opus)$/i.test(f));

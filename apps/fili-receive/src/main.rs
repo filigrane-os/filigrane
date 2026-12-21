@@ -17,7 +17,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let s = common::settings();
     match args.get(1).map(String::as_str) {
-        Some("localsend") => localsend::run(s.dir, s.always),
+        Some("localsend") => localsend::run(&s.dir, s.always),
         Some("bluetooth") => bluetooth::run(s.dir, s.always),
         Some("settings") => {
             println!(

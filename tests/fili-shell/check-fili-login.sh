@@ -21,6 +21,7 @@ check "add refuses a backslash" '! "$FL" add x "echo a\\nb" 2> /dev/null'
 check "add refuses an empty command" '! "$FL" add x "" 2> /dev/null'
 "$FL" disable proton-bridge-2 > /dev/null
 check "disable writes enabled = false" '"$FL" list | grep "^proton-bridge-2" | grep -q " off "'
+check "list --json gives every item with its state" '"$FL" list --json | python3 -Ic "import json, sys; l = json.load(sys.stdin); sys.exit(not ([(i[\"id\"], i[\"name\"], i[\"enabled\"]) for i in l] == [(\"proton-bridge\", \"Proton Bridge\", True), (\"proton-bridge-2\", \"Proton Bridge\", False)] and l[0][\"command\"].startswith(\"echo bridge\")))"'
 "$FL" enable proton-bridge-2 > /dev/null
 "$FL" disable proton-bridge-2 > /dev/null
 "$FL" start > /dev/null

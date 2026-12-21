@@ -5,6 +5,28 @@
 // budget save [name]        records the reference (~/.local/state/budget/<name>, default "reference")
 // budget diff [name]        difference of the system from the reference, total and per program (run after an installation)
 // budget check [--notify]   ceilings of ~/.config/budget/limits; code 1 if exceeded (--notify: notification, code 0)
+use std::fmt::Write as _;
+
+// The libc calls without a safe Rust API: the only unsafe code of the tool
+#[allow(unsafe_code)]
+mod sys {
+    /// Restores the default action of SIGPIPE (Rust ignores it): the process ends quietly when its reader goes away.
+    pub fn default_sigpipe() {
+        // SAFETY: installs the default disposition, no handler code runs; called before any other thread exists
+        unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
+    }
+    /// The size of a memory page in bytes (4096 when unknown, which sysconf never is on Linux).
+    pub fn page_size() -> u64 {
+        // SAFETY: sysconf only reads a system constant
+        u64::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).unwrap_or(4096)
+    }
+    /// Clock ticks per second of /proc/*/stat (100 when unknown).
+    pub fn clock_ticks() -> f64 {
+        // SAFETY: sysconf only reads a system constant
+        let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
+        u32::try_from(ticks).map_or(100.0, f64::from)
+    }
+}
 use std::{collections::HashMap, env, fs, path::PathBuf, process, thread, time::Duration};
 
 struct Proc {
@@ -53,7 +75,13 @@ fn procs(page_kb: u64) -> HashMap<u32, Proc> {
         let container = fs::read_to_string(format!("/proc/{pid}/cgroup")).is_ok_and(|c| c.contains("libpod"));
         out.insert(
             pid,
-            Proc { name: stat[a + 1..b].to_string(), ppid: n(1) as u32, ticks: n(11) + n(12), kb: pss.unwrap_or(rss), container },
+            Proc {
+                name: stat[a + 1..b].to_string(),
+                ppid: u32::try_from(n(1)).unwrap_or(0),
+                ticks: n(11) + n(12),
+                kb: pss.unwrap_or(rss),
+                container,
+            },
         );
     }
     out
@@ -106,7 +134,7 @@ fn limits() -> Limits {
         terminals: ["foot"].map(String::from).to_vec(),
         per: HashMap::new(),
     };
-    let dir = env::var("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|_| home().join(".config"));
+    let dir = env::var("XDG_CONFIG_HOME").map_or_else(|_| home().join(".config"), PathBuf::from);
     let Ok(text) = fs::read_to_string(dir.join("budget/limits")) else { return l };
     let (mut apps_set, mut terms_set) = (false, false);
     for line in text.lines() {
@@ -120,14 +148,14 @@ fn limits() -> Limits {
                     l.apps.clear();
                     apps_set = true;
                 }
-                l.apps.extend(w[1..].iter().map(|s| s.to_string()));
+                l.apps.extend(w[1..].iter().map(std::string::ToString::to_string));
             }
             Some("terminals") => {
                 if !terms_set {
                     l.terminals.clear();
                     terms_set = true;
                 }
-                l.terminals.extend(w[1..].iter().map(|s| s.to_string()));
+                l.terminals.extend(w[1..].iter().map(std::string::ToString::to_string));
             }
             Some("limit") => {
                 if let (Some(name), Some(mb)) = (w.get(1), num(2)) {
@@ -196,6 +224,8 @@ impl Snapshot {
     }
 }
 
+// display figures: a loss past 2^53 kB or ticks cannot show
+#[allow(clippy::cast_precision_loss)]
 fn size(kb: u64) -> String {
     if kb >= 1_048_576 { format!("{:.1} Go", kb as f64 / 1_048_576.0).replace('.', ",") } else { format!("{} Mo", kb / 1024) }
 }
@@ -218,6 +248,8 @@ fn label(name: &str, g: &Group) -> String {
     if g.count > 1 { format!("{name} ×{}", g.count) } else { name.to_string() }
 }
 
+// display figures: a loss past 2^53 kB or ticks cannot show
+#[allow(clippy::cast_precision_loss)]
 fn show(secs: u64, page_kb: u64, hz: f64) {
     let lim = limits();
     let before = ticks_of(&procs(page_kb));
@@ -280,7 +312,7 @@ fn show(secs: u64, page_kb: u64, hz: f64) {
 }
 
 fn state_file(name: &str) -> PathBuf {
-    let dir = env::var("XDG_STATE_HOME").map(PathBuf::from).unwrap_or_else(|_| home().join(".local/state")).join("budget");
+    let dir = env::var("XDG_STATE_HOME").map_or_else(|_| home().join(".local/state"), PathBuf::from).join("budget");
     let _ = fs::create_dir_all(&dir);
     dir.join(name)
 }
@@ -289,7 +321,7 @@ fn save(name: &str, page_kb: u64) {
     let snap = snapshot(&procs(page_kb), &limits());
     let mut out = format!("#system\t{}\n", snap.system_kb());
     for (n, g) in sorted(&snap.system) {
-        out += &format!("{n}\t{}\n", g.kb);
+        let _ = writeln!(out, "{n}\t{}", g.kb);
     }
     let path = state_file(name);
     if let Err(e) = fs::write(&path, out) {
@@ -310,23 +342,28 @@ fn diff(name: &str, page_kb: u64) {
         let Some((n, kb)) = line.split_once('\t') else { continue };
         let kb = kb.parse().unwrap_or(0);
         if n == "#system" {
-            base_sys = kb
+            base_sys = kb;
         } else {
             base.insert(n.to_string(), kb);
         }
     }
     let snap = snapshot(&procs(page_kb), &limits());
-    println!("Système: {} → {} ({})", size(base_sys), size(snap.system_kb()), signed(snap.system_kb() as i64 - base_sys as i64));
+    println!(
+        "Système: {} → {} ({})",
+        size(base_sys),
+        size(snap.system_kb()),
+        signed(snap.system_kb().cast_signed() - base_sys.cast_signed())
+    );
     let mut rows: Vec<(String, i64, &str)> = Vec::new();
     for (n, g) in &snap.system {
         match base.get(n) {
-            Some(&b) => rows.push((n.clone(), g.kb as i64 - b as i64, "")),
-            None => rows.push((n.clone(), g.kb as i64, " (nouveau)")),
+            Some(&b) => rows.push((n.clone(), g.kb.cast_signed() - b.cast_signed(), "")),
+            None => rows.push((n.clone(), g.kb.cast_signed(), " (nouveau)")),
         }
     }
     for (n, &b) in &base {
         if !snap.system.contains_key(n) {
-            rows.push((n.clone(), -(b as i64), " (disparu)"));
+            rows.push((n.clone(), -b.cast_signed(), " (disparu)"));
         }
     }
     rows.retain(|r| r.1.unsigned_abs() >= 1024);
@@ -368,9 +405,9 @@ fn check(notify: bool, page_kb: u64) {
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    // SAFETY: SIGPIPE at its default (silent output in a closed pipe, `budget | head`); sysconf has no side effect
-    unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
-    let (page_kb, hz) = unsafe { (libc::sysconf(libc::_SC_PAGESIZE) as u64 / 1024, libc::sysconf(libc::_SC_CLK_TCK) as f64) };
+    // SIGPIPE at its default: silent output in a closed pipe (`budget | head`)
+    sys::default_sigpipe();
+    let (page_kb, hz) = (sys::page_size() / 1024, sys::clock_ticks());
     let name = || args.get(2).cloned().unwrap_or_else(|| "reference".into());
     match args.get(1).map(String::as_str) {
         None => show(2, page_kb, hz),

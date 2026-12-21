@@ -50,6 +50,8 @@ fn device_name(mac: &str) -> String {
 
 #[interface(name = "org.bluez.obex.Agent1")]
 impl Agent {
+    // the D-Bus method signature of org.bluez.obex.Agent1, zbus hands the argument over
+    #[allow(clippy::needless_pass_by_value)]
     fn authorize_push(&self, transfer: ObjectPath<'_>) -> Result<String, AgentError> {
         let tpath = transfer.as_str().to_string();
         let name: String = prop(&self.query, &tpath, "org.bluez.obex.Transfer1", "Name").unwrap_or_else(|| "file".into());
@@ -100,6 +102,8 @@ impl Agent {
         Ok(ret)
     }
 
+    // a D-Bus method of org.bluez.obex.Agent1 needs the receiver
+    #[allow(clippy::unused_self)]
     fn cancel(&self) {}
 }
 
@@ -111,7 +115,7 @@ pub fn run(dir: String, always: bool) {
     let agent = Agent { query, dir, always };
     let conn = match zbus::blocking::connection::Builder::session()
         .and_then(|b| b.serve_at(AGENT_PATH, agent))
-        .and_then(|b| b.build())
+        .and_then(zbus::blocking::connection::Builder::build)
     {
         Ok(c) => c,
         Err(e) => return eprintln!("fili-receive: agent: {e}"),

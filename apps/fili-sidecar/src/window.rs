@@ -1,7 +1,8 @@
 //! The receiver's window: an xdg toplevel (full screen unless `--window`) whose pointer becomes the page's input
-//! messages. waylandsink has no input of its own: it draws into a subsurface of this window (GstVideoOverlay on
-//! our wl_surface, our wl_display passed as a context), at the letterboxed rectangle computed here.
+//! messages. waylandsink has no input of its own: it draws into a subsurface of this window (`GstVideoOverlay` on
+//! our `wl_surface`, our `wl_display` passed as a context), at the letterboxed rectangle computed here.
 
+use std::io::Write as _;
 use std::os::fd::{AsFd, FromRawFd, OwnedFd};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
@@ -80,10 +81,10 @@ fn letterbox(win: (i32, i32), video: (i32, i32)) -> (i32, i32, i32, i32) {
         return (0, 0, ww, wh);
     }
     // Width-bound or height-bound, whichever fits.
-    let (w, h) = if ww as i64 * vh as i64 <= wh as i64 * vw as i64 {
-        (ww, (ww as i64 * vh as i64 / vw as i64) as i32)
+    let (w, h) = if i64::from(ww) * i64::from(vh) <= i64::from(wh) * i64::from(vw) {
+        (ww, i32::try_from(i64::from(ww) * i64::from(vh) / i64::from(vw)).unwrap_or(wh))
     } else {
-        ((wh as i64 * vw as i64 / vh as i64) as i32, wh)
+        (i32::try_from(i64::from(wh) * i64::from(vw) / i64::from(vh)).unwrap_or(ww), wh)
     };
     ((ww - w) / 2, (wh - h) / 2, w, h)
 }
@@ -91,7 +92,7 @@ fn letterbox(win: (i32, i32), video: (i32, i32)) -> (i32, i32, i32, i32) {
 /// A pointer position in the window as the page's normalized coordinates.
 fn normalize(rect: (i32, i32, i32, i32), x: f64, y: f64) -> (f64, f64) {
     let (rx, ry, rw, rh) = rect;
-    let n = |v: f64, o: i32, s: i32| if s > 0 { ((v - o as f64) / s as f64).clamp(0.0, 1.0) } else { 0.0 };
+    let n = |v: f64, o: i32, s: i32| if s > 0 { ((v - f64::from(o)) / f64::from(s)).clamp(0.0, 1.0) } else { 0.0 };
     (n(x, rx, rw), n(y, ry, rh))
 }
 
@@ -101,6 +102,8 @@ pub struct Window {
     state: State,
 }
 
+// Independent facts of the window (configured, pointer place, wheel, stop), not a state machine
+#[allow(clippy::struct_excessive_bools)]
 struct State {
     surface: WlSurface,
     viewport: WpViewport,
@@ -156,9 +159,9 @@ impl Window {
         if fd < 0 {
             return Err("memfd_create failed".into());
         }
+        // SAFETY: fd is the fresh descriptor memfd_create returned (checked above), owned by nobody else
         let fd = unsafe { OwnedFd::from_raw_fd(fd) };
         let file = std::fs::File::from(fd);
-        use std::io::Write;
         (&file).write_all(&[0, 0, 0, 255]).map_err(|e| e.to_string())?;
         let pool = shm.create_pool(file.as_fd(), 4, &qh, ());
         let buffer = pool.create_buffer(0, 1, 1, 4, wl_shm::Format::Xrgb8888, &qh, ());
@@ -251,7 +254,7 @@ delegate_noop!(State: ignore WlShm);
 delegate_noop!(State: ignore WlBuffer);
 
 impl Dispatch<XdgWmBase, ()> for State {
-    fn event(_: &mut Self, base: &XdgWmBase, ev: xdg_wm_base::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+    fn event(_: &mut Self, base: &XdgWmBase, ev: xdg_wm_base::Event, (): &(), _: &Connection, _: &QueueHandle<Self>) {
         if let xdg_wm_base::Event::Ping { serial } = ev {
             base.pong(serial);
         }
@@ -259,7 +262,7 @@ impl Dispatch<XdgWmBase, ()> for State {
 }
 
 impl Dispatch<XdgToplevel, ()> for State {
-    fn event(s: &mut Self, _: &XdgToplevel, ev: xdg_toplevel::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+    fn event(s: &mut Self, _: &XdgToplevel, ev: xdg_toplevel::Event, (): &(), _: &Connection, _: &QueueHandle<Self>) {
         match ev {
             xdg_toplevel::Event::Configure { width, height, .. } => s.pending = (width, height),
             xdg_toplevel::Event::Close => s.closed.store(true, Ordering::Relaxed),
@@ -269,7 +272,7 @@ impl Dispatch<XdgToplevel, ()> for State {
 }
 
 impl Dispatch<XdgSurface, ()> for State {
-    fn event(s: &mut Self, xs: &XdgSurface, ev: xdg_surface::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+    fn event(s: &mut Self, xs: &XdgSurface, ev: xdg_surface::Event, (): &(), _: &Connection, _: &QueueHandle<Self>) {
         let xdg_surface::Event::Configure { serial } = ev else { return };
         xs.ack_configure(serial);
         let _ = &s.xdg_surface;
@@ -292,7 +295,7 @@ impl Dispatch<XdgSurface, ()> for State {
 }
 
 impl Dispatch<WlSeat, ()> for State {
-    fn event(s: &mut Self, seat: &WlSeat, ev: wl_seat::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
+    fn event(s: &mut Self, seat: &WlSeat, ev: wl_seat::Event, (): &(), _: &Connection, qh: &QueueHandle<Self>) {
         if let wl_seat::Event::Capabilities { capabilities: WEnum::Value(c) } = ev
             && c.contains(wl_seat::Capability::Pointer)
             && s.pointer.is_none()
@@ -303,7 +306,7 @@ impl Dispatch<WlSeat, ()> for State {
 }
 
 impl Dispatch<WlPointer, ()> for State {
-    fn event(s: &mut Self, p: &WlPointer, ev: wl_pointer::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+    fn event(s: &mut Self, p: &WlPointer, ev: wl_pointer::Event, (): &(), _: &Connection, _: &QueueHandle<Self>) {
         match ev {
             wl_pointer::Event::Enter { serial, surface, surface_x, surface_y } => {
                 s.on_parent = surface == s.surface;
@@ -342,7 +345,7 @@ impl Dispatch<WlPointer, ()> for State {
             wl_pointer::Event::Frame => {
                 let (_, _, w, h) = s.rect();
                 if (s.axis.0 != 0.0 || s.axis.1 != 0.0) && w > 0 && h > 0 {
-                    let (dx, dy) = (s.axis.0 / w as f64, s.axis.1 / h as f64);
+                    let (dx, dy) = (s.axis.0 / f64::from(w), s.axis.1 / f64::from(h));
                     let wheel = if s.wheel { r#","w":true"# } else { "" };
                     s.send(format!(r#"{{"t":"s","dx":{dx:.5},"dy":{dy:.5}{wheel}}}"#));
                 }

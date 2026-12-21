@@ -7,6 +7,7 @@
 //! upper-case letter is RFC 4571 framing, not a request, and goes to the WebRTC loop. It is the path of a cable
 //! that forwards TCP only (`adb reverse`), with one forward and one firewall rule.
 
+use std::fmt::Write as _;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::os::fd::AsRawFd;
@@ -69,30 +70,7 @@ pub fn wake_pair() -> std::io::Result<(Waker, UnixStream)> {
 
 /// Local IPv4 addresses (loopback included, for a browser on this machine).
 pub fn local_addresses() -> Vec<IpAddr> {
-    let mut out = Vec::new();
-    unsafe {
-        let mut ifap: *mut libc::ifaddrs = std::ptr::null_mut();
-        if libc::getifaddrs(&mut ifap) != 0 {
-            return out;
-        }
-        let mut cur = ifap;
-        while !cur.is_null() {
-            let ifa = &*cur;
-            if !ifa.ifa_addr.is_null()
-                && (*ifa.ifa_addr).sa_family as i32 == libc::AF_INET
-                && ifa.ifa_flags & libc::IFF_UP as u32 != 0
-            {
-                let sin = &*(ifa.ifa_addr as *const libc::sockaddr_in);
-                let ip = IpAddr::V4(std::net::Ipv4Addr::from(u32::from_be(sin.sin_addr.s_addr)));
-                if !out.contains(&ip) {
-                    out.push(ip);
-                }
-            }
-            cur = ifa.ifa_next;
-        }
-        libc::freeifaddrs(ifap);
-    }
-    out
+    crate::sys::local_ipv4().into_iter().map(IpAddr::V4).collect()
 }
 
 /// The address shown to the user: the one of the default route, else the first non-loopback one.
@@ -113,6 +91,8 @@ pub fn primary_address() -> Option<IpAddr> {
 /// Pairing code of the session; `fili-sidecar disconnect` replaces it, so the device that was sent away cannot come back.
 pub type Token = Arc<Mutex<String>>;
 
+// the accept thread owns these handles for its whole life
+#[allow(clippy::needless_pass_by_value)]
 pub fn serve_http(listener: TcpListener, token: Token, ctl: Sender<Ctl>, waker: Waker) {
     // One thread per connection: browsers open speculative sockets that send nothing, which must not hold
     // the next request back.
@@ -191,7 +171,7 @@ fn handle_http(mut s: TcpStream, token: &Token, ctl: &Sender<Ctl>, waker: &Waker
     }
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     match (method, path) {
-        ("GET", "/") | ("GET", "/index.html") => {
+        ("GET", "/" | "/index.html") => {
             eprintln!("fili-sidecar: page loaded by {}", peer.ip());
             respond(&s, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes())
         }
@@ -270,10 +250,10 @@ impl HostLatency {
         let ms = |d: Duration| d.as_secs_f64() * 1000.0;
         let mut l = format!("host: {} frames", self.frames);
         if self.encode.0 > 0 {
-            l += &format!(", encode {:.1} ms (max {:.1})", ms(self.encode.1) / self.encode.0 as f64, ms(self.encode.2));
+            let _ = write!(l, ", encode {:.1} ms (max {:.1})", ms(self.encode.1) / f64::from(self.encode.0), ms(self.encode.2));
         }
         if self.frames > 0 {
-            l += &format!(", queue {:.1} ms (max {:.1})", ms(self.queue.0) / self.frames as f64, ms(self.queue.1));
+            let _ = write!(l, ", queue {:.1} ms (max {:.1})", ms(self.queue.0) / f64::from(self.frames), ms(self.queue.1));
         }
         l
     }
@@ -316,11 +296,9 @@ impl TcpConn {
 
     /// Queues one frame and writes what the socket takes; false when the connection is dead.
     fn send(&mut self, packet: &[u8]) -> bool {
-        if packet.len() > u16::MAX as usize {
-            return true;
-        }
+        let Ok(len) = u16::try_from(packet.len()) else { return true };
         if self.wbuf.len() < MAX_TCP_BACKLOG {
-            self.wbuf.extend_from_slice(&(packet.len() as u16).to_be_bytes());
+            self.wbuf.extend_from_slice(&len.to_be_bytes());
             self.wbuf.extend_from_slice(packet);
         }
         self.flush()
@@ -396,6 +374,8 @@ pub struct Loop {
 }
 
 impl Loop {
+    // one linear sequence of steps; splitting it would scatter the flow
+    #[allow(clippy::too_many_lines)]
     pub fn run(self) -> Result<(), String> {
         let mut session: Option<Session> = None;
         let mut display: Option<Display> = None;
@@ -421,7 +401,7 @@ impl Loop {
 
             let wait = timeout.saturating_duration_since(Instant::now());
             let mut fds: Vec<libc::pollfd> = std::iter::once(self.wake_rx.as_raw_fd())
-                .chain(self.sockets.iter().map(|s| s.as_raw_fd()))
+                .chain(self.sockets.iter().map(std::os::fd::AsRawFd::as_raw_fd))
                 .map(|fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 })
                 .chain(tcp.iter().map(|c| libc::pollfd {
                     fd: c.stream.as_raw_fd(),
@@ -429,8 +409,8 @@ impl Loop {
                     revents: 0,
                 }))
                 .collect();
-            let ms = wait.as_millis().min(i32::MAX as u128) as i32;
-            let n = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, ms) };
+            let ms = i32::try_from(wait.as_millis()).unwrap_or(i32::MAX);
+            let n = crate::sys::poll(&mut fds, ms);
             if n < 0 {
                 let e = std::io::Error::last_os_error();
                 if e.kind() != ErrorKind::Interrupted {
@@ -441,7 +421,7 @@ impl Loop {
 
             // Wake pipe: drain it, then look at the queues.
             let mut sink = [0u8; 64];
-            while (&self.wake_rx).read(&mut sink).map(|n| n > 0).unwrap_or(false) {}
+            while (&self.wake_rx).read(&mut sink).is_ok_and(|n| n > 0) {}
 
             if self.kick.swap(false, std::sync::atomic::Ordering::Relaxed) {
                 if let Some(mut s) = session.take() {
@@ -714,7 +694,7 @@ fn pick_h264(writer: &str0m::media::Writer) -> Option<str0m::media::Pt> {
         }
         let rank = match spec.format.profile_level_id.map(|v| v >> 8) {
             Some(0x640c) => 3,
-            Some(0x42e0) | Some(0x4de0) => 2,
+            Some(0x42e0 | 0x4de0) => 2,
             _ => 1,
         };
         if best.is_none_or(|(r, _)| rank > r) {

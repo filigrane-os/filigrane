@@ -29,6 +29,46 @@ Singleton {
         if (!FiliTheme.testing)
             Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && echo "$2" > "$1/fullscreen"', "sh", stateDir, on ? "on" : "off"]);
     }
+    // `fili-shell notification settings`: what Settings > Notifications shows, for another settings application
+    function settings() {
+        const app = (a, group) => ({ name: a, title: FiliSound.title(a), group: group, enabled: FiliSound.enabledFor(a), locked: FiliSound.locked(a), sound: FiliSound.chosenFor(a) });
+        return {
+            dnd: dnd,
+            fullscreen: quietFullscreen,
+            sound: FiliSound.notify,
+            plug: FiliSound.plug,
+            default_sound: FiliSound.defaultSound,
+            sounds: FiliSound.sounds,
+            apps: FiliSound.listOf("apps").map(a => app(a, "apps")).concat(FiliSound.listOf("system").map(a => app(a, "system")))
+        };
+    }
+    // `fili-shell notification set KEY VALUE [APP...]`: "ok", or "error: why"
+    function change(words) {
+        const key = words[0], value = words[1], target = words.slice(2).join(" ");
+        const onOff = value === "on" ? true : value === "off" ? false : null;
+        const plain = /^[A-Za-z0-9._ -]+$/.test(value || "") && !/^[.-]/.test(value);
+        if (["dnd", "fullscreen", "sound", "plug", "app-enabled"].indexOf(key) >= 0 && onOff === null)
+            return "error: " + key + " takes on or off";
+        if ((key === "app-enabled" || key === "app-sound") && FiliSound.appKey(target) === "")
+            return "error: " + key + " needs the name of an application";
+        if (key === "dnd")
+            dnd = onOff;
+        else if (key === "fullscreen")
+            setQuietFullscreen(onOff);
+        else if (key === "sound" || key === "plug")
+            FiliSound.set(key === "sound" ? "notify" : "plug", onOff);
+        else if (key === "default-sound" && plain && value !== "none")
+            FiliSound.setDefault(value);
+        else if (key === "app-enabled") {
+            if (FiliSound.locked(target))
+                return "error: " + target + " always notifies";
+            FiliSound.setApp(target, "enabled", onOff);
+        } else if (key === "app-sound" && plain)
+            FiliSound.setApp(target, "sound", value === "default" ? "" : value);
+        else
+            return "error: unknown setting or bad value: " + words.join(" ");
+        return "ok";
+    }
     FileView {
         path: FiliTheme.testing ? "" : notifs.stateDir + "/fullscreen"
         printErrors: false
@@ -318,6 +358,10 @@ Singleton {
                 notifs.toggleCenter();
             else if (name === "history")
                 FiliShell.reply(args[0], JSON.stringify(notifs.history.map(h => ({ app_name: h.app, app_icon: h.icon, summary: h.summary, body: h.body }))));
+            else if (name === "settings")
+                FiliSound.whenListed(() => FiliShell.reply(args[0], JSON.stringify(notifs.settings())));
+            else if (name === "set")
+                FiliShell.reply(args[args.length - 1], notifs.change(args.slice(0, -1)));
         }
     }
 
