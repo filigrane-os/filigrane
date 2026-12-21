@@ -664,6 +664,20 @@ ShellRoot {
                 } catch (e) {}
                 ok(h.length === 1 && h[0].summary === "Résumé test", "fili-shell notification history (JSON)", t.shellOut.out);
             },
+            // Settings of the notifications, for Réglages: read as JSON, changed one key at a time, a bad value refused
+            wait(() => t.shell(t.bin + "/fili-shell notification settings"), () => t.shellOut !== null),
+            () => {
+                let st = {};
+                try {
+                    st = JSON.parse(t.shellOut.out);
+                } catch (e) {}
+                ok(st.dnd === false && st.sound === true && typeof st.default_sound === "string" && st.apps.some(a => a.name === "test" && a.enabled), "fili-shell notification settings (JSON)", t.shellOut.out);
+            },
+            wait(() => t.shell(t.bin + "/fili-shell notification set app-enabled off test"), () => t.shellOut !== null),
+            () => ok(t.shellOut.code === 0 && !FiliSound.enabledFor("test"), "fili-shell notification set app-enabled off APP", JSON.stringify(t.shellOut)),
+            wait(() => t.shell(t.bin + "/fili-shell notification set app-enabled on test"), () => t.shellOut !== null),
+            wait(() => t.shell(t.bin + "/fili-shell notification set fullscreen maybe"), () => t.shellOut !== null),
+            () => ok(t.shellOut.code === 1 && FiliNotification.quietFullscreen && FiliSound.enabledFor("test"), "fili-shell notification set: bad value refused, code 1", JSON.stringify(t.shellOut)),
             wait(() => t.shell("notify-send -a test 'Deux' 'b'; notify-send -a test 'Trois' 'c'"), () => FiliNotification.popups.length === 2),
             wait(() => t.shell(t.bin + "/fili-shell notification dismiss-all"), () => FiliNotification.popups.length === 0),
             // Fullscreen: no bubble except critical ones, the others go to the history
