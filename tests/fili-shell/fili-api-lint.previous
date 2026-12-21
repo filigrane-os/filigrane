@@ -1,0 +1,4 @@
+# sha256 of the previous fili-api-lint that a pinned application may still carry until its next release. Each one
+# validates a subset of today's format (a catalog it accepts, this one accepts too); an application that uses a newer key
+# (views) carries today's copy. Drop a line once every pin has moved past it.
+be0db76582b143768f9dfac9bcf5e2889d4f168f9732e91cef5825d8cfe0f46d  format 1 before views (2026-12)

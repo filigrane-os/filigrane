@@ -76,6 +76,10 @@ does not list is an error, so an application cannot invent one. In short:
   when it takes an argument: placeholders in capitals, `[X]` when optional (`TRACK_ID`, `[NAME]`, `PATH [MODE]`). An optional
   argument is one the action can do without (it then opens its own dialog or does its default).
 - `action_patterns`: a family with a parameter that `actions` cannot list (`open-chat:<id>`).
+- `views`: the views the application can open on, for Disposition (`fili-arrange 'Facteur:new | Agenda:week'`): a `name`
+  (what is typed after `:`), a `label`, and `ctl`, one to four commands of the catalog run in order on the window
+  (`["action view-week", "action today"]`; `~` and `xdg:DOWNLOAD` are expanded in their arguments). An application that
+  is not open is started first and gets them once its window is there. No `launch` command: every view goes through `ctl`.
 - The usage line of the program lists **every** verb (`usage: <program> ctl [--pid PID] verb ... | verb ...`): it is what the
   catalog is compared with.
 
@@ -84,8 +88,10 @@ and runs `python3 -I scripts/fili-api-lint --app .` in its `make test` / `make c
 source (the verbs with the usage line, the actions with the table of the window: `ACTIONS` of `src/ctl.rs`, else the table of
 `qml/Main.qml`), and `--app . --write` rewrites the list of actions from the source and keeps the `args` already written. The
 distribution's `tests/fili-shell/check-api.sh` checks, for each pinned application that ships a catalog, that it follows the
-format and its source **and that its copy is this file**. To change the format: change `fili-api-lint` here (a new `v` when
-a reader of the old one would be wrong), recopy it into the applications, and every one of them fails its check until it does.
+format and its source **and that its copy is this file** (or a previous one listed by its sha256 in
+`tests/fili-shell/fili-api-lint.previous`, which a pin may carry until its next release). To change the format: change
+`fili-api-lint` here (a new `v` when a reader of the old one would be wrong), list the sha256 of the old copy in that file,
+and recopy it into the applications as they need it (an application that uses a new key needs the new copy).
 
 ## Incidents: what went wrong
 

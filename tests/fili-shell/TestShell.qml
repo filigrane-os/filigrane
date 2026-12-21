@@ -2491,6 +2491,89 @@ ShellRoot {
                 FiliShell.popupOpened("panel");
                 ok(!FiliArrange.open, "disposition: closed when another panel opens");
             },
+            // Disposition (A4, A5): views after `:`, tabs with +, widths with Alt+arrows or NN%, saved layouts (@name, Ctrl+S)
+            () => {
+                const views = [{ name: "inbox", label: "Inbox" }, { name: "new", label: "New Message" }];
+                const state = { current: "Facteur | Google Chrome", undo: false,
+                    windows: [{ id: 4, name: "Google Chrome", app_id: "google-chrome", title: "Berceuse", icon: "", here: true, minimized: false, views: [] },
+                        { id: 5, name: "Facteur", app_id: "fili-mail", title: "Inbox", icon: "", here: true, minimized: false, views: views }],
+                    apps: [{ name: "Google Chrome", icon: "", uses: 9, views: [] }, { name: "Facteur", icon: "", uses: 2, views: views }],
+                    history: ["Facteur / Google Chrome"], saved: [{ name: "Mail", layout: "Facteur | Google Chrome 60%" }] };
+                const arrange = FiliTheme.bin + "/fili-arrange -- ";
+                FiliArrange.toggle();
+                FiliArrange.load(state);
+                FiliArrange.setText("fa:");
+                ok(FiliArrange.ghost === "inbox  ·  Inbox" && FiliArrange.matches && FiliArrange.matches.views
+                    && FiliArrange.matches.list.map(v => v.name).join() === "inbox,new", "disposition: after `:` the views are listed, the first one in grey", FiliArrange.ghost);
+                FiliArrange.cycle(1);
+                ok(FiliArrange.text === "fa:new" && FiliArrange.matches.at === 1, "disposition: Tab walks the views", FiliArrange.text);
+                FiliArrange.cycle(1);
+                ok(FiliArrange.text === "fa:inbox", "disposition: Tab wraps around the views", FiliArrange.text);
+                FiliArrange.setText("fa:ne");
+                ok(FiliArrange.ghost === "w  ·  New Message", "disposition: grey rest of a view the text starts", FiliArrange.ghost);
+                FiliArrange.complete();
+                ok(FiliArrange.text === "Facteur:new" && FiliArrange.submitText() === "Facteur:new#5", "disposition: a view completed and sent", FiliArrange.submitText());
+                FiliArrange.setText("fa:zzz");
+                FiliTheme.ran = [];
+                FiliArrange.apply();
+                ok(FiliArrange.open && FiliTheme.ran.length === 0 && FiliArrange.error.indexOf("zzz") >= 0, "disposition: a view the application lacks is refused", FiliArrange.error);
+
+                FiliArrange.setText("fa");
+                FiliArrange.separate("+");
+                FiliArrange.setText(FiliArrange.text + "ch");
+                ok(FiliArrange.text === "Facteur + ch" && FiliArrange.parsed.columns.length === 1 && FiliArrange.parsed.tabbed[0]
+                    && FiliArrange.submitText() === "Facteur#5 + Google Chrome#4", "disposition: + puts the next window in a tab", FiliArrange.submitText());
+
+                FiliArrange.setText("fa | ch");
+                FiliArrange.widen(1);
+                ok(FiliArrange.text === "Facteur | Google Chrome 60%" && FiliArrange.widths.join() === "40,60" && FiliArrange.active === 1,
+                    "disposition: Alt+→ widens the column under the cursor", FiliArrange.text + " " + FiliArrange.widths.join());
+                FiliArrange.widen(-1);
+                FiliArrange.widen(-1);
+                ok(FiliArrange.submitText() === "Facteur#5 | Google Chrome#4 40%", "disposition: Alt+← narrows it, the width is sent", FiliArrange.submitText());
+                FiliArrange.setText("fa | ch 60%");
+                ok(FiliArrange.ghost === "", "disposition: no grey name after a width", FiliArrange.ghost);
+                FiliArrange.separate("/");
+                ok(FiliArrange.text === "fa | Google Chrome 60% / ", "disposition: a name completed keeps its width", FiliArrange.text);
+                FiliArrange.setText("fa 30% + ch | ch");
+                ok(FiliArrange.widths.join() === "30,70" && FiliArrange.parsed.tabbed.join() === "true,false", "disposition: a typed width, the others share the rest", FiliArrange.widths.join());
+                FiliArrange.moveToken(2, { col: 0, row: 2, newCol: false });
+                ok(FiliArrange.text === "Facteur 30% + Google Chrome + Google Chrome", "disposition: a moved tile keeps the width and tabs of the columns", FiliArrange.text);
+                const e = FiliArrange.edges(600, 0);
+                ok(Math.round(e[0].w) === 180, "disposition: the sketch draws the widths", JSON.stringify(e));
+
+                FiliArrange.setText("");
+                ok(FiliArrange.listing && FiliArrange.rows.map(r => r.name + "=" + r.layout).join() === "Mail=Facteur | Google Chrome 60%,=Facteur / Google Chrome",
+                    "disposition: the empty line lists the saved layouts, then the recent ones", JSON.stringify(FiliArrange.rows));
+                FiliArrange.move(1);
+                FiliTheme.ran = [];
+                FiliArrange.apply();
+                ok(!FiliArrange.open && FiliTheme.ran[0] === arrange + "'Facteur | Google Chrome 60%'", "disposition: ↓ Enter applies a saved layout", JSON.stringify(FiliTheme.ran));
+                FiliArrange.toggle();
+                FiliArrange.load(state);
+                FiliArrange.setText("@ma");
+                ok(FiliArrange.savedRef && FiliArrange.ghost === "il  ·  Facteur | Google Chrome 60%" && FiliArrange.parsed.columns.length === 2 && FiliArrange.active === -1,
+                    "disposition: @name shows the saved layout", FiliArrange.ghost);
+                FiliTheme.ran = [];
+                FiliArrange.enter();
+                FiliArrange.enter();
+                ok(!FiliArrange.open && FiliTheme.ran[0] === arrange + "'Facteur | Google Chrome 60%'", "disposition: Enter applies @name", JSON.stringify(FiliTheme.ran));
+                FiliArrange.toggle();
+                FiliArrange.load(state);
+                FiliArrange.setText("@zzz");
+                FiliTheme.ran = [];
+                FiliArrange.apply();
+                ok(FiliArrange.open && FiliTheme.ran.length === 0 && FiliArrange.error.indexOf("zzz") >= 0, "disposition: an unknown @name is refused", FiliArrange.error);
+                FiliArrange.setText("fa:new | ch 60%");
+                FiliArrange.startNaming();
+                ok(FiliArrange.naming, "disposition: Ctrl+S asks a name");
+                ok(!FiliArrange.saveAs("a|b") && FiliArrange.naming && FiliArrange.error !== "", "disposition: a name with a separator is refused", FiliArrange.error);
+                FiliTheme.ran = [];
+                ok(FiliArrange.saveAs("Work") && !FiliArrange.naming && FiliTheme.ran[0] === FiliTheme.bin + "/fili-arrange --save 'Work' -- 'Facteur:new | Google Chrome 60%'"
+                    && FiliArrange.saved.map(s => s.name).join() === "Mail,Work" && FiliArrange.notice.indexOf("@Work") >= 0,
+                    "disposition: the line is saved under the name, applications by name", JSON.stringify(FiliTheme.ran));
+                FiliArrange.close();
+            },
             // fili-audio-switch: answer keeps or switches, the checkbox remembers the choice per device
             () => {
                 const fake = { id: -1, name: "bluez_output.AA", description: "Test headset", properties: { "api.bluez5.address": "AA" } };
