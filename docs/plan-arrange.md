@@ -1,7 +1,7 @@
 # Plan: Disposition, a window layout typed in one line
 
-Status: **Disposition** (aka `fili-arrange`, `fili-shell arrange`, `Mod+G`). A0 to A3 done on 2026-12-21 (branch
-`feat/arrange`), waiting for a live test; A4 and A5 to do.
+Status: **Disposition** (aka `fili-arrange`, `fili-shell arrange`, `Mod+G`). A0 to A5 done on 2026-12-21 (A4 and A5 on
+branch `feat/arrange-a4-a5`), waiting for a live test. The views of the applications arrive with their next release.
 
 ## The problem
 
@@ -44,11 +44,15 @@ It follows niri's model on purpose: a workspace is a row of columns, a column is
 | `app` | `Name` | a window of this application |
 | `app:view` | `Name:view` | this application on one of its declared views |
 | `app:"title"` | `Name:"title"` | an open window whose title matches |
+| `+` | ` + ` | the next item goes in the same column, as a tab (the column is tabbed) |
+| `app 60%` | `Name 60%` | the column of this item takes 60 % of the screen (on its first item) |
+| `@name` | `@Name` | the layout saved under that name (its start is enough when it is the only one) |
 
 - Arrows are the main separators because `|` and `/` need AltGr or Shift on AZERTY. The canonical text (with `|` and `/`)
   is what the modal shows when it opens, what the history stores and what the CLI takes.
 - `:` needs no modifier on AZERTY, so views stay quick to type. View names never contain `/`; titles go in quotes.
-- Later, not in v1: `+` for a tabbed column (`Baladeur + Chrome`), a width suffix (`Chrome 60%`).
+- A width is between 5 and 100 %; the columns without one share what is left (equally when that would leave them less than
+  a third of an equal share).
 
 ## Completion
 
@@ -57,16 +61,21 @@ It follows niri's model on purpose: a workspace is a row of columns, a column is
 - Order: open windows first, then applications by frecency (history of this tool and of the launcher), then the rest.
 - An application with several open windows: the ghost shows `Chrome · <title>`, Tab cycles through its windows, then
   "new window".
-- After `:`, the views the application declares (see Views).
+- After `:`, the views the application declares (see Views): the first one in grey, all of them listed, Tab walks them.
 - An item that matches nothing is shown in red in the sketch; Enter does nothing until it is fixed.
 
 ## Behaviour
 
 - **On open**, the line holds the current workspace's layout, selected: typing replaces it, End appends to it.
-- **Empty line**: the last 4 distinct layouts (most recent first), `↓` + Enter applies one. Later: rank them by context
-  (time of day, applications already open), from the local history only.
+- **Empty line**: the saved layouts (by name), then 4 recent layouts ranked for now from the local history only: same hour
+  of the day (±1 h counts half), share of their applications already open, number of uses, then recency. `↓` + Enter
+  applies one.
 - **Widths**: columns share the screen equally (2 → 1/2, 3 → 1/3) so the whole layout is visible without scrolling;
-  windows of a column share its height equally. In the sketch, `Alt+←/→` widens or narrows the selected column before Enter.
+  windows of a column share its height equally. `Alt+←/→` narrows or widens the column of the name under the cursor by
+  10 % (between 10 and 90 %), which writes `NN%` in the line; the sketch draws the widths.
+- **Saving**: `Ctrl+S` asks a name and keeps the line under it (applications by name, without window ids, so it outlives
+  the windows); `@name` then applies it, from the modal or the CLI (`fili-arrange --save NAME LAYOUT`, `--forget NAME`,
+  `fili-arrange @NAME`).
 - **Windows not named** move to the right of the layout, off screen. Nothing is closed, nothing moves to another workspace.
 - **Missing applications** are started (on their view when one is given) and placed when their window appears.
 - **Undo**: the modal keeps the previous layout of the workspace; `Ctrl+Z` in the modal restores it.
@@ -78,16 +87,20 @@ An application declares the views it can open on, in its catalog `shell/ctl/<app
 owned by `fili-api-lint`):
 
 ```json
-"views": [ { "name": "new", "label": "New Message", "action": "compose", "launch": "fili-mail --view new" } ]
+"views": [ { "name": "new", "label": "New Message", "ctl": ["action new-message"] } ]
 ```
 
-`action` is run through `ctl` when the window is already open, `launch` starts the application on that view. An application
-without `views` is still usable without a view. Applications outside Filigrane (Chrome, foot) have no views; `app:"title"`
-covers them.
+`ctl` holds 1 to 4 commands of the catalog (`fili-api-lint` checks that each starts with one of its verbs and that an
+`action` names a declared action). Once the window is placed, `fili-arrange` runs `<program> ctl --pid PID <command>` for
+each; `~` and `xdg:DOWNLOAD` (and the other user directories) in a command are expanded. There is no separate `launch`: an
+application that was just started is asked again until it answers (5 s), so the same commands serve both cases. An
+application without `views` is still usable without a view. Applications outside Filigrane (Chrome, foot) have no views;
+`app:"title"` covers them.
 
-Adding the key means changing `fili-api-lint` here, recopying it into every application (each one fails its check until then)
-and adding `views` to the ones that have obvious views first: Facteur (`new`, `inbox`), Baladeur (`albums`, `artists`),
-Agenda (`today`, `week`), Carnet (`today`), Casier (`home`, `downloads`).
+The format stays `v: 1` (the key is optional). The applications keep a copy of `fili-api-lint`;
+`tests/fili-shell/fili-api-lint.previous` lists the earlier copies still accepted, so a pinned application passes until its
+next release. First catalogs: Facteur (`new`, `inbox`), Baladeur (`albums`, `artists`), Agenda (`today`, `week`), Carnet
+(`today`), Casier (`home`, `downloads`).
 
 ## Architecture
 
@@ -102,7 +115,8 @@ Agenda (`today`, `week`), Carnet (`today`), Casier (`home`, `downloads`).
 - **`FiliArrange.qml`** in `fili-shell`: the modal, the ghost completion and the sketch. Completion reads `Niri.qml`'s
   window list, the launcher's application list and the catalogs; it never waits on a process while typing. Enter runs
   `fili-arrange`.
-- **History**: `~/.local/state/filigrane/arrange.json` (canonical lines, count, last use), capped at 50 entries.
+- **History**: `~/.local/state/filigrane/arrange.json` (canonical lines, count, last use, uses per hour of the day), capped
+  at 50 entries; the saved layouts (`saved`, name → line) and the undo line live there too.
 - Standalone OS: no dependency on `fili-ai`; the assistant can call `fili-arrange` like any user.
 
 ## Steps
@@ -116,10 +130,12 @@ Agenda (`today`, `week`), Carnet (`today`), Casier (`home`, `downloads`).
    layout on open, Escape, `Mod+G` in `config.kdl` (`niri validate` first). Tests in `tests/fili-shell/`.
 3. [x] **A2, missing applications**: start, wait on the event stream, place; `＋` marker in the sketch.
 4. [x] **A3, history and undo**: empty-line list, frecency in the ranking, `Ctrl+Z`.
-5. [ ] **A4, views**: `views` in `fili-api-lint`, recopy into the applications, first catalogs, completion after `:`.
-6. [ ] **A5, later**: tabbed columns (`+`), widths (`Alt+←/→`, `60%`), ranking by context, saving a layout under a name.
+5. [x] **A4, views**: `views` in `fili-api-lint`, recopy into the applications, first catalogs, completion after `:`.
+6. [x] **A5**: tabbed columns (`+`), widths (`Alt+←/→`, `60%`), ranking by context, saving a layout under a name.
 
-## Open questions
+## Settled questions
 
-- Whether the empty-line list should also be shown in the launcher.
-- Several screens: v1 acts on the focused output only.
+- The empty-line list stays in Disposition, not in the launcher: the launcher finds one thing, Disposition builds a layout;
+  `@name` and the CLI are there for whoever wants a layout from elsewhere (a niri bind, the assistant).
+- Several screens: Disposition opens on the focused output and acts on its active workspace only; windows of other
+  outputs can be named and are brought over, nothing else moves there.
