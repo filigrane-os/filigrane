@@ -52,6 +52,7 @@ class Fake:
         self.stamp = {}
         self.log = []
         self.widths = {}
+        self.displays = {}
         self.view = None
         self.tiles = {}
 
@@ -80,7 +81,7 @@ class Fake:
 
     def win(self, w, ws, pos, floating):
         app = self.apps.get(w, "fili-mail")
-        return {"id": w, "app_id": app, "title": "%s %d" % (app, w), "workspace_id": ws, "is_floating": floating,
+        return {"id": w, "app_id": app, "pid": 1000 + w, "title": "%s %d" % (app, w), "workspace_id": ws, "is_floating": floating,
                 "is_focused": w == self.focused,
                 "layout": {"pos_in_scrolling_layout": pos, "tile_size": [self.tiles.get(w, 1000.0), 900.0]}, "focus_timestamp": {"secs": self.stamp.get(w, 0), "nanos": 0}}
 
@@ -129,6 +130,9 @@ class Fake:
         elif name == "SetColumnWidth":
             ws, ci, c = self.where(self.focused)
             self.widths[c[0]] = arg["change"]["SetProportion"]
+        elif name == "SetColumnDisplay":
+            ws, ci, c = self.where(self.focused)
+            self.displays[c[0]] = arg["display"]
 
 
 # ---------------------------------------------------------------- parsing
@@ -247,5 +251,115 @@ ok([h["layout"] for h in st["history"]] == ["Google Chrome | Facteur", "Facteur 
    "history: one entry per line, most recent first, counted", repr(st["history"]))
 rc = fa.apply(f, st["undo"]["layout"], record=False)
 ok(rc == 0 and f.ws[1] == [[1], [2]], "the undo line puts the previous layout back", repr(f.ws[1]))
+
+
+
+# ---------------------------------------------------------------- A5: tabbed columns and widths
+cols = fa.parse("Baladeur + ch 60% | fa")
+ok(cols[0].tabbed and not cols[1].tabbed and cols[0].width == 60 and cols[1].width is None and [i["name"] for i in cols[0]] == ["Baladeur", "ch"],
+   "+ makes a tabbed column, NN% the width of its column", repr([(list(c), c.tabbed, c.width) for c in cols]))
+ok(fa.format_layout(cols) == "Baladeur 60% + ch | fa", "canonical text: the width after the first item, + kept", fa.format_layout(cols))
+ok(fa.format_layout(fa.parse('Chrome:"x"#3 40% / fa:new#5'), with_id=True) == 'Chrome:"x"#3 40% / fa:new#5', "width after a title and an id")
+for bad in ("fa 0%", "fa 300%"):
+    try:
+        fa.parse(bad)
+        ok(False, "refuses the width of %r" % bad)
+    except ValueError:
+        ok(True, "refuses the width of %r" % bad)
+ok(fa.shares(fa.parse("a 60% | b | c")) == [60.0, 20.0, 20.0] and fa.shares(fa.parse("a | b")) == [50.0, 50.0],
+   "the given widths kept, the others share what is left", repr(fa.shares(fa.parse("a 60% | b | c"))))
+ok(fa.shares(fa.parse("a 95% | b | c"))[1] == 100.0 / 3, "too little left: the others take an equal share of the screen")
+f = Fake([[1], [2], [3]])
+fa.arrange(f, [[1, 2], [3]], 1, widths=[70.0, 30.0], tabbed=[True, False])
+ok(f.ws[1] == [[1, 2], [3]] and f.widths == {1: 70.0, 3: 30.0} and f.displays == {1: "Tabbed", 3: "Normal"},
+   "a tabbed column and given widths are applied", repr((f.ws[1], f.widths, f.displays)))
+f = Rec([[1], [2], [3]], apps={1: "fili-mail", 2: "google-chrome", 3: "fili-branch"})
+rc = fa.apply(f, "fac + ch 65% | aig", record=False)
+ok(rc == 0 and f.ws[1][:2] == [[1, 2], [3]] and f.displays[1] == "Tabbed" and f.widths == {1: 65.0, 3: 35.0},
+   "apply: tabs and widths from the line", repr((f.ws[1], f.displays, f.widths)))
+f = Fake([[1], [2]], apps={1: "fili-mail", 2: "google-chrome"})
+f.tiles = {1: 1536.0, 2: 1024.0}
+ok(fa.format_layout(fa.current_layout(f.state()[0], 1, fa.load_apps(), with_id=True, view=2560.0), with_id=True) == "Facteur#1 60% | Google Chrome#2 40%",
+   "the undo line keeps the widths of the columns")
+
+# ---------------------------------------------------------------- A4: views
+CATS = {"fili-mail": {"app_id": "fili-mail", "program": "fili-mail", "views": [
+            {"name": "new", "label": "New Message", "ctl": ["action new-message"]}, {"name": "inbox", "label": "Inbox", "ctl": ["action inbox"]}]},
+        "fili-music": {"app_id": "fili-music", "program": "fili-music", "views": [{"name": "albums", "label": "Albums", "ctl": ["action view-albums"]}]},
+        "fili-file": {"app_id": "fili-file", "program": "fili-file", "views": [{"name": "downloads", "label": "Downloads", "ctl": ["goto xdg:DOWNLOAD"]}]}}
+fa.load_catalogs = lambda: CATS
+f = Fake([[1], [2]], apps={1: "fili-mail", 2: "google-chrome"})
+cols = fa.parse("fa:n | ch")
+errs = fa.resolve(cols, f.state()[0], fa.load_apps())
+ok(not errs and cols[0][0]["view"] == "new" and cols[0][0]["view_ctl"] == ["action new-message"] and cols[0][0]["program"] == "fili-mail",
+   "a view by the start of its name, from the catalog of the window", repr((errs, cols[0][0])))
+cols = fa.parse("bal:alb")
+ok(not fa.resolve(cols, f.state()[0], fa.load_apps()) and cols[0][0].get("app")["id"] == "fili-music" and cols[0][0]["view"] == "albums",
+   "a view of an application to start, from the catalog of its desktop entry")
+cols = fa.parse("fa:zzz | ch:new")
+errs = fa.resolve(cols, f.state()[0], fa.load_apps())
+ok(len(errs) == 2 and "views: new, inbox" in errs[0] and 'Google Chrome has no view "new"' == errs[1], "an unknown view, a view of an app without catalog: errors", repr(errs))
+ran = []
+fa.run_ctl = lambda args: ran.append(args) or True
+f = Rec([[1], [2]], apps={1: "fili-mail", 2: "google-chrome"})
+rc = fa.apply(f, "ch | fa:inbox", record=False)
+ok(rc == 0 and ran == [["fili-mail", "ctl", "--pid", "1001", "action", "inbox"]] and f.ws[1] == [[2], [1]],
+   "apply places, then runs the view's commands on the window's process", repr(ran))
+cfg = tempfile.mkdtemp()
+os.environ["XDG_CONFIG_HOME"] = cfg
+with open(os.path.join(cfg, "user-dirs.dirs"), "w") as fh:
+    fh.write('XDG_DOWNLOAD_DIR="$HOME/Téléchargements"\n')
+home = os.path.expanduser("~")
+ok(fa.expand("xdg:DOWNLOAD") == home + "/Téléchargements" and fa.expand("~/x") == home + "/x" and fa.expand("xdg:NOPE") == "xdg:NOPE" and fa.expand("inbox") == "inbox",
+   "view arguments: ~ and xdg:NAME expanded (user-dirs.dirs)")
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
+ok(fa.expand("xdg:MUSIC") == home + "/Music", "xdg:NAME without user-dirs.dirs: the English folder")
+tries = []
+fa.run_ctl = lambda args: tries.append(args) or len(tries) >= 3
+fa.time.sleep = lambda s: None
+f = Rec([[1]], apps={1: "fili-mail"})
+cols = fa.parse("fa:new")
+fa.resolve(cols, f.state()[0], fa.load_apps())
+cols[0][0]["started"] = True
+ok(fa.show_views(f, cols, False) == [] and len(tries) == 3, "a window just started is asked again until it answers")
+fa.run_ctl = lambda args: False
+cols[0][0]["started"] = False
+ok(fa.show_views(f, cols, False) == ["Facteur did not show the view new (action new-message)"], "a view that fails is said")
+fa.run_ctl = lambda args: True
+
+# ---------------------------------------------------------------- A5: ranking by context
+import time as _t
+now = _t.mktime((2026, 12, 21, 9, 30, 0, 0, 0, -1))
+hist = [{"layout": "Google Chrome | Facteur", "count": 8, "last": int(now) - 3600, "hours": {"21": 8}},
+        {"layout": "Aiguillage / Facteur", "count": 2, "last": int(now) - 86400 * 3, "hours": {"9": 2}},
+        {"layout": "Baladeur | Htop", "count": 1, "last": int(now) - 86400 * 3, "hours": {"21": 1}}]
+ok([h["layout"] for h in fa.rank_history(hist, [], now)][0] == "Aiguillage / Facteur", "the layout used at this time of day comes first")
+hist[1]["hours"] = {"21": 2}
+ok([h["layout"] for h in fa.rank_history(hist, ["Baladeur", "Htop"], now)][0] == "Baladeur | Htop", "then the one whose applications are open")
+ok([h["layout"] for h in fa.rank_history(hist, [], now)][0] == "Google Chrome | Facteur", "else the one used most and lately")
+fa.apply(Rec([[1], [2]], apps={1: "fili-mail", 2: "google-chrome"}), "fa | ch")
+e = fa.load_state()["history"][0]
+ok(e["hours"] == {str(_t.localtime().tm_hour): e["count"]}, "history counts the hours of use", repr(e))
+
+# ---------------------------------------------------------------- A5: saved layouts
+import contextlib
+import io
+with contextlib.redirect_stdout(io.StringIO()):
+    ok(fa.save_layout("Travail", "fa#3 / ch 60% | aig") == 0, "a layout saved under a name")
+ok(fa.load_state()["saved"] == {"Travail": "fa 60% / ch | aig"}, "saved without window ids, width kept", repr(fa.load_state().get("saved")))
+ok(fa.save_layout("a|b", "fa") == 2 and fa.save_layout("x", "") == 2, "a name with a separator or an empty layout refused")
+f = Rec([[1], [2], [3]], apps={1: "google-chrome", 2: "fili-branch", 3: "fili-mail"})
+rc = fa.apply(f, "@trav", record=False)
+ok(rc == 0 and f.ws[1][:2] == [[3, 1], [2]], "@NAME (its start) applies the saved layout", repr(f.ws[1]))
+ok(fa.apply(f, "@nope") == 1, "an unknown saved name is an error")
+f = Rec([[1]], apps={1: "fili-mail"})
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    fa.cmd_state(f)
+st = __import__("json").loads(out.getvalue())
+ok(st["saved"] == [{"name": "Travail", "layout": "fa 60% / ch | aig"}] and st["windows"][0]["views"][0] == {"name": "new", "label": "New Message"}
+   and next(a for a in st["apps"] if a["name"] == "Baladeur")["views"] == [{"name": "albums", "label": "Albums"}],
+   "--state gives the saved layouts and the views of windows and applications", out.getvalue()[:300])
+ok(fa.forget_layout("travail") == 0 and fa.load_state()["saved"] == {}, "a saved layout forgotten")
 
 sys.exit(fail)

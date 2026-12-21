@@ -6,20 +6,28 @@
   fili-arrange --current                                print the layout on screen (the columns in view)
   fili-arrange --workspace                              print the layout of the whole focused workspace
   fili-arrange --undo                                   put back the layout that the last apply replaced
-  fili-arrange --state                                  JSON for the Disposition modal (current layout, windows, apps, history)
+  fili-arrange --save NAME LAYOUT                       keep a layout under a name; `fili-arrange @NAME` applies it
+  fili-arrange --forget NAME                            drop a saved layout
+  fili-arrange --state                                  JSON for the Disposition modal (current layout, windows, apps,
+                                                        history ranked for now, saved layouts)
 
 Grammar (two levels, like niri: a workspace is a row of columns, a column a stack of windows):
-  `|` (or `→`) starts a new column on the right, `/` (or `↓`) puts the next item below in the same column.
+  `|` (or `→`) starts a new column on the right, `/` (or `↓`) puts the next item below in the same column, `+` next to
+  it in the same column shown as tabs (a column with one `+` is a tabbed column).
   An item is an application name (`Facteur`, `chrome`: exact, word prefix, then letters in order), optionally followed by
-  `:"part of a title"` to pick one of its windows, `:view` (a view the application declares, not used yet) or `#ID`
-  (a niri window id, as the modal sends them; ignored when that window is gone).
-An item with no open window starts the application (its desktop entry) and waits for its window.
-Columns share the screen equally, windows of a column share its height. The layout takes the place of the columns on
-screen: columns left of them stay, windows not named move to the right of the layout.
-Every apply records the line in ~/.local/state/filigrane/arrange.json (history of the modal, and the layout to undo).
+  `:"part of a title"` to pick one of its windows, `:view` (a view its catalog declares, shell/ctl/<app_id>.json:
+  `Facteur:new`, `Agenda:week`; the start of its name is enough) or `#ID` (a niri window id, as the modal sends them;
+  ignored when that window is gone), then a width for its column, `60%`.
+An item with no open window starts the application (its desktop entry) and waits for its window; a view is shown by the
+commands of the catalog (`<program> ctl --pid PID ...`), once the window is placed.
+Columns share the screen equally (or what the given widths leave), windows of a column share its height. The layout takes
+the place of the columns on screen: columns left of them stay, windows not named move to the right of the layout.
+Every apply records the line in ~/.local/state/filigrane/arrange.json (history of the modal, with the hours of use that
+rank it, the layout to undo, the saved layouts).
 Nothing moves when an item names nothing. Talks to niri on its socket ($NIRI_SOCKET).
 Exit code: 0 done, 1 an item could not be resolved or placed (or nothing to undo), 2 bad usage.
 """
+import glob
 import json
 import os
 import re
@@ -36,6 +44,8 @@ HIDDEN = "minimized"
 HISTORY_MAX = 50
 LAUNCH_TIMEOUT = 10.0
 MAX_ACTIONS = 200
+VIEW_TIMEOUT = 5.0
+SAVED_NAME = re.compile(r'^[^|/+:#"@→↓\s][^|/+:#"@→↓]{0,29}$')
 
 
 # ------------------------------------------------------------------ text
@@ -63,17 +73,25 @@ def split_outside_quotes(s, seps):
     return parts, found
 
 
-ITEM = re.compile(r'^(?P<name>[^:#"]+?)\s*(?::\s*(?:"(?P<title>[^"]*)"?|(?P<view>[^#"\s][^#"]*?)))?\s*(?:#(?P<id>\d+))?$')
+ITEM = re.compile(r'^(?P<name>[^:#"]+?)\s*(?::\s*(?:"(?P<title>[^"]*)"?|(?P<view>[^#"\s][^#"]*?)))?\s*(?:#(?P<id>\d+))?'
+                  r'(?:\s*(?P<width>\d{1,3})\s*%)?$')
+
+
+class Column(list):
+    """The items of a column, with its display (tabbed) and its width in percent of the screen (None: a share)."""
+    tabbed = False
+    width = None
 
 
 def parse(text):
-    """Layout text -> list of columns, each a list of items {name, title, view, id}. Raises ValueError."""
+    """Layout text -> list of Columns, each a list of items {name, title, view, id}. Raises ValueError."""
     text = text.replace("→", "|").replace("↓", "/")
     columns = []
     cols, _ = split_outside_quotes(text, "|")
     for col in cols:
-        items = []
-        raw_items, _ = split_outside_quotes(col, "/")
+        items = Column()
+        raw_items, seps = split_outside_quotes(col, "/+")
+        items.tabbed = "+" in seps
         for raw in raw_items:
             raw = raw.strip()
             if not raw:
@@ -81,6 +99,11 @@ def parse(text):
             m = ITEM.match(raw)
             if not m:
                 raise ValueError("cannot read %r" % raw)
+            if m.group("width"):
+                w = int(m.group("width"))
+                if not 5 <= w <= 100:
+                    raise ValueError("a width is 5%% to 100%%, not %d%%" % w)
+                items.width = w
             items.append({"name": m.group("name").strip(), "title": m.group("title"),
                           "view": (m.group("view") or "").strip() or None,
                           "id": int(m.group("id")) if m.group("id") else None})
@@ -89,6 +112,17 @@ def parse(text):
     if not columns:
         raise ValueError("empty layout")
     return columns
+
+
+def shares(columns):
+    """Width of each column in percent: the given ones, the rest share what they leave (a third of a share at least)."""
+    given = [getattr(c, "width", None) for c in columns]
+    free = [i for i, w in enumerate(given) if w is None]
+    left = 100.0 - sum(w for w in given if w is not None)
+    each = left / len(free) if free else 0
+    if free and each < 100.0 / len(columns) / 3:
+        each = 100.0 / len(columns)
+    return [float(w) if w is not None else each for w in given]
 
 
 def quote_title(t):
@@ -108,7 +142,14 @@ def format_item(it, with_id=False):
 
 
 def format_layout(columns, with_id=False):
-    return " | ".join(" / ".join(format_item(it, with_id) for it in col) for col in columns)
+    out = []
+    for col in columns:
+        text = (" + " if getattr(col, "tabbed", False) else " / ").join(format_item(it, with_id) for it in col)
+        if getattr(col, "width", None) is not None:
+            first = format_item(col[0], with_id)
+            text = first + " %d%%" % col.width + text[len(first):]
+        out.append(text)
+    return " | ".join(out)
 
 
 def score(query, *names):
@@ -214,6 +255,135 @@ def exec_line(app):
     return out
 
 
+# ------------------------------------------------------------------ catalogs and views
+
+def shell_dirs():
+    v = os.environ.get("FILI_SHELL_DIRS")
+    if v:
+        return [d for d in v.split(":") if d]
+    home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return ["/usr/share/filigrane/shell", os.path.join(home, "filigrane", "shell")]
+
+
+def load_catalogs():
+    """app_id -> ctl catalog (shell/ctl/<app_id>.json, docs/api.md); the first folder that has an app id wins."""
+    out = {}
+    for d in shell_dirs():
+        for f in sorted(glob.glob(os.path.join(d, "ctl", "*.json"))):
+            aid = os.path.basename(f)[:-5]
+            if aid in out:
+                continue
+            try:
+                with open(f) as fh:
+                    c = json.load(fh)
+            except (OSError, ValueError):
+                continue
+            if isinstance(c, dict):
+                out[aid] = c
+    return out
+
+
+def catalog_for(catalogs, app_id=None, app=None):
+    """Catalog of a window (its app_id) or of a desktop entry (its id, class or program)."""
+    keys = []
+    if app_id:
+        keys += [app_id, app_id.lower(), app_id.lower().split(".")[-1]]
+    if app:
+        prog = exec_line(app)
+        keys += [app["id"], app["id"].lower(), (app.get("wmclass") or "").lower(), os.path.basename(prog[0]) if prog else ""]
+    for k in keys:
+        if k and k in catalogs:
+            return catalogs[k]
+    return None
+
+
+def views_of(cat):
+    return [v for v in (cat or {}).get("views", []) if isinstance(v, dict) and isinstance(v.get("name"), str)
+            and isinstance(v.get("ctl"), list) and all(isinstance(x, str) for x in v["ctl"])]
+
+
+def pick_view(query, views):
+    """The view a typed text names: exact, word prefix, letters in order (name or label), first declared at equal match."""
+    best, best_s = None, 0
+    for v in views:
+        sc = score(query, v["name"], v.get("label", ""))
+        if sc > best_s:
+            best, best_s = v, sc
+    return best
+
+
+USER_DIRS = {"DESKTOP": "Desktop", "DOWNLOAD": "Downloads", "DOCUMENTS": "Documents", "MUSIC": "Music",
+             "PICTURES": "Pictures", "VIDEOS": "Videos"}
+
+
+def user_dir(kind):
+    """A user folder (xdg-user-dirs: ~/.config/user-dirs.dirs), else its English name in the home folder."""
+    home = os.path.expanduser("~")
+    cfg = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"), "user-dirs.dirs")
+    try:
+        with open(cfg) as f:
+            for line in f:
+                m = re.match(r'^\s*XDG_%s_DIR="(.*)"\s*$' % kind, line)
+                if m:
+                    return m.group(1).replace("$HOME", home)
+    except OSError:
+        pass
+    return os.path.join(home, USER_DIRS.get(kind, kind.capitalize()))
+
+
+def expand(arg):
+    """`~` is the home folder, `xdg:DOWNLOAD` (DOCUMENTS, MUSIC...) a user folder, in the arguments of a view."""
+    if arg == "~" or arg.startswith("~/"):
+        return os.path.expanduser(arg)
+    m = re.fullmatch(r"xdg:([A-Z]+)(/.*)?", arg)
+    if m and m.group(1) in USER_DIRS:
+        return user_dir(m.group(1)) + (m.group(2) or "")
+    return arg
+
+
+def run_ctl(args):
+    """Run one ctl command; True when it worked."""
+    try:
+        return subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              timeout=5).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def show_views(niri, columns, dry):
+    """Run the commands of the views on their windows (placed). A window just started may not answer yet: it is asked again
+    for VIEW_TIMEOUT seconds. Returns the errors."""
+    todo = [it for col in columns for it in col if it.get("view_ctl") and it.get("wid") is not None]
+    if not todo:
+        return []
+    pids = {w["id"]: w.get("pid") for w in niri.state()[0]}
+    errors = []
+    for it in todo:
+        pid = pids.get(it["wid"]) or (0 if dry else None)
+        if pid is None:
+            errors.append("%s: no process to show the view %s" % (it["name"], it["view"]))
+            continue
+        for cmd in it["view_ctl"]:
+            try:
+                args = [it["program"], "ctl", "--pid", str(pid)] + [expand(a) for a in shlex.split(cmd)]
+            except ValueError:
+                errors.append("%s: cannot read the view command %r" % (it["name"], cmd))
+                break
+            if dry:
+                print("view: " + " ".join(shlex.quote(a) for a in args))
+                continue
+            deadline = time.monotonic() + (VIEW_TIMEOUT if it.get("started") else 0)
+            while not run_ctl(args):
+                if time.monotonic() >= deadline:
+                    errors.append("%s did not show the view %s (%s)" % (it["name"], it["view"], cmd))
+                    break
+                time.sleep(0.25)
+            else:
+                continue
+            break
+    return errors
+
+
 # ------------------------------------------------------------------ niri
 
 class Niri:
@@ -310,9 +480,9 @@ def window_name(w, apps):
     return a["name"] if a else (w.get("app_id") or "?")
 
 
-def current_layout(windows, ws_id, apps, with_id=False, only=None):
+def current_layout(windows, ws_id, apps, with_id=False, only=None, view=None):
     """Items of the focused workspace's columns (only: their indices); a title only when one name stands for several
-    windows."""
+    windows. view: the output's width, to write each column's width (the line an undo applies)."""
     lay = Layout(windows, ws_id)
     if only is not None:
         lay.columns = [c for k, c in enumerate(lay.columns) if k in only]
@@ -327,12 +497,17 @@ def current_layout(windows, ws_id, apps, with_id=False, only=None):
             w = lay.by_id[i]
             n = window_name(w, apps)
             col.append({"name": n, "title": w.get("title") if len(names[n]) > 1 else None, "view": None, "id": i})
+        col = Column(col)
+        if view:
+            tile = max(((lay.by_id[i].get("layout") or {}).get("tile_size") or [0, 0])[0] for i in c)
+            col.width = max(5, min(100, int(round(100.0 * tile / view)))) if tile else None
         cols.append(col)
     return cols
 
 
-def resolve(columns, windows, apps):
-    """Each item gets "wid" (an open window) or "app" (an entry to start). Returns the list of errors."""
+def resolve(columns, windows, apps, catalogs=None):
+    """Each item gets "wid" (an open window) or "app" (an entry to start), and for a view its commands ("view_ctl",
+    "program"). Returns the list of errors."""
     used, errors = set(), []
     recent = lambda w: (w.get("focus_timestamp") or {}).get("secs", 0) * 1e9 + (w.get("focus_timestamp") or {}).get("nanos", 0)
     by_id = {w["id"]: w for w in windows}
@@ -376,6 +551,20 @@ def resolve(columns, windows, apps):
             continue
         it["app"] = cand[0][2]
         it["name"] = it["app"]["name"]
+    viewed = [it for it in items if it["view"] and (it.get("wid") is not None or it.get("app"))]
+    if viewed and catalogs is None:
+        catalogs = load_catalogs()
+    for it in viewed:
+        w = by_id.get(it.get("wid"))
+        cat = catalog_for(catalogs, app_id=w.get("app_id")) if w else catalog_for(catalogs, app=it["app"])
+        if cat is None and w:
+            cat = catalog_for(catalogs, app=app_for(w.get("app_id"), apps))
+        views = views_of(cat)
+        v = pick_view(it["view"], views)
+        if v is None:
+            errors.append('%s has no view "%s"%s' % (it["name"], it["view"], " (views: %s)" % ", ".join(x["name"] for x in views) if views else ""))
+            continue
+        it["view"], it["view_ctl"], it["program"] = v["name"], v["ctl"], cat["program"]
     return errors
 
 
@@ -407,6 +596,7 @@ def launch(niri, columns, ws_id, dry):
             match = next((w for w in new if w["id"] not in taken and app_for(w.get("app_id"), [a])), None)
             if match:
                 it["wid"] = match["id"]
+                it["started"] = True
                 taken.add(match["id"])
     # A window that came but under another app_id (a launcher script, a web app): given in order to what is left
     if any(it.get("wid") is None for it in todo):
@@ -414,6 +604,7 @@ def launch(niri, columns, ws_id, dry):
         for it in todo:
             if it.get("wid") is None and new:
                 it["wid"] = new.pop(0)["id"]
+                it["started"] = True
     return ["%s did not open a window within %d s" % (it["app"]["name"], LAUNCH_TIMEOUT) for it in todo if it.get("wid") is None]
 
 
@@ -434,9 +625,10 @@ def place(niri, plan, ws_id, base, act):
             act({"ConsumeOrExpelWindowLeft": {"id": None}})
 
 
-def arrange(niri, plan, ws_id, anchor=0):
+def arrange(niri, plan, ws_id, anchor=0, widths=None, tabbed=None):
     """Move the windows of plan (columns of window ids) into place on workspace ws_id, where column anchor (0-based) is:
-    the columns left of it that hold none of these windows stay on the left, the others go right of the layout."""
+    the columns left of it that hold none of these windows stay on the left, the others go right of the layout.
+    widths: percent of the screen per column (default equal shares); tabbed: the columns shown as tabs."""
     ids = [w for col in plan for w in col]
     target = {w: tuple(col) for col in plan for w in col}
     windows, workspaces = niri.state()
@@ -476,12 +668,13 @@ def arrange(niri, plan, ws_id, anchor=0):
         place(niri, plan, ws_id, base, act)
         if len(niri.log) == n:
             break
-    # 4. Equal widths, equal heights, no tabs
-    share = 100.0 / len(plan)
-    for col in plan:
+    # 4. Widths (equal shares unless given), equal heights, tabs where asked
+    widths = widths or [100.0 / len(plan)] * len(plan)
+    tabbed = tabbed or [False] * len(plan)
+    for k, col in enumerate(plan):
         act({"FocusWindow": {"id": col[0]}})
-        act({"SetColumnDisplay": {"display": "Normal"}})
-        act({"SetColumnWidth": {"change": {"SetProportion": share}}})
+        act({"SetColumnDisplay": {"display": "Tabbed" if tabbed[k] else "Normal"}})
+        act({"SetColumnWidth": {"change": {"SetProportion": widths[k]}}})
         for w in col:
             act({"ResetWindowHeight": {"id": w}})
     # 5. The last column focused first so the view scrolls to show the whole layout, then the first window
@@ -552,13 +745,48 @@ def remember(layout_text, undo_text, ws_id):
     data = load_state()
     hist = [h for h in data.get("history", []) if isinstance(h, dict) and h.get("layout") != layout_text]
     old = next((h for h in data.get("history", []) if isinstance(h, dict) and h.get("layout") == layout_text), {})
-    hist.insert(0, {"layout": layout_text, "count": int(old.get("count", 0)) + 1, "last": int(time.time())})
+    hours = old.get("hours") if isinstance(old.get("hours"), dict) else {}
+    h = str(time.localtime().tm_hour)
+    hours[h] = int(hours.get(h, 0)) + 1
+    hist.insert(0, {"layout": layout_text, "count": int(old.get("count", 0)) + 1, "last": int(time.time()), "hours": hours})
     data["history"] = hist[:HISTORY_MAX]
     if undo_text:
         data["undo"] = {"workspace": ws_id, "layout": undo_text}
     else:
         data.pop("undo", None)
     save_state(data)
+
+
+def rank_history(history, open_names, now=None):
+    """The history ordered for now, from the local history only: used at this time of day (this hour, the ones next to
+    it), its applications already open, used often, used lately. history: entries {layout, count, last, hours}."""
+    now = time.time() if now is None else now
+    hour = time.localtime(now).tm_hour
+    open_names = {fold(n) for n in open_names}
+
+    def rank(e):
+        hours = e.get("hours") if isinstance(e.get("hours"), dict) else {}
+        at = sum(int(hours.get(str((hour + d) % 24), 0)) * (2 if d == 0 else 1) for d in (-1, 0, 1))
+        try:
+            names = [fold(it["name"]) for col in parse(e.get("layout", "")) for it in col]
+        except ValueError:
+            names = []
+        opened = sum(1 for n in names if n in open_names) / len(names) if names else 0
+        days = max(0.0, (now - int(e.get("last", 0))) / 86400.0)
+        return 3 * min(at, 5) + 4 * opened + min(int(e.get("count", 1)), 10) * 0.3 + 2.0 / (1 + days)
+
+    entries = [e for e in history if isinstance(e, dict) and e.get("layout")]
+    return sorted(entries, key=rank, reverse=True)
+
+
+def saved_layout(name, saved):
+    """The saved layout a name means: exact, else the only one it starts (accents and case ignored)."""
+    q = fold(name)
+    exact = [k for k in saved if fold(k) == q]
+    if exact:
+        return exact[0]
+    starts = [k for k in saved if fold(k).startswith(q)]
+    return starts[0] if len(starts) == 1 else None
 
 
 def app_counts():
@@ -576,10 +804,11 @@ def app_counts():
 
 # ------------------------------------------------------------------ commands
 
-def cmd_state(niri):
+def cmd_state(niri, now=None):
     """Everything the modal needs, in one read."""
     windows, workspaces = niri.state()
     apps = load_apps()
+    catalogs = load_catalogs()
     ws = focused_workspace(workspaces)
     ws_id = ws["id"] if ws else None
     hidden = {w["id"] for w in workspaces if w.get("name") == HIDDEN}
@@ -593,29 +822,44 @@ def cmd_state(niri):
                     used[it["name"]] = used.get(it["name"], 0) + int(h.get("count", 1))
         except (ValueError, AttributeError):
             continue
+    views = lambda cat: [{"name": v["name"], "label": v.get("label", v["name"])} for v in views_of(cat)]
     recent = lambda w: (w.get("focus_timestamp") or {}).get("secs", 0) + (w.get("focus_timestamp") or {}).get("nanos", 0) / 1e9
     out_windows = []
     for w in sorted(windows, key=recent, reverse=True):
         a = app_for(w.get("app_id"), apps)
+        cat = catalog_for(catalogs, app_id=w.get("app_id")) or catalog_for(catalogs, app=a)
         out_windows.append({"id": w["id"], "name": window_name(w, apps), "app_id": w.get("app_id") or "",
                             "title": w.get("title") or "", "icon": (a or {}).get("icon", ""),
-                            "here": w.get("workspace_id") == ws_id, "minimized": w.get("workspace_id") in hidden})
+                            "here": w.get("workspace_id") == ws_id, "minimized": w.get("workspace_id") in hidden,
+                            "views": views(cat)})
     names, out_apps = set(), []
     for a in apps:
         if a["hidden"] or not exec_line(a) or a["name"] in names:
             continue
         names.add(a["name"])
-        out_apps.append({"name": a["name"], "icon": a["icon"], "uses": counts.get(a["name"], 0) + 3 * used.get(a["name"], 0)})
+        out_apps.append({"name": a["name"], "icon": a["icon"], "uses": counts.get(a["name"], 0) + 3 * used.get(a["name"], 0),
+                         "views": views(catalog_for(catalogs, app=a))})
     out_apps.sort(key=lambda a: (-a["uses"], fold(a["name"])))
     # The line starts from what is on screen: the columns in view, not the whole workspace
     cur = current_layout(windows, ws_id, apps, only=visible_columns(windows, ws_id, niri.view_width(ws), placed_windows(ws_id))) if ws_id is not None else []
-    print(json.dumps({"current": format_layout(cur) if cur else "", "windows": out_windows, "apps": out_apps,
-                      "history": [h["layout"] for h in data.get("history", []) if isinstance(h, dict) and h.get("layout")][:4],
+    current = format_layout(cur) if cur else ""
+    ranked = rank_history(data.get("history", []), [window_name(w, apps) for w in windows if w.get("workspace_id") not in hidden], now)
+    saved = data.get("saved") if isinstance(data.get("saved"), dict) else {}
+    print(json.dumps({"current": current, "windows": out_windows, "apps": out_apps,
+                      "history": [h["layout"] for h in ranked if h["layout"] != current][:4],
+                      "saved": [{"name": k, "layout": saved[k]} for k in sorted(saved, key=fold)],
                       "undo": bool(data.get("undo"))}, ensure_ascii=False))
     return 0
 
 
 def apply(niri, text, dry=False, record=True):
+    if text.strip().startswith("@"):
+        saved = load_state().get("saved") or {}
+        name = saved_layout(text.strip()[1:].strip(), saved)
+        if name is None:
+            print("fili-arrange: no saved layout named %r" % text.strip()[1:].strip(), file=sys.stderr)
+            return 1
+        text = saved[name]
     try:
         columns = parse(text)
     except ValueError as e:
@@ -635,13 +879,14 @@ def apply(niri, text, dry=False, record=True):
         for e in errors:
             print("fili-arrange: %s" % e, file=sys.stderr)
         return 1
-    undo = format_layout(current_layout(windows, ws["id"], apps, with_id=True), with_id=True)
+    width = niri.view_width(ws)
+    undo = format_layout(current_layout(windows, ws["id"], apps, with_id=True, view=width), with_id=True)
     # The layout takes the place of the view (the whole workspace for an undo, whose line names every window)
-    shown = visible_columns(windows, ws["id"], niri.view_width(ws), placed_windows(ws["id"]))
+    shown = visible_columns(windows, ws["id"], width, placed_windows(ws["id"]))
     anchor = shown[0] if shown else 0
     errors += launch(niri, columns, ws["id"], dry)
-    plan = [[it["wid"] for it in col if it.get("wid") is not None] for col in columns]
-    plan = [c for c in plan if c]
+    kept = [col for col in columns if any(it.get("wid") is not None for it in col)]
+    plan = [[it["wid"] for it in col if it.get("wid") is not None] for col in kept]
     if dry:
         for col in columns:
             for it in col:
@@ -649,13 +894,16 @@ def apply(niri, text, dry=False, record=True):
                 print("%s -> %s" % (format_item(it), what))
     if plan and not dry:
         try:
-            arrange(niri, plan, ws["id"], anchor)
+            arrange(niri, plan, ws["id"], anchor, widths=shares(kept), tabbed=[col.tabbed for col in kept])
             remember_view(ws["id"], plan)
         except RuntimeError as e:
             errors.append(str(e))
     elif plan and dry:
         # The steps depend on niri's answers between them: only the target is printed
-        print("layout: " + " | ".join(" / ".join(str(w) for w in c) for c in plan))
+        print("layout: " + " | ".join(("+" if col.tabbed else "/").join(str(w) for w in c) + " %g%%" % share
+                                      for c, col, share in zip(plan, kept, shares(kept))))
+    if plan:
+        errors += show_views(niri, kept, dry)
     for e in errors:
         print("fili-arrange: %s" % e, file=sys.stderr)
     if not dry and record and plan and not errors:
@@ -663,10 +911,59 @@ def apply(niri, text, dry=False, record=True):
     return 1 if errors else 0
 
 
+def save_layout(name, text):
+    """Keep a layout under a name (its canonical text, without window ids: it names applications)."""
+    name = name.strip()
+    if not SAVED_NAME.match(name):
+        print("fili-arrange: a name is 1-30 characters without | / + : # \" @", file=sys.stderr)
+        return 2
+    try:
+        columns = parse(text)
+    except ValueError as e:
+        print("fili-arrange: %s" % e, file=sys.stderr)
+        return 2
+    for col in columns:
+        for it in col:
+            it["id"] = None
+    data = load_state()
+    saved = data.get("saved") if isinstance(data.get("saved"), dict) else {}
+    for k in [k for k in saved if fold(k) == fold(name)]:
+        del saved[k]
+    saved[name] = format_layout(columns)
+    data["saved"] = saved
+    save_state(data)
+    print("%s = %s" % (name, saved[name]))
+    return 0
+
+
+def forget_layout(name):
+    data = load_state()
+    saved = data.get("saved") if isinstance(data.get("saved"), dict) else {}
+    key = saved_layout(name, saved)
+    if key is None:
+        print("fili-arrange: no saved layout named %r" % name, file=sys.stderr)
+        return 1
+    del saved[key]
+    data["saved"] = saved
+    save_state(data)
+    return 0
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip())
         return 0 if argv else 2
+    if argv[0] == "--save":
+        if len(argv) < 3:
+            print("usage: fili-arrange --save NAME LAYOUT", file=sys.stderr)
+            return 2
+        rest = argv[2:]
+        return save_layout(argv[1], " ".join(rest[1:] if rest[0] == "--" else rest))
+    if argv[0] == "--forget":
+        if len(argv) != 2:
+            print("usage: fili-arrange --forget NAME", file=sys.stderr)
+            return 2
+        return forget_layout(argv[1])
     niri = Niri()
     if argv[0] in ("--current", "--workspace"):
         windows, workspaces = niri.state()
