@@ -235,10 +235,9 @@ nothing when closed), against pages loaded inside the resident shell today; meas
 ## Parity with the shell Settings window
 
 Every option of the shell Settings window (`Settings*.qml`) and of the settings of the bar panels, and where it is in
-Réglages (2026-12-21). 73 options: 41 done before, 5 added now, 27 not in Réglages (why below).
-"not here" is either not a setting (an action, a state of the session, a live view), a P5 manifest, or a step still
-to do; the last ones are: theme folder/edit/reset, sounds and wallpapers folders, display profiles and Identify, a free
-command as editor.
+Réglages (2026-12-21). 73 options: 41 done before, 5 added then, 8 added with the remaining gaps (fili-settings#2),
+19 not in Réglages (why below). "not here" is either not a setting (an action, a state of the session, a live view)
+or a P5 manifest.
 
 | Current location | Option | Réglages pane | Status |
 |---|---|---|---|
@@ -249,9 +248,9 @@ command as editor.
 | Settings › Appearance | Show application headers | Appearance | done |
 | Settings › Appearance | Show application status bars | Appearance | done |
 | Settings › Appearance | Highlight apps that need me | Appearance | done |
-| Settings › Appearance | Open the folder of your themes | missing | not here: opens a folder, no setting; a button can come with the themes editor |
-| Settings › Appearance | Edit my changes… (theme.toml) | missing | not here: opens a file in an editor; same |
-| Settings › Appearance | Reset my changes (`fili-theme reset`) | missing | not here: wireable, but erases the user's theme.toml: needs a confirmation dialog first (next step) |
+| Settings › Appearance | Open the folder of your themes | Appearance | added: Open Folder (created when missing) |
+| Settings › Appearance | Edit my changes… (theme.toml) | Appearance | added: Edit… opens theme.toml |
+| Settings › Appearance | Reset my changes (`fili-theme reset`) | Appearance | added: Remove… asks first |
 | bar › Display panel | Light or dark | Appearance | done |
 | bar › Display panel | Brightness | Displays | added now: `brightnessctl -c backlight` |
 | bar › Display panel | Night light (off, by the sun, always) | Displays | added now: `bar-toggle night get|off|auto|on` (#97) |
@@ -259,8 +258,8 @@ command as editor.
 | Settings › Display | Scale | Displays | done |
 | Settings › Display | Keep the layout for these displays | Displays | done |
 | Settings › Display | Resolution, refresh rate, VRR, rotation, position, on/off | Displays (Arrange…) | not here: a wrong value leaves nothing to see: stays in the bar panel, which takes it back after 15 s |
-| Settings › Display | Profiles: remove, reset | missing | not here: `display-save` has no remove yet |
-| Settings › Display | Identify | missing | not here: needs an overlay drawn by the shell on each display |
+| Settings › Display | Profiles: remove, reset | Displays | added: Saved Layouts (remove asks first), Side by Side (`display-save reset`, #99) |
+| Settings › Display | Identify | Displays | added: `fili-shell identify` (#99) |
 | Settings › Display | Workspaces and applications per display | Workspaces | done |
 | Settings › Power | Lock after (plugged in, on battery) | Energy | done |
 | Settings › Power | Turn the screen off after | Energy | done |
@@ -272,7 +271,7 @@ command as editor.
 | Settings › Notifications | Silent in full screen | Notifications | done |
 | Settings › Notifications | Alert, default and charger sounds | Notifications | done |
 | Settings › Notifications | Notifications of each application | Notifications | done |
-| Settings › Notifications | Add your own sounds (opens their folder) | missing | not here: opens a folder, no setting |
+| Settings › Notifications | Add your own sounds (opens their folder) | Notifications | added: Open Folder |
 | Settings › Lock Screen | Unlock with a sign (on/off) | Lock Screen | done |
 | Settings › Lock Screen | Set or change the sign | missing | not here: the sign is drawn on the grid of the shell and checked twice; Réglages points there |
 | Settings › Lock Screen | Remove the sign | Lock Screen | done |
@@ -285,7 +284,7 @@ command as editor.
 | Settings › Assistant | Install…, Sign in…, Update… | missing | not here: run in a terminal, signing in is interactive |
 | Settings › Default applications | Open with (per type) | Default Apps | done |
 | Settings › Default applications | Edit with (editors) | Default Apps | done |
-| Settings › Default applications | An editor given as a free command | missing | not here: applications only for now; `fili-defaults` takes a command, the field is to add |
+| Settings › Default applications | An editor given as a free command | Default Apps | added: A Program of Your Own (a kind or Edit With) |
 | Settings › Firewall | Douane on/off, mode | Firewall | done |
 | Settings › Firewall | Programs, refuse the network to an app, open ports, pings, LocalSend, refuse incoming | Firewall (Open Douane…) | not here: by design: the rules stay in Douane (fili-firewall) |
 | Settings › Language | Language | Language | done |
@@ -294,7 +293,7 @@ command as editor.
 | Settings › Region | Time zone, automatic time zone | Region | done |
 | Settings › Region | Date and time, network time | Region | done |
 | Settings › Wallpaper | Images | Wallpaper | done |
-| Settings › Wallpaper | Open the folder of your wallpapers | missing | not here: opens a folder, no setting |
+| Settings › Wallpaper | Open the folder of your wallpapers | Wallpaper | added: Open Folder |
 | Settings › Workspaces | Numbering across displays | Workspaces | done |
 | Settings › Workspaces | Applications: display, workspace, how they open | Workspaces | done |
 | Settings › Workspaces | Open windows, Identify | missing | not here: a live view of niri, not a setting |
@@ -326,7 +325,7 @@ the icon of the open pane; About This Computer shows the stacked FILIGRANE logo.
 | Step | What | Where | Done when |
 |---|---|---|---|
 | P1 | Skeleton: home grid, search, Appearance, Language, Energy, Updates, Storage & Sync placeholder; ctl catalog, French, About, debug panel, `make check` | `~/Projects/fili-settings` (local) | screenshots, ctl tested with fake commands (done 2026-12-20: `make demo` runs the window on fake commands in `tests/bin`, `tests/commands.sh` checks `get`/`set`); compact layout done 2026-12-21 (theme grid, accent dots, mode cards, idle table, 720×640 window) |
-| P2 | Publication (GitHub repository, CI, xbps package, pin in `apps/`), `fili-shell settings` and the gears open it, launcher entry, appmenu linked | here + app repo | live test by Thomas |
+| P2 | Publication (GitHub repository, CI, xbps package, pin in `apps/`), `fili-shell settings` and the gears open it, launcher entry, appmenu linked | here + app repo | done 2026-12-21: filigrane-os/fili-settings v0.1.0, pinned in #99; live test by Thomas |
 | P3 | The personal and system pages of the shell window: Region, Wallpaper, Notifications (command first), Default applications, Assistant, Lock Screen, Login items, Workspaces, About this computer | app repo, shell | each page removed from the shell window (panes done 2026-12-21 in the local repo, ctl actions and fake-command tests, French; the commands Notifications and Login needed came in #92; shell pages not removed yet, waiting for Thomas's live test) |
 | P4 | Hardware and network: Sound and Bluetooth (commands first), Network, Keyboard (`fili-keyboard`), Firewall, Displays last | app repo, here | the same |
 | P5 | Manifests `shell/settings/*.toml`, `fili-settings-lint`, `docs/api.md` section; Passerelle, Quai, Casier, Aéroport, Arrivage as manifests | here + apps | a third-party program can add a pane with a file |
@@ -340,6 +339,6 @@ the icon of the open pane; About This Computer shows the stacked FILIGRANE logo.
 - Is the Keyboard pane allowed to write `XKB_*` of the personal `config.env` (as `fili-region zone-set` does for the
   time zone), or should a layout chosen there live only in `~/.config/niri/keyboard.kdl`?
 - Panes of the applications: rows only (proposed), or also QML loaded in the window for richer panes?
-- Publication: a public `filigrane-os/fili-settings` repository like the other applications?
+- ~~Publication: a public `filigrane-os/fili-settings` repository like the other applications?~~ Yes, since 0.1.0.
 - ~~Notifications pane: the shell writes its "do not disturb" state itself; P3 needs a small command.~~ Settled by #92:
   `fili-shell notification settings` / `set`, so Réglages does not write the shell's files.
