@@ -3,7 +3,8 @@
 
   fili-arrange 'Google Chrome | Aiguillage / Facteur'   apply a layout
   fili-arrange --dry-run LAYOUT                         print what would be done, change nothing
-  fili-arrange --current                                print the layout of the focused workspace
+  fili-arrange --current                                print the layout on screen (the columns in view)
+  fili-arrange --workspace                              print the layout of the whole focused workspace
   fili-arrange --undo                                   put back the layout that the last apply replaced
   fili-arrange --state                                  JSON for the Disposition modal (current layout, windows, apps, history)
 
@@ -13,7 +14,8 @@ Grammar (two levels, like niri: a workspace is a row of columns, a column a stac
   `:"part of a title"` to pick one of its windows, `:view` (a view the application declares, not used yet) or `#ID`
   (a niri window id, as the modal sends them; ignored when that window is gone).
 An item with no open window starts the application (its desktop entry) and waits for its window.
-Columns share the screen equally, windows of a column share its height; windows not named move to the right of the layout.
+Columns share the screen equally, windows of a column share its height. The layout takes the place of the columns on
+screen: columns left of them stay, windows not named move to the right of the layout.
 Every apply records the line in ~/.local/state/filigrane/arrange.json (history of the modal, and the layout to undo).
 Nothing moves when an item names nothing. Talks to niri on its socket ($NIRI_SOCKET).
 Exit code: 0 done, 1 an item could not be resolved or placed (or nothing to undo), 2 bad usage.
@@ -236,6 +238,14 @@ class Niri:
     def state(self):
         return self.req("Windows")["Windows"], self.req("Workspaces")["Workspaces"]
 
+    def view_width(self, ws):
+        """Logical width of the output showing workspace ws (None if unknown)."""
+        try:
+            o = self.req("Outputs")["Outputs"].get(ws.get("output") or "")
+            return float(o["logical"]["width"]) if o and o.get("logical") else None
+        except (RuntimeError, OSError, ValueError, KeyError):
+            return None
+
     def act(self, action):
         self.log.append(action)
         self.req({"Action": action})
@@ -260,6 +270,32 @@ class Layout:
         return None, None
 
 
+def stamp(w):
+    t = w.get("focus_timestamp") or {}
+    return t.get("secs", 0) + t.get("nanos", 0) / 1e9
+
+
+def visible_columns(windows, ws_id, width):
+    """Indices of the columns on screen, estimated: niri gives no view position for tiled windows. The column of the
+    focused (else most recent) window, then the neighbour used last, while the columns fit in the output's width."""
+    lay = Layout(windows, ws_id)
+    if not lay.columns:
+        return []
+    used = [max(stamp(lay.by_id[i]) + (1e12 if lay.by_id[i].get("is_focused") else 0) for i in c) for c in lay.columns]
+    wide = [max(((lay.by_id[i].get("layout") or {}).get("tile_size") or [0, 0])[0] for i in c) for c in lay.columns]
+    lo = hi = max(range(len(used)), key=lambda k: used[k])
+    total = wide[lo]
+    if not width:
+        return [lo]
+    while True:
+        sides = [k for k in (lo - 1, hi + 1) if 0 <= k < len(used) and total + wide[k] <= width + 1]
+        if not sides:
+            return list(range(lo, hi + 1))
+        k = max(sides, key=lambda k: used[k])
+        total += wide[k]
+        lo, hi = min(lo, k), max(hi, k)
+
+
 def focused_workspace(workspaces):
     return next((w for w in workspaces if w.get("is_focused")), None) or next((w for w in workspaces if w.get("is_active")), None)
 
@@ -271,9 +307,12 @@ def window_name(w, apps):
     return a["name"] if a else (w.get("app_id") or "?")
 
 
-def current_layout(windows, ws_id, apps, with_id=False):
-    """Items of the focused workspace's columns; a title only when one name stands for several windows."""
+def current_layout(windows, ws_id, apps, with_id=False, only=None):
+    """Items of the focused workspace's columns (only: their indices); a title only when one name stands for several
+    windows."""
     lay = Layout(windows, ws_id)
+    if only is not None:
+        lay.columns = [c for k, c in enumerate(lay.columns) if k in only]
     names = {}
     for c in lay.columns:
         for i in c:
@@ -375,8 +414,26 @@ def launch(niri, columns, ws_id, dry):
     return ["%s did not open a window within %d s" % (it["app"]["name"], LAUNCH_TIMEOUT) for it in todo if it.get("wid") is None]
 
 
-def arrange(niri, plan, ws_id):
-    """Move the windows of plan (columns of window ids) into place on workspace ws_id, first columns on the left."""
+def place(niri, plan, ws_id, base, act):
+    """One pass of step 3 of arrange."""
+    for i, col in enumerate(plan):
+        lay = Layout(niri.state()[0], ws_id)
+        if lay.column_of(col[0])[0] != base + i:
+            act({"FocusWindow": {"id": col[0]}})
+            act({"MoveColumnToIndex": {"index": base + i + 1}})
+        for j in range(1, len(col)):
+            lay = Layout(niri.state()[0], ws_id)
+            ci, c = lay.column_of(col[j])
+            if ci == base + i and c[:j + 1] == list(col[:j + 1]):
+                continue
+            act({"FocusWindow": {"id": col[j]}})
+            act({"MoveColumnToIndex": {"index": base + i + 2}})
+            act({"ConsumeOrExpelWindowLeft": {"id": None}})
+
+
+def arrange(niri, plan, ws_id, anchor=0):
+    """Move the windows of plan (columns of window ids) into place on workspace ws_id, where column anchor (0-based) is:
+    the columns left of it that hold none of these windows stay on the left, the others go right of the layout."""
     ids = [w for col in plan for w in col]
     target = {w: tuple(col) for col in plan for w in col}
     windows, workspaces = niri.state()
@@ -388,6 +445,8 @@ def arrange(niri, plan, ws_id):
             raise RuntimeError("too many steps, stopped")
         niri.act(a)
 
+    lay = Layout(windows, ws_id)
+    base = sum(1 for c in lay.columns[:anchor] if not set(c) & set(ids))
     # 1. Every window on the workspace, tiled; a minimized one leaves the list of minimized windows
     for w in ids:
         win = by_id.get(w)
@@ -407,20 +466,13 @@ def arrange(niri, plan, ws_id):
             break
         act({"FocusWindow": {"id": w}})
         act({"ExpelWindowFromColumn": {}})
-    # 3. Columns in order: the first window's column to its index, the others consumed into it, at the bottom
-    for i, col in enumerate(plan):
-        lay = Layout(niri.state()[0], ws_id)
-        if lay.column_of(col[0])[0] != i:
-            act({"FocusWindow": {"id": col[0]}})
-            act({"MoveColumnToIndex": {"index": i + 1}})
-        for j in range(1, len(col)):
-            lay = Layout(niri.state()[0], ws_id)
-            ci, c = lay.column_of(col[j])
-            if ci == i and c[:j + 1] == list(col[:j + 1]):
-                continue
-            act({"FocusWindow": {"id": col[j]}})
-            act({"MoveColumnToIndex": {"index": i + 2}})
-            act({"ConsumeOrExpelWindowLeft": {"id": None}})
+    # 3. Columns in order: the first window's column to its index, the others consumed into it, at the bottom. A window
+    # taken from left of the layout shifts the columns placed before it: passes until nothing moves
+    for _ in range(len(plan) + 1):
+        n = len(niri.log)
+        place(niri, plan, ws_id, base, act)
+        if len(niri.log) == n:
+            break
     # 4. Equal widths, equal heights, no tabs
     share = 100.0 / len(plan)
     for col in plan:
@@ -453,6 +505,7 @@ class DryNiri:
 
     def __init__(self, real):
         self.snapshot = real.state()
+        self.view_width = real.view_width
         self.log = []
 
     def state(self):
@@ -539,7 +592,8 @@ def cmd_state(niri):
         names.add(a["name"])
         out_apps.append({"name": a["name"], "icon": a["icon"], "uses": counts.get(a["name"], 0) + 3 * used.get(a["name"], 0)})
     out_apps.sort(key=lambda a: (-a["uses"], fold(a["name"])))
-    cur = current_layout(windows, ws_id, apps) if ws_id is not None else []
+    # The line starts from what is on screen: the columns in view, not the whole workspace
+    cur = current_layout(windows, ws_id, apps, only=visible_columns(windows, ws_id, niri.view_width(ws))) if ws_id is not None else []
     print(json.dumps({"current": format_layout(cur) if cur else "", "windows": out_windows, "apps": out_apps,
                       "history": [h["layout"] for h in data.get("history", []) if isinstance(h, dict) and h.get("layout")][:4],
                       "undo": bool(data.get("undo"))}, ensure_ascii=False))
@@ -567,6 +621,9 @@ def apply(niri, text, dry=False, record=True):
             print("fili-arrange: %s" % e, file=sys.stderr)
         return 1
     undo = format_layout(current_layout(windows, ws["id"], apps, with_id=True), with_id=True)
+    # The layout takes the place of the view (the whole workspace for an undo, whose line names every window)
+    shown = visible_columns(windows, ws["id"], niri.view_width(ws))
+    anchor = shown[0] if shown else 0
     errors += launch(niri, columns, ws["id"], dry)
     plan = [[it["wid"] for it in col if it.get("wid") is not None] for col in columns]
     plan = [c for c in plan if c]
@@ -577,7 +634,7 @@ def apply(niri, text, dry=False, record=True):
                 print("%s -> %s" % (format_item(it), what))
     if plan and not dry:
         try:
-            arrange(niri, plan, ws["id"])
+            arrange(niri, plan, ws["id"], anchor)
         except RuntimeError as e:
             errors.append(str(e))
     elif plan and dry:
@@ -595,10 +652,11 @@ def main(argv):
         print(__doc__.strip())
         return 0 if argv else 2
     niri = Niri()
-    if argv[0] == "--current":
+    if argv[0] in ("--current", "--workspace"):
         windows, workspaces = niri.state()
         ws = focused_workspace(workspaces)
-        print(format_layout(current_layout(windows, ws["id"], load_apps())) if ws else "")
+        only = visible_columns(windows, ws["id"], niri.view_width(ws)) if ws and argv[0] == "--current" else None
+        print(format_layout(current_layout(windows, ws["id"], load_apps(), only=only)) if ws else "")
         return 0
     if argv[0] == "--state":
         return cmd_state(niri)

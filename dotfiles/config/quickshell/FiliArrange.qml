@@ -1,10 +1,11 @@
 pragma Singleton
 // Disposition (fili-arrange): lay out the windows of the workspace from one typed line. Mod+G runs
-// `fili-shell arrange`, which opens this modal on the current layout (selected: typing replaces it, End appends to it).
+// `fili-shell arrange`, which opens this modal on the windows on screen, cursor at the end: one usually starts from them
+// (a letter typed then adds a column on the right, ↓ a window below; Backspace clears the line to start from nothing).
 // Type the start of an application's name; the best match shows as grey text after the cursor (open windows first, then
 // the applications most used). → (or |) accepts it and starts a column on the right, ↓ (or /) puts the next one below in
 // the same column, Tab offers the next match (another window of the same application, then "open a new one"), Enter
-// applies, Escape closes, Ctrl+Z puts back the layout the last Disposition replaced. With the line empty (or untouched)
+// applies, Escape closes, Ctrl+Z puts back the layout the last Disposition replaced. With the line empty
 // the recent layouts are listed: ↓ / ↑ choose, Enter applies. A sketch under the line shows the columns as they will be.
 // The names, the windows, the applications and the history come from `fili-arrange --state`; the layout is applied by
 // `fili-arrange` (same grammar, docs/plan-arrange.md), which is usable without this modal.
@@ -41,7 +42,7 @@ Singleton {
     readonly property var resolved: resolveAll(parsed, choices)
     // Index of the token under the cursor (the one Tab and the grey text are about), -1 = none
     readonly property int active: activeToken(parsed, cursor)
-    readonly property bool listing: (untouched || text.trim() === "") && history.length > 0
+    readonly property bool listing: text.trim() === "" && history.length > 0
     readonly property string ghost: ghostText()
 
     readonly property string output: {
@@ -446,8 +447,6 @@ Singleton {
                                 if (input.text !== ar.text)
                                     input.text = ar.text;
                                 input.cursorPosition = ar.cursor;
-                                if (ar.untouched && ar.text !== "")
-                                    input.selectAll();
                                 input.forceActiveFocus();
                             }
                         }
@@ -478,11 +477,13 @@ Singleton {
                                 ar.apply();
                             else if (ctrl && k.key === Qt.Key_Z)
                                 ar.undo();
+                            else if (ar.untouched && k.key === Qt.Key_Backspace && input.selectedText === "")
+                                ar.setText("", 0);
                             else if (ar.listing && (k.key === Qt.Key_Down || k.key === Qt.Key_Up))
                                 ar.move(k.key === Qt.Key_Down ? 1 : -1);
                             else if (k.key === Qt.Key_Right && atEnd)
                                 ar.separate("|");
-                            else if (k.key === Qt.Key_Down && (atEnd || ar.untouched))
+                            else if (k.key === Qt.Key_Down && atEnd)
                                 ar.separate("/");
                             else if (k.text === "|" || k.text === "→")
                                 ar.separate("|");
@@ -492,9 +493,9 @@ Singleton {
                                 ar.cycle(1);
                             else if (k.key === Qt.Key_Backtab)
                                 ar.cycle(-1);
-                            else if (ar.untouched && [Qt.Key_End, Qt.Key_Home, Qt.Key_Left, Qt.Key_Right].indexOf(k.key) >= 0) {
-                                // Moving in the line: editing the current layout (End appends to it)
-                                ar.untouched = false;
+                            else if (ar.untouched && atEnd && /^[^\s|/:"#]$/.test(k.text) && !ctrl) {
+                                // A name typed after the windows on screen: a new column on their right
+                                ar.separate("|");
                                 return;
                             } else
                                 return;

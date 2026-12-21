@@ -2390,12 +2390,16 @@ ShellRoot {
                 const arrange = FiliTheme.bin + "/fili-arrange -- ";
                 FiliArrange.toggle();
                 FiliArrange.load(state);
-                ok(FiliArrange.open && FiliArrange.untouched && FiliArrange.text === "Facteur | Google Chrome" && FiliArrange.listing
-                    && JSON.stringify(FiliArrange.history) === '["Aiguillage / Facteur"]', "disposition: opens on the current layout, history without it");
+                ok(FiliArrange.open && FiliArrange.untouched && FiliArrange.text === "Facteur | Google Chrome" && !FiliArrange.listing
+                    && FiliArrange.cursor === FiliArrange.text.length
+                    && JSON.stringify(FiliArrange.history) === '["Aiguillage / Facteur"]', "disposition: opens on the windows on screen, cursor at the end");
+                FiliArrange.separate("/");
+                ok(FiliArrange.text === "Facteur | Google Chrome / " && !FiliArrange.untouched, "disposition: ↓ starts below the windows on screen", FiliArrange.text);
+                FiliArrange.setText("");
                 FiliTheme.ran = [];
                 FiliArrange.move(1);
                 FiliArrange.apply();
-                ok(!FiliArrange.open && FiliTheme.ran[0] === arrange + "'Aiguillage / Facteur'", "disposition: ↓ Enter applies a recent layout", JSON.stringify(FiliTheme.ran));
+                ok(!FiliArrange.open && FiliTheme.ran[0] === arrange + "'Aiguillage / Facteur'", "disposition: empty line, ↓ Enter applies a recent layout", JSON.stringify(FiliTheme.ran));
 
                 FiliArrange.toggle();
                 FiliArrange.load(state);

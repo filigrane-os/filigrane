@@ -52,6 +52,11 @@ class Fake:
         self.stamp = {}
         self.log = []
         self.widths = {}
+        self.view = None
+        self.tiles = {}
+
+    def view_width(self, ws):
+        return self.view
 
     def where(self, w):
         for ws, cols in self.ws.items():
@@ -76,7 +81,8 @@ class Fake:
     def win(self, w, ws, pos, floating):
         app = self.apps.get(w, "fili-mail")
         return {"id": w, "app_id": app, "title": "%s %d" % (app, w), "workspace_id": ws, "is_floating": floating,
-                "layout": {"pos_in_scrolling_layout": pos}, "focus_timestamp": {"secs": self.stamp.get(w, 0), "nanos": 0}}
+                "is_focused": w == self.focused,
+                "layout": {"pos_in_scrolling_layout": pos, "tile_size": [self.tiles.get(w, 1000.0), 900.0]}, "focus_timestamp": {"secs": self.stamp.get(w, 0), "nanos": 0}}
 
     def act(self, a):
         self.log.append(a)
@@ -192,6 +198,24 @@ ok(not [a for a in f.log if list(a)[0] in ("ExpelWindowFromColumn", "MoveColumnT
 f = run(Fake([[1]], minimized=[[7]]), [[7], [1]], "a minimized window comes back into the layout")
 f = run(Fake([[1, 2], [3]]), [[1], [2], [3]], "one window per column")
 ok(f.widths[1] == 100.0 / 3, "three columns: a third each")
+
+# What is on screen: the focused column, then the neighbour used last, while they fit; the layout takes its place
+f = Fake([[1], [2], [3], [4], [5]])
+f.tiles = {1: 1280.0, 2: 1280.0, 3: 2560.0, 4: 1280.0, 5: 1280.0}
+f.focused, f.stamp = 4, {5: 3, 3: 5}
+ok(fa.visible_columns(f.state()[0], 1, 2560.0) == [3, 4], "on screen: focused column and the neighbour that fits")
+ok(fa.visible_columns(f.state()[0], 1, None) == [3], "on screen, output unknown: the focused column")
+f.stamp = {5: 3, 3: 5}
+f.tiles[3] = 1280.0
+ok(fa.visible_columns(f.state()[0], 1, 2560.0) == [2, 3], "on screen: the neighbour used last wins")
+f = Fake([[1], [2], [3], [4]])
+fa.arrange(f, [[3], [1]], 1, anchor=2)
+ok(f.ws[1] == [[2], [3], [1], [4]], "the layout takes the place of the view, columns on its left stay", repr(f.ws[1]))
+f = Fake([[1], [2], [3], [4]], apps={1: "fili-mail", 2: "google-chrome", 3: "fili-branch", 4: "fili-music"})
+f.view, f.focused = 2000.0, 3
+f.stamp = {3: 9}
+rc = fa.apply(f, "aig / ch", record=False)
+ok(rc == 0 and f.ws[1] == [[1], [3, 2], [4]], "apply starts from the column in view", repr(f.ws[1]))
 
 
 # ---------------------------------------------------------------- apply
