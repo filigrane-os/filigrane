@@ -129,7 +129,7 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 |---|---|---|---|---|---|---|
 | Casier | 1.32.2 | ~91 MB | 47 MB | 43 MB | none measurable | offscreen, empty home folder; optional resident mode |
 | Agenda | 0.7.1 | ~100 MB | 71 MB | 64 MB | < 0.1 % | offscreen, empty profile; the bar runs `fili-cal tick` once a minute |
-| Carnet | 0.11.0 | ~106 MB | 75 MB | 70 MB | none measurable | offscreen, one text note, one pane (PSS +22 MB since 0.9.0, cause not investigated); media playback not measured |
+| Carnet | 0.12.0 | ~187 MB | 86 MB | 68 MB | none measurable | real window on the desktop (RSS includes the GPU and Wayland buffers: not comparable with the offscreen rows; 0.11.0 offscreen: ~106 MB, PSS 75 MB), one text note, one pane; media playback not measured |
 | Épreuve | 1.9.2 | ~92 MB | 43 MB | 35 MB | none | offscreen, no document |
 | Facteur | 1.20.0 | ~231 MB | | 101 MB | 0.4 % | a message with two attachments open; plus its daemon |
 | Aéroport | 3.18.1 | ~73 MB | 33 MB | 29 MB | < 0.1 % | offscreen, one tab; session daemon not included |
