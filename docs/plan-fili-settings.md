@@ -232,6 +232,95 @@ state of the last sync. Its commands and actions come from that plan.
 Footprint: nothing resident. The window is a Qt Quick process like the other applications (about 60 MB while open,
 nothing when closed), against pages loaded inside the resident shell today; measured with `budget` before P2.
 
+## Parity with the shell Settings window
+
+Every option of the shell Settings window (`Settings*.qml`) and of the settings of the bar panels, and where it is in
+Réglages (2026-12-21). 73 options: 41 done before, 5 added now, 27 not in Réglages (why below).
+"not here" is either not a setting (an action, a state of the session, a live view), a P5 manifest, or a step still
+to do; the last ones are: theme folder/edit/reset, sounds and wallpapers folders, display profiles and Identify, a free
+command as editor.
+
+| Current location | Option | Réglages pane | Status |
+|---|---|---|---|
+| Settings › Appearance | Theme | Appearance | done |
+| Settings › Appearance | Accent colour | Appearance | done |
+| Settings › Appearance | System font | Appearance | added now: `fili-theme fonts` / `font NAME|default` |
+| Settings › Appearance | Application icons (theme colours or original) | Appearance | added now: `fili-theme icons theme|original` |
+| Settings › Appearance | Show application headers | Appearance | done |
+| Settings › Appearance | Show application status bars | Appearance | done |
+| Settings › Appearance | Highlight apps that need me | Appearance | done |
+| Settings › Appearance | Open the folder of your themes | missing | not here: opens a folder, no setting; a button can come with the themes editor |
+| Settings › Appearance | Edit my changes… (theme.toml) | missing | not here: opens a file in an editor; same |
+| Settings › Appearance | Reset my changes (`fili-theme reset`) | missing | not here: wireable, but erases the user's theme.toml: needs a confirmation dialog first (next step) |
+| bar › Display panel | Light or dark | Appearance | done |
+| bar › Display panel | Brightness | Displays | added now: `brightnessctl -c backlight` |
+| bar › Display panel | Night light (off, by the sun, always) | Displays | added now: `bar-toggle night get|off|auto|on` (#97) |
+| bar › Display panel | Tablet or laptop as a display (fili-sidecar), Android on USB | missing | not here: a connection of the session, not a setting: stays in the panel |
+| Settings › Display | Scale | Displays | done |
+| Settings › Display | Keep the layout for these displays | Displays | done |
+| Settings › Display | Resolution, refresh rate, VRR, rotation, position, on/off | Displays (Arrange…) | not here: a wrong value leaves nothing to see: stays in the bar panel, which takes it back after 15 s |
+| Settings › Display | Profiles: remove, reset | missing | not here: `display-save` has no remove yet |
+| Settings › Display | Identify | missing | not here: needs an overlay drawn by the shell on each display |
+| Settings › Display | Workspaces and applications per display | Workspaces | done |
+| Settings › Power | Lock after (plugged in, on battery) | Energy | done |
+| Settings › Power | Turn the screen off after | Energy | done |
+| Settings › Power | Sleep after | Energy | done |
+| bar › Power panel | Power mode | Energy | done |
+| bar › Power panel | Caffeine (no auto lock) | missing | not here: a temporary state of the session, not a setting: stays in the panel |
+| bar › Power panel | Lock, log out, sleep, reboot, power off, firmware | — | not here: actions, not settings: system menu |
+| Settings › Notifications | Do not disturb | Notifications | done |
+| Settings › Notifications | Silent in full screen | Notifications | done |
+| Settings › Notifications | Alert, default and charger sounds | Notifications | done |
+| Settings › Notifications | Notifications of each application | Notifications | done |
+| Settings › Notifications | Add your own sounds (opens their folder) | missing | not here: opens a folder, no setting |
+| Settings › Lock Screen | Unlock with a sign (on/off) | Lock Screen | done |
+| Settings › Lock Screen | Set or change the sign | missing | not here: the sign is drawn on the grid of the shell and checked twice; Réglages points there |
+| Settings › Lock Screen | Remove the sign | Lock Screen | done |
+| Settings › Lock Screen | Unlock with a fingerprint (on/off) | Lock Screen | done |
+| Settings › Lock Screen | Add a finger | missing | not here: fprintd enrolment is interactive (touch the reader 5 times): stays in the shell |
+| Settings › Lock Screen | Remove the fingerprints | Lock Screen | done |
+| Settings › Assistant | Default agent | Assistant | done |
+| Settings › Assistant | Model, quick requests model | Assistant | done |
+| Settings › Assistant | Options of each agent | Assistant | done |
+| Settings › Assistant | Install…, Sign in…, Update… | missing | not here: run in a terminal, signing in is interactive |
+| Settings › Default applications | Open with (per type) | Default Apps | done |
+| Settings › Default applications | Edit with (editors) | Default Apps | done |
+| Settings › Default applications | An editor given as a free command | missing | not here: applications only for now; `fili-defaults` takes a command, the field is to add |
+| Settings › Firewall | Douane on/off, mode | Firewall | done |
+| Settings › Firewall | Programs, refuse the network to an app, open ports, pings, LocalSend, refuse incoming | Firewall (Open Douane…) | not here: by design: the rules stay in Douane (fili-firewall) |
+| Settings › Language | Language | Language | done |
+| Settings › Login | Started at login: add, edit, remove, on/off | Login Items | done |
+| Settings › Region | Formats | Region | done |
+| Settings › Region | Time zone, automatic time zone | Region | done |
+| Settings › Region | Date and time, network time | Region | done |
+| Settings › Wallpaper | Images | Wallpaper | done |
+| Settings › Wallpaper | Open the folder of your wallpapers | missing | not here: opens a folder, no setting |
+| Settings › Workspaces | Numbering across displays | Workspaces | done |
+| Settings › Workspaces | Applications: display, workspace, how they open | Workspaces | done |
+| Settings › Workspaces | Open windows, Identify | missing | not here: a live view of niri, not a setting |
+| Settings › Passerelle (bar) | Modules left/right, transparency | missing | not here: P5: a manifest shipped by the fili-shell |
+| Settings › Quai | Show the Quai, size | missing | not here: P5: manifest |
+| Settings › Casier | Open instantly (spare window) | missing | not here: P5: manifest of fili-file |
+| Settings › Aéroport | Keyboard shortcuts (keymap) | missing | not here: P5: manifest of fili-term |
+| bar › Sound panel | Output and input: device, volume, mute | Sound | done |
+| bar › Sound panel | Volume of each application, recording streams | missing | not here: a mixer of the session, not a setting: stays in the panel |
+| bar › Sound panel | Equalizer (`sound-tune`) | missing | not here: Mac T2 speakers only: belongs to a hardware manifest (P5) |
+| bar › Sound panel | Full mixer, Troubleshoot, Restart sound | — | not here: actions, not settings |
+| bar › Bluetooth panel | Bluetooth on/off | Bluetooth | done |
+| bar › Bluetooth panel | Devices: search, pair, connect, forget | Bluetooth | done |
+| bar › Bluetooth panel | Receive files: visible to nearby devices | missing | not here: a state of the session (fili-share receive), not a setting |
+| bar › Bluetooth panel | Restart Bluetooth | — | not here: action |
+| bar › Keyboard panel | Layouts | Keyboard | done |
+| bar › Keyboard panel | Keyboard backlight | Keyboard | added now: `brightnessctl -d *kbd_backlight` |
+| bar › Keyboard panel | Keyboard viewer, emoji | — | not here: tools, not settings |
+| bar › Network panel | Wi-Fi: on/off, networks, connect | Wi-Fi | done |
+| Arrivage (fili-update) | Channel, automatic updates and their options | Updates | done |
+
+Also from the feedback of 2026-12-21: a pane whose command is not installed names it and says to run `./bootstrap.sh`
+(never "PipeWire is not running" or "no Bluetooth controller" for a missing `fili-sound`/`fili-bt`); the header icon is
+the icon of the open pane; About This Computer shows the stacked FILIGRANE logo.
+
+
 ## Steps
 
 | Step | What | Where | Done when |
