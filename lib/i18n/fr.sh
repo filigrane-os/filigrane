@@ -625,5 +625,10 @@ _t_lookup() {
     'Restart failed') _t_fmt='Redémarrage échoué' ;;
     'Wi-Fi') _t_fmt='Wi-Fi' ;;
     'Bluetooth') _t_fmt='Bluetooth' ;;
+    'usage: fili-sound status [--json] | default ID | volume ID|output|input PERCENT | mute ID|output|input on|off|toggle\n') _t_fmt='usage: fili-sound status [--json] | default ID | volume ID|output|input POURCENT | mute ID|output|input on|off|toggle\n' ;;
+    'not a sound device: %s\n') _t_fmt='pas un appareil de son: %s\n' ;;
+    'could not make %s the default device\n') _t_fmt='impossible de faire de %s l'\''appareil par défaut\n' ;;
+    'not a volume: %s (0 to 150)\n') _t_fmt='volume invalide: %s (0 à 150)\n' ;;
+    'could not change the volume\n') _t_fmt='impossible de changer le volume\n' ;;
     esac
 }

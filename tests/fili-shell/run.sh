@@ -363,6 +363,10 @@ fi
 if want 'fili-print|lib/i18n/'; then
 "$ROOT/tests/fili-shell/check-fili-print.sh" || exit 1
 fi
+if want 'fili-sound|lib/i18n/'; then
+# fili-sound (the Sound pane of Réglages) against a fake wpctl
+"$ROOT/tests/fili-shell/check-fili-sound.sh" || exit 1
+fi
 if want 'fili-bt-pair|fili-bt-autoconnect|fili-bt-log|bluetooth|zzz.d'; then
 "$ROOT/tests/fili-shell/check-fili-bt-pair.sh" || exit 1
 "$ROOT/tests/fili-shell/check-fili-bt-autoconnect.sh" || exit 1
