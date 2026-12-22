@@ -20,6 +20,19 @@ check "enable removes it" '! grep -q "enabled" "$XDG_CONFIG_HOME/filigrane/fili-
 "$FB" move power left 5 > /dev/null
 check "move sets side and order" '"$FB" list | grep "^power" | grep -q "left *5 "'
 check "move refuses a bad side" '! "$FB" move power up 2> /dev/null'
+# For Réglages (shell/settings/passerelle.toml): the modules as JSON, one place up or down, to the other side
+check "list --json has every module, by side then order" '[ "$("$FB" list --json | jq length)" = "$("$FB" list | tail -n +2 | wc -l)" ] && "$FB" list --json | jq -e ".[0].id == \"power\" and .[0].on == true" > /dev/null'
+first="$("$FB" list | awk '$2 == "right" { print $1 }' | head -n 1)"; second="$("$FB" list | awk '$2 == "right" { print $1 }' | sed -n 2p)"
+"$FB" step "$second" -1 > /dev/null
+check "step -1 swaps a module with the one above it" '[ "$("$FB" list | awk "\$2 == \"right\" { print \$1 }" | head -n 1)" = "$second" ]'
+"$FB" step "$second" 1 > /dev/null
+check "step 1 puts it back" '[ "$("$FB" list | awk "\$2 == \"right\" { print \$1 }" | head -n 1)" = "$first" ]'
+check "step refuses a bad direction" '! "$FB" step "$first" 2 2> /dev/null'
+"$FB" flip "$first" > /dev/null
+check "flip moves it to the end of the other row" '[ "$("$FB" list | awk "\$2 == \"left\" { print \$1 }" | tail -n 1)" = "$first" ]'
+"$FB" flip "$first" > /dev/null
+"$FB" taskbar scale 140 > /dev/null
+check "taskbar KEY prints its value" '[ "$("$FB" taskbar scale)" = 140 ] && [ "$("$FB" taskbar enabled)" = true ]'
 "$FB" new hello > /dev/null
 check "new makes a script plugin that passes check" '"$FB" check hello > /dev/null && [ -L "$XDG_CONFIG_HOME/quickshell/bar/modules/hello" ]'
 "$FB" new qq --qml > /dev/null

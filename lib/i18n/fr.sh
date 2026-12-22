@@ -576,6 +576,10 @@ _t_lookup() {
     '%s: in the row but in no bar') _t_fmt='%s: dans la rangée mais dans aucune barre' ;;
     'Usage: fili-bar install URL [--commit REV] [--yes]') _t_fmt='Usage: fili-bar install URL [--commit REV] [--yes]' ;;
     'Usage: fili-bar move NAME left|right [ORDER]') _t_fmt='Usage: fili-bar move NOM left|right [ORDRE]' ;;
+    'Usage: fili-bar step NAME -1|1') _t_fmt='Usage: fili-bar step NOM -1|1' ;;
+    'position %s') _t_fmt='position %s' ;;
+    'Left') _t_fmt='Gauche' ;;
+    'Right') _t_fmt='Droite' ;;
     'Usage: fili-bar screens all|NAME...') _t_fmt='Usage: fili-bar screens all|NOM...' ;;
     'Usage: fili-bar edge top|bottom|left|right') _t_fmt='Usage: fili-bar edge top|bottom|left|right' ;;
     'Usage: fili-bar background solid|translucent|transparent') _t_fmt='Usage: fili-bar background solid|translucent|transparent' ;;
