@@ -19,7 +19,7 @@ the distribution ("Settings: the panes applications add to Réglages"):
       kind        switch | select | radio | button | list | note
       id          lowercase letters, digits, hyphens; every kind but note; the change is set:<file id>.<row id>
       section, section_fr               consecutive rows of a section are drawn together under its title
-      label, label_fr, note, note_fr    texts (a note row needs a note or a get)
+      label, label_fr, note, note_fr    texts (every row a label, but a note row: a note or a get; a radio: a section)
       when        the id of a switch row above: dimmed and indented while it is off
       get         switch, select, radio (and note): prints on/off/true/false, a value, or JSON; `key` picks a field
       set         the change: %v = on|off (or `on`/`off` of the row) for a switch, the value for select/radio; none for button
@@ -131,7 +131,8 @@ def lint(c, ident):
         for k in ("note", "note_fr"):
             if k in r and not text(r[k]):
                 p.append(f"{at}: {k}: 1-400 characters")
-        if "label" not in r and not (note and ("note" in r or "get" in r)):
+        # A note is its text; radio cards carry their own labels under the title of their section
+        if "label" not in r and not (note and ("note" in r or "get" in r)) and not (r.get("kind") == "radio" and "section" in r):
             p.append(f"{at}: a label")
         if "when" in r and not any(o.get("kind") == "switch" and o.get("id") == r["when"] for o in rows[:i] if isinstance(o, dict)):
             p.append(f"{at}: when names a switch row above it")
