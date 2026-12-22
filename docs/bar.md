@@ -174,7 +174,7 @@ fili-bar sync                          clone the pinned plugins of bar-plugins.t
 
 ### Settings > Passerelle
 
-A right click on the bar background opens a panel with the edge and the screens (also `fili-bar edge` and `fili-bar screens`), and a shortcut to **Settings › Barre**. The same choices are in **Settings › Barre** (`fili-shell settings bar`, or the foot of a panel): a switch to show or hide each module, arrows to move it up or down its row and to the other side. The page runs `fili-bar`, so it writes the same `fili-bar.toml`. An explicit `left` / `right` list in that file wins over the order of the page, and the page says so.
+A right click on the bar background opens a panel with the edge and the screens (also `fili-bar edge` and `fili-bar screens`), and a shortcut to **Réglages › Passerelle**. That pane (`fili-shell settings bar`, or the foot of a panel) is declared by the shell (`~/.local/share/filigrane/shell/settings/bar.toml`, docs/api.md "Settings"): the edge, the background, a switch to show or hide each module, arrows to move it up or down its row and to the other side. It runs `fili-bar` (`list --json`, `enable`/`disable`, `step`, `flip`), so it writes the same `fili-bar.toml`. An explicit `left` / `right` list in that file wins over the order set there, and the pane says so.
 
 ## Shipped by an application
 

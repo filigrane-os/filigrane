@@ -9,7 +9,7 @@ pragma Singleton
 // appmenu toggle | close               menu of the active application from the keyboard (AppMenu, Mod+F10)
 // ai [ACTION]                           forwarded by fili-shell to the assistant (fili-ai act ACTION); the shell no longer handles it
 // hotkeys toggle | about toggle         shortcuts window (FiliHotkeys), "About" (FiliAbout)
-// settings [PAGE]                       Settings window (FiliSettings), on the page PAGE (display...)
+// settings                              the lock screen setup window (FiliSettings: draw the sign, add a finger)
 // taskbar hint | taskbar DIGIT              hint mode of the taskbar (TaskbarHint): a digit (Mod+Shift+0..9) starts or continues the number of the window to go to
 // switcher next|prev [app]               window switcher (FiliSwitcher, Mod+Tab / Alt+Tab, Mod+grave: current application)
 // arrange toggle                        Disposition: lay out the workspace from one typed line (FiliArrange, Mod+G)

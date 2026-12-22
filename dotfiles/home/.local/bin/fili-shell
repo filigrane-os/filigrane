@@ -24,8 +24,8 @@
 # fili-shell appmenu [close]                        opens the menu of the active application from the keyboard (Mod+F10), or closes it
 # fili-shell hotkeys                                opens/closes the keyboard shortcuts window (fili-hotkeys)
 # fili-shell ai [ACTION]                          forwarded to the assistant (`fili-ai act ACTION`; Mod+Y is `fili-ai toggle`, which also notes the active application)
-# fili-shell settings [PAGE]                        opens Réglages (fili-settings) on the pane PAGE (display, language, power, about...);
-#                                                   without it, or for a page Réglages does not have yet, the Settings window of the shell
+# fili-shell settings [PAGE]                        opens Réglages (fili-settings, a dependency of the shell) on the pane PAGE (display, power...)
+# fili-shell lock-setup                             opens/closes the window that draws the sign of the lock screen and adds a finger
 # fili-shell about                                  opens/closes the "About" window (fili-about: Filigrane, system, machine)
 # fili-shell forcequit                              opens/closes the "Force Quit Applications" window (Mod+Alt+Escape, fili-force-quit)
 # fili-shell lang                                   re-reads the chosen language (fili-lang)
@@ -77,10 +77,10 @@ case "$1 $2" in
     # Its own process, not the fili-shell (which may be the one frozen)
     "forcequit "*) exec "$(dirname "$0")/fili-force-quit" ;;
     "settings "*)
-        # The pages the Settings window of the shell still has and Réglages not yet
-        case "${2:-}" in bar | quai | files | term) send "settings $2"; exit 0 ;; esac
-        if command -v fili-settings >/dev/null 2>&1; then exec fili-settings ${2:+--pane "$2"}; fi
-        send "settings${2:+ $2}"; exit 0 ;;
+        # The shell has no settings window of its own any more: Réglages (fili-settings), required by the fili-apps package
+        command -v fili-settings >/dev/null 2>&1 || { echo "fili-shell: Réglages (fili-settings) is not installed: sudo xbps-install fili-settings" >&2; exit 1; }
+        exec fili-settings ${2:+--pane "$2"} ;;
+    "lock-setup "*) send "settings lock"; exit 0 ;;
     # The assistant is an application of its own (fili-ai package): its commands are forwarded to it
     "ai "*) shift; [ $# -gt 0 ] || set -- toggle
         case "$1" in toggle | here | ask | show | hide) exec fili-ai "$@" ;; *) exec fili-ai act "$@" ;; esac ;;
