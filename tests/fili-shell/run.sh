@@ -166,6 +166,10 @@ if want 'fili-bar|bar/modules/'; then
 # The fili-bar command (modules, plugins)
 "$ROOT/tests/fili-shell/check-fili-bar-cli.sh" || exit 1
 fi
+if want 'shell/settings/|fili-settings-lint|check-settings-manifests|bin/fili-bar|^apps/'; then
+# The panes the shell and the pinned applications declare to Réglages (docs/api.md "Settings")
+"$ROOT/tests/fili-shell/check-settings-manifests.sh" || exit 1
+fi
 if want 'bin/fili-theme|check-fili-theme-font|fontconfig/|config/gtk-'; then
 # The interface font reaches GTK and fontconfig (fili-theme font)
 "$ROOT/tests/fili-shell/check-fili-theme-font.sh" || exit 1

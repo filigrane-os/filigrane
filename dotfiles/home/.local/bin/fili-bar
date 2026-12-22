@@ -1,13 +1,14 @@
 #!/bin/sh
 # Manage the modules of the fili-bar (Passerelle). Usage:
-# fili-bar list                       modules: name, side, order, state, kind, group, title
+# fili-bar list [--json]              modules: name, side, order, state, kind, group, title (--json: for Réglages)
 # fili-bar enable NAME | disable NAME show or hide a module (fili-bar.toml)
 # fili-bar move NAME left|right [ORDER]   side and position of a module (fili-bar.toml)
+# fili-bar step NAME -1|1 | flip NAME one place up or down its row (the row renumbered 10, 20...), or to the other side
 # fili-bar edge [top|bottom|left|right]   edge of the screen the bar sits on (shows it without argument)
 # fili-bar screens [all|NAME...]      screens that get a bar: all, or output names (niri msg outputs)
 # fili-bar background [solid|translucent|transparent]   background of the fili-bar (shows it without argument)
 # fili-bar taskbar [KEY [VALUE...]]   the taskbar (Quai): scale 80-160 (percent), enabled true|false, edge top|bottom|left|right, autohide true|false, background
-#                                     solid|translucent|transparent, screens all|NAME... (shows the settings without argument)
+#                                     solid|translucent|transparent, screens all|NAME... (shows the settings without argument, a KEY alone its value)
 # fili-bar new NAME [--qml]           skeleton of a plugin (script, or QML module) in the home of the user
 # fili-bar check                      check the running bars: the feed of bar-stats, then every module (loaded, data, not empty)
 # fili-bar check DIR|NAME             check the manifest and the script of a module
@@ -97,6 +98,49 @@ cmd_list() {
         origin=; if [ -L "$mods/$n" ]; then if ours "$mods/$n"; then origin=" (app)"; else origin=" (plugin)"; fi; fi
         printf '%-16s %-6s %5s  %-9s %-7s %-13s %s%s\n' "$n" "$(val "$n" side right)" "$(val "$n" order 50)" "$state" "$kind" "$(mval "$mods/$n/module.toml" group)" "$(mval "$mods/$n/module.toml" title)" "$origin"
     done | sort -b -k2,2 -k3,3n
+}
+
+# The modules for Réglages (shell/settings/passerelle.toml): [{id, label, note, on, group, order}], by side then order
+cmd_list_json() {
+    left="$(t 'Left')"; right="$(t 'Right')"
+    for n in $(names); do
+        on=true; [ "$(val "$n" enabled true)" = false ] && on=false
+        printf '%s\t%s\t%s\t%s\t%s\n' "$(val "$n" side right)" "$(val "$n" order 50)" "$n" "$on" "$(mval "$mods/$n/module.toml" title)"
+    done | sort -t "$(printf '\t')" -k1,1 -k2,2n -k3,3 | while IFS="$(printf '\t')" read -r side order n on title; do
+        jq -nc --arg id "$n" --arg label "${title:-$n}" --arg note "$(mval "$mods/$n/module.toml" description)" --argjson on "$on" \
+            --arg group "$([ "$side" = left ] && echo "$left" || echo "$right")" --argjson order "$(printf '%s' "$order" | grep -Eq '^-?[0-9]+$' && echo "$order" || echo 50)" \
+            '{id: $id, label: $label, note: $note, on: $on, group: $group, order: $order}'
+    done | jq -sc .
+}
+
+# The modules of a row in order: "order name" lines
+row_of() { for n in $(names); do [ "$(val "$n" side right)" = "$1" ] && printf '%s %s\n' "$(val "$n" order 50)" "$n"; done | sort -k1,1n -k2,2; }
+
+# One place up (-1) or down (1) in its row: the row is renumbered 10, 20, 30... (only the orders that change are written)
+cmd_step() {
+    need_module "$1"
+    case "${2:-}" in -1 | 1) ;; *) die "$(t 'Usage: fili-bar step NAME -1|1')" ;; esac
+    side="$(val "$1" side right)"
+    list="$(row_of "$side" | awk '{ print $2 }')"
+    i="$(printf '%s\n' "$list" | awk -v n="$1" '$0 == n { print NR; exit }')"
+    j=$((i + $2)); count="$(printf '%s\n' "$list" | wc -l)"
+    [ "$j" -ge 1 ] && [ "$j" -le "$count" ] || { echo "$1: $side"; return 0; }
+    printf '%s\n' "$list" | awk -v i="$i" -v j="$j" '{ a[NR] = $0 } END { t = a[i]; a[i] = a[j]; a[j] = t; for (k = 1; k <= NR; k++) print a[k] }' | {
+        k=0
+        while read -r n; do
+            k=$((k + 10))
+            [ "$(val "$n" order 50)" = "$k" ] || setkey "$n" order "$k"
+        done
+    }
+    echo "$1: $side, $(t 'position %s' "$j")"
+}
+
+# To the other side, at the end of its row
+cmd_flip() {
+    need_module "$1"
+    other=left; [ "$(val "$1" side right)" = left ] && other=right
+    last="$(row_of "$other" | awk '$1 > m { m = $1 } END { print m + 0 }')"
+    cmd_move "$1" "$other" $((last + 10))
 }
 
 need_module() { valid_name "$1" || die "$(t 'Invalid module name: %s' "$1")"; [ -f "$mods/$1/module.toml" ] || die "$(t 'No such module: %s (fili-bar list)' "$1")"; }
@@ -460,6 +504,10 @@ cmd_taskbar() {
         return
     fi
     key="$1"; shift
+    if [ "$#" -eq 0 ] && printf '%s' "$key" | grep -Eq '^(enabled|edge|autohide|background|scale|screens)$'; then
+        cmd_taskbar | sed -n "s/^$key = //p"
+        return
+    fi
     usage="$(t 'Usage: fili-bar taskbar enabled|autohide true|false, edge top|bottom|left|right, scale 80-160, background solid|translucent|transparent, screens all|NAME...')"
     case "$key" in
         enabled | autohide) case "${1:-}" in true | false) setsec "[taskbar]" "$key" "$1" ;; *) die "$usage" ;; esac ;;
@@ -478,7 +526,9 @@ cmd_taskbar() {
     echo "taskbar $key: $*"
 }
 case "${1:-list}" in
-    list) cmd_list ;;
+    list) if [ "${2:-}" = --json ]; then cmd_list_json; else cmd_list; fi ;;
+    step) cmd_step "${2:-}" "${3:-}" ;;
+    flip) cmd_flip "${2:-}" ;;
     background) cmd_background "${2:-}" ;;
     taskbar) shift; cmd_taskbar "$@" ;;
     enable) cmd_enable "${2:-}" "" ;;
@@ -494,6 +544,6 @@ case "${1:-list}" in
     remove) cmd_remove "${2:-}" ;;
     sync) cmd_sync ;;
     link-system) cmd_link_system ;;
-    -h | --help | help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
-    *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+    -h | --help | help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
 esac

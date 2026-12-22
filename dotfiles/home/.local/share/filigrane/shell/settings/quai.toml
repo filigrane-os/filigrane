@@ -1,0 +1,89 @@
+# The Quai (the taskbar of the fili-shell) in Réglages (fili-settings): every window of the screen by workspace. Every
+# change is made by `fili-bar taskbar`, which writes [taskbar] of ~/.config/filigrane/fili-bar.toml. Format: "Settings" in
+# docs/api.md.
+v = 1
+name = "Quai"
+icon = "layout-below"
+category = "personal"
+keywords = ["taskbar", "dock", "windows", "workspaces"]
+keywords_fr = ["barre des tâches", "dock", "fenêtres", "bureaux"]
+program = "fili-bar"
+
+[[row]]
+id = "enabled"
+kind = "switch"
+label = "Show the Quai"
+label_fr = "Afficher le Quai"
+note = "Every window of the screen by workspace, each with its number. Hold Mod+Shift and type a number to go to its window."
+note_fr = "Chaque fenêtre de l'écran par bureau, chacune avec son numéro. Maintenez Mod+Maj et tapez un numéro pour aller à sa fenêtre."
+get = "fili-bar taskbar enabled"
+set = "fili-bar taskbar enabled %v"
+on = "true"
+off = "false"
+
+[[row]]
+id = "scale"
+kind = "select"
+when = "enabled"
+label = "Size"
+label_fr = "Taille"
+note = "The bar, its text and its icons together."
+note_fr = "La barre, son texte et ses icônes ensemble."
+get = "fili-bar taskbar scale"
+set = "fili-bar taskbar scale %v"
+values = [
+    { value = "80", label = "80 %" },
+    { value = "90", label = "90 %" },
+    { value = "100", label = "100 %" },
+    { value = "110", label = "110 %" },
+    { value = "120", label = "120 %" },
+    { value = "130", label = "130 %" },
+    { value = "140", label = "140 %" },
+    { value = "150", label = "150 %" },
+    { value = "160", label = "160 %" },
+]
+
+[[row]]
+id = "edge"
+kind = "select"
+when = "enabled"
+label = "Edge of the screen"
+label_fr = "Bord de l'écran"
+get = "fili-bar taskbar edge"
+set = "fili-bar taskbar edge %v"
+values = [
+    { value = "bottom", label = "Bottom", label_fr = "En bas" },
+    { value = "top", label = "Top", label_fr = "En haut" },
+    { value = "left", label = "Left", label_fr = "À gauche" },
+    { value = "right", label = "Right", label_fr = "À droite" },
+]
+
+[[row]]
+id = "autohide"
+kind = "switch"
+when = "enabled"
+label = "Hide it until the pointer reaches the edge"
+label_fr = "Le masquer jusqu'à ce que le pointeur touche le bord"
+get = "fili-bar taskbar autohide"
+set = "fili-bar taskbar autohide %v"
+on = "true"
+off = "false"
+
+[[row]]
+id = "background"
+kind = "select"
+when = "enabled"
+label = "Background"
+label_fr = "Fond"
+get = "fili-bar taskbar background"
+set = "fili-bar taskbar background %v"
+values = [
+    { value = "solid", label = "Solid", label_fr = "Plein" },
+    { value = "translucent", label = "Translucent", label_fr = "Translucide" },
+    { value = "transparent", label = "Transparent", label_fr = "Transparent" },
+]
+
+[[row]]
+kind = "note"
+note = "Which screens get the Quai: right click on it."
+note_fr = "Les écrans qui l'affichent : clic droit sur le Quai."
