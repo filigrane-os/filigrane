@@ -328,9 +328,9 @@ the icon of the open pane; About This Computer shows the stacked FILIGRANE logo.
 | P2 | Publication (GitHub repository, CI, xbps package, pin in `apps/`), `fili-shell settings` and the gears open it, launcher entry, appmenu linked | here + app repo | done 2026-12-21: filigrane-os/fili-settings v0.1.0, pinned in #99; live test by Thomas |
 | P3 | The personal and system pages of the shell window: Region, Wallpaper, Notifications (command first), Default applications, Assistant, Lock Screen, Login items, Workspaces, About this computer | app repo, shell | each page removed from the shell window (panes done 2026-12-21 in the local repo, ctl actions and fake-command tests, French; the commands Notifications and Login needed came in #92; shell pages not removed yet, waiting for Thomas's live test) |
 | P4 | Hardware and network: Sound and Bluetooth (commands first), Network, Keyboard (`fili-keyboard`), Firewall, Displays last | app repo, here | the same |
-| P5 | Manifests `shell/settings/*.toml`, `fili-settings-lint`, `docs/api.md` section; Passerelle, Quai, Casier, Aéroport, Arrivage as manifests | here + apps | a third-party program can add a pane with a file |
+| P5 | Manifests `shell/settings/*.toml`, `fili-settings-lint`, `docs/api.md` section; Passerelle, Quai, Casier, Aéroport, Arrivage as manifests | here + apps | a third-party program can add a pane with a file (done 2026-12-22: fili-settings #3, filigrane #100, fili-term #52, fili-file #62, fili-update #11; the Assistant install/sign-in, the live view of Workspaces and the firewall rule details stay out, see "not here") |
 | P6 | Accounts pane; Storage & Sync filled from `plan-fili-sync.md` | app repo | |
-| P7 | Shell window removed, `fili-shell settings` shim, Réglages a dependency of the shell | here | `tests/fili-shell/run.sh` green |
+| P7 | Shell window removed, `fili-shell settings` shim, Réglages a dependency of the shell | here | `tests/fili-shell/run.sh` green (done 2026-12-22: the shell keeps only the lock screen setup, `fili-shell lock-setup`, which the Lock Screen pane opens to draw a sign or add a finger; `fili-shell settings` runs Réglages; P3/P4 shell pages removed with it) |
 
 ## Open questions
 

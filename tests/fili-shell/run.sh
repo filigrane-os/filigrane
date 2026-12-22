@@ -188,7 +188,7 @@ if want 'bin/fili-arrange|check-fili-arrange'; then
 # Disposition: parsing, names, history, and the moves that build a layout, against a fake niri
 python3 -I "$ROOT/tests/fili-shell/check-fili-arrange.py" || exit 1
 fi
-if want 'bin/fili-shell$|check-fili-shell-settings'; then
+if want 'bin/fili-shell$|check-fili-shell-settings|distro/distro.env'; then
 "$ROOT/tests/fili-shell/check-fili-shell-settings.sh" || exit 1
 fi
 if want 'bin/fili-open|bin/open|check-fili-open'; then
