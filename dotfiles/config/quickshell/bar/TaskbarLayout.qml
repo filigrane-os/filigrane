@@ -9,6 +9,7 @@ pragma Singleton
 //   screens = "all"        # "all" (default) or a list of output names, like [bar] screens
 //   autohide = false       # true: hidden until the pointer touches the edge, takes no room
 //   background = "solid"   # "solid" (default) | "translucent" | "transparent"
+//   hints = true           # false: no keyboard shortcuts in the room the windows leave (they change every 5 minutes)
 import QtQuick
 import Quickshell
 import qs
@@ -29,6 +30,16 @@ Singleton {
     // Size in percent (80-160, 100 by default): the thickness, the text and the icons of the Quai
     readonly property real scale: Math.max(0.8, Math.min(1.6, (parseFloat(conf.scale) || 100) / 100))
     Binding { target: FiliTheme; property: "taskbarScale"; value: taskbar.scale }
+    // Keyboard shortcuts written faintly in the free room (FiliTaskbar)
+    readonly property bool hints: String(conf.hints ?? "true") !== "false"
+    // Which set of shortcuts is shown: the next one every five minutes (each screen starts at its own, FiliTaskbar)
+    property int hintTurn: 0
+    Timer {
+        interval: 5 * 60 * 1000
+        running: taskbar.enabled && taskbar.hints
+        repeat: true
+        onTriggered: taskbar.hintTurn++
+    }
     // Background, like the fili-bar: "solid" (default) | "translucent" | "transparent"
     readonly property string background: BarLayout.backgrounds[conf.background] !== undefined ? conf.background : "solid"
     readonly property real alpha: BarLayout.backgrounds[taskbar.background]

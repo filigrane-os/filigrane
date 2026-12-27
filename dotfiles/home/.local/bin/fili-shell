@@ -22,6 +22,7 @@
 # the other fuzzel options are ignored. Icons: extended dmenu protocol "text\0icon\037path".
 # fili-shell launcher close                             closes the fili-launcher if it is open (code 0), else code 1
 # fili-shell appmenu [close]                        opens the menu of the active application from the keyboard (Mod+F10), or closes it
+# fili-shell welcome|tips                           tour of the desktop, tips (FiliGuide)
 # fili-shell hotkeys                                opens/closes the keyboard shortcuts window (fili-hotkeys)
 # fili-shell ai [ACTION]                          forwarded to the assistant (`fili-ai act ACTION`; Mod+Y is `fili-ai toggle`, which also notes the active application)
 # fili-shell settings [PAGE]                        opens Réglages (fili-settings, a dependency of the shell) on the pane PAGE (display, power...)
@@ -73,6 +74,8 @@ case "$1 $2" in
     "launcher close") [ "$(request "launcher close")" = 1 ]; exit ;;
     "appmenu "*) send "appmenu ${2:-toggle}"; exit 0 ;;
     "hotkeys "*) send "hotkeys toggle"; exit 0 ;;
+    "welcome "*) send "welcome show"; exit 0 ;;
+    "tips "*) send "tips show"; exit 0 ;;
     "about "*) send "about toggle"; exit 0 ;;
     # Its own process, not the fili-shell (which may be the one frozen)
     "forcequit "*) exec "$(dirname "$0")/fili-force-quit" ;;

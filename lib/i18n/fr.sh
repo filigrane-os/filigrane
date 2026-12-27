@@ -288,6 +288,8 @@ _t_lookup() {
     'AI: Open agent') _t_fmt='IA: Ouvrir l'\''agent' ;;
     'AI: Update agents') _t_fmt='IA: Mettre à jour les agents' ;;
     'About') _t_fmt='À propos' ;;
+    'Welcome tour') _t_fmt='Visite guidée' ;;
+    'Tips') _t_fmt='Astuces' ;;
     'Settings') _t_fmt='Réglages' ;;
     'Add an entry') _t_fmt='Ajouter une entrée' ;;
     'Addresses › ') _t_fmt='Adresses › ' ;;
@@ -393,6 +395,8 @@ _t_lookup() {
     'System ›') _t_fmt='Système ›' ;;
     'System › ') _t_fmt='Système › ' ;;
     'System: About') _t_fmt='Système: À propos' ;;
+    'System: Welcome tour') _t_fmt='Système: Visite guidée' ;;
+    'System: Tips') _t_fmt='Système: Astuces' ;;
     'System: Lock') _t_fmt='Système: Verrouiller' ;;
     'System: Log out') _t_fmt='Système: Quitter la session' ;;
     'System: Power off') _t_fmt='Système: Éteindre' ;;
@@ -617,7 +621,7 @@ _t_lookup() {
     'The scope is lan or any.') _t_fmt='La portée est lan ou any.' ;;
     'This port is not open: %s') _t_fmt='Ce port n'\''est pas ouvert: %s' ;;
     'Unknown preset: %s (ping, mdns, localsend)') _t_fmt='Préréglage inconnu: %s (ping, mdns, localsend)' ;;
-    'Usage: fili-bar taskbar enabled|autohide true|false, edge top|bottom|left|right, scale 80-160, background solid|translucent|transparent, screens all|NAME...') _t_fmt='Usage: fili-bar taskbar enabled|autohide true|false, edge top|bottom|left|right, scale 80-160, background solid|translucent|transparent, screens all|NAME...' ;;
+    'Usage: fili-bar taskbar enabled|autohide|hints true|false, edge top|bottom|left|right, scale 80-160, background solid|translucent|transparent, screens all|NAME...') _t_fmt='Usage: fili-bar taskbar enabled|autohide|hints true|false, edge top|bottom|left|right, scale 80-160, background solid|translucent|transparent, screens all|NAME...' ;;
     'Usage: fili-internal-panel [apply|watch]') _t_fmt='Usage: fili-internal-panel [apply|watch]' ;;
     'Usage: fili-login add NAME COMMAND') _t_fmt='Usage: fili-login add NAME COMMAND' ;;
     'Usage: fili-login edit ID NAME COMMAND') _t_fmt='Usage: fili-login edit ID NAME COMMAND' ;;

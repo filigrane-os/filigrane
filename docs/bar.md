@@ -94,7 +94,10 @@ edge = "bottom"    # "bottom" (default) or "top"; if the fili-bar is on that edg
 screens = "all"    # "all" or a list of output names, like [bar] screens
 autohide = false   # true: hidden until the pointer touches its edge; it then takes no room (windows use the whole screen)
 background = "solid"  # "solid" (default) | "translucent" | "transparent"
+hints = true       # false: no keyboard shortcuts in the room the windows leave
 ```
+
+**Shortcut hints.** (switch in Settings > Quai; another set every five minutes, a different one on each screen) At the right end of a horizontal Quai, the most useful shortcuts show in the room the windows leave, as many as fit whole. The windows come first: nothing shows while a title is shortened, icons are merged or a workspace is folded.
 
 **Workspaces and titles.** The number of each workspace stands just before its windows (`1 | window | window | 2 | window`), empty workspaces included (on a single screen only the workspaces in use: with numbered workspaces, an empty one that is not shown is removed, and the pinned ones come back when a second screen is plugged in; empty workspaces cannot be reached either: the up/down keys and the wheel skip them (`fili-workspace`), and closing the last window of one, or a touchpad swipe onto one, goes to the nearest one in use); it shows while Mod is held or on hover (a left or right Quai behaves the same). The number and the windows of the active workspace sit on a faint lighter ground. The last workspace takes all the room left on the Quai (its ground runs to the end; a click or the wheel there acts on it). The workspaces of the screen come in alphanumeric order of their names (`2` before `10`), the unnamed ones last, so a workspace keeps its place whatever niri's order. The titles of the windows share the room: they shrink down to 120 px, then the windows of one application merge into one icon (so a bar that fills up gathers its windows first), the remaining titles shrink down to 64 px, then only the focused one keeps its title, then the other workspaces fold.
 
