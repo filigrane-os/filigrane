@@ -37,7 +37,7 @@ Already in Filigrane before: captive Wi-Fi portal, battery health and cycles, di
 - libmpv is already there. First check whether subtitles and audio tracks by language are already handled.
 - Preview images must not slow playback; generate them on demand.
 
-### 4. Video hover scrubbing in Casier's icon view (`filigrane-os/fili-file`)
+### 4. Video hover scrubbing in Casier's icon view (`filigrane-os/fili-file`) (done, 1.35.0)
 
 - The video under the pointer steps through frames taken over its whole length. Thumbnails cached, generated only on
   hover.
