@@ -116,6 +116,7 @@ app_suite() { # app_suite APP NAME TARGET: its own suite, when its pin changed
         && echo "ok - $2 passes its own suite (make $3)" || { echo "not ok - $2: cd $src && make $3"; exit 1; }
 }
 # The kit itself follows the shell: its default theme and its kinetic scroll
+if want "^dotfiles/config/quickshell/|^tests/fili-shell/check-decor-still"; then "$ROOT/tests/fili-shell/check-decor-still.sh" || exit 1; fi
 if want "$SHELL_RE|^libs/fili-ui/upstream"; then python3 -I "$ROOT/tests/fili-shell/check-app-shell-parity.py" "$(app_src fili-ui)" "fili-ui (kit)" || exit 1; fi
 if want "$SHELL_RE|^apps/fili-file/upstream|^libs/fili-ui/upstream"; then app_parity fili-file Casier; fi
 if want "$SHELL_RE|^apps/fili-recorder/upstream|^apps/fili-file/upstream"; then app_parity fili-recorder Cassette; app_anatomy fili-recorder; fi

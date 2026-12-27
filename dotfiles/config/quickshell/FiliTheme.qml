@@ -93,6 +93,7 @@ Singleton {
     }
     property int baseIndex: 0
     onBaseIdChanged: baseIndex = 0
+    // With `folder`, where the file is: both change at once, else the images of a theme are asked in the folder of another
     property var baseParsed: ({})
     // False when [theme] base names a theme that cannot be found (Settings says so; the defaults are used)
     property bool baseFound: true
@@ -102,7 +103,9 @@ Singleton {
         printErrors: false
         onFileChanged: reload()
         onLoaded: {
-            theme.baseParsed = theme.parseToml(text());
+            theme.baseParsed = Object.assign(theme.parseToml(text()), {
+                folder: String(path).replace(/[^/]*$/, "")
+            });
             theme.baseFound = true;
         }
         // A path set from inside this handler is never loaded (FileView stays silent): step to the next one later
@@ -122,6 +125,21 @@ Singleton {
     readonly property var baseModes: {
         const m = baseParsed.meta?.modes;
         return Array.isArray(m) && m.length ? m : ["dark", "light"];
+    }
+    // Ornaments of the theme in use ([decor], [decor.dark], [decor.light]; same rules as fili_ui::theme): slot -> address of an
+    // image of the theme's folder, or a number. Empty for most themes
+    readonly property var decorFiles: ["card_top", "card_corner", "bar", "taskbar"]
+    readonly property var decor: {
+        const mode = light ? "light" : "dark", out = {};
+        if (baseModes.indexOf(mode) < 0)
+            return out;
+        const all = Object.assign({}, baseParsed["decor"], baseParsed["decor." + mode]);
+        for (const k of decorFiles)
+            if (typeof all[k] === "string" && /^[^/].*\.(svg|png)$/.test(all[k]) && all[k].indexOf("..") < 0)
+                out[k] = "file://" + encodeURI((baseParsed.folder || "") + all[k]).replace(/#/g, "%23").replace(/\?/g, "%3F");
+        if (/^\d+$/.test(all.card_top_slice) && Number(all.card_top_slice) <= 64)
+            out.card_top_slice = Number(all.card_top_slice);
+        return out;
     }
     // Keys a named theme may set (fili_ui::theme::is_look): colours, fonts, type sizes, weight, radii, border width
     readonly property var lookKeys: ["background", "background_deep", "surface", "surface_hover", "surface_active", "border", "muted", "text_secondary", "text", "warning", "danger", "success", "accent", "accent_bright", "font", "mono", "size", "size_list", "size_small", "size_label", "size_title", "weight_accent", "radius_mark", "radius_control", "radius_window", "border_width"]

@@ -40,6 +40,7 @@ Teintes dérivées, mode clair, tokens sémantiques et palette du terminal : ski
 - Logo : `brand/` lié dans `~/.local/share/filigrane` (bouton menu de la barre : `filigrane-sombre.svg`).
 - Fond d'écran `filigrane.png` (défaut après installation) et images Plymouth : générés par `scripts/brand-assets.sh` (relancer si `brand/` change).
 - Autres fonds livrés (`dotfiles/home/.local/share/wallpapers/voile-*.jpg`, 2560×1600) : photos de brume en couches, tons nuit/voile/brume, toutes CC0 (Unsplash via Wikimedia Commons) : `voile-brume-bleue` (Blue haze over wooded slopes), `voile-crepuscule` (Blue dusk in the mountains), `voile-foret-brouillard` (Dense fog in the woods), `voile-mer-de-nuages` (Sea of clouds), `voile-montagne-brumeuse` (Misty Mountains zR40wedS1aQ). Tout nouveau fond : licence libre vérifiée (CC0 ou domaine public), source notée ici.
+- Wallpaper of the `noel` theme (`themes/noel/wallpaper.jpg`): photo by Rodion Kutsaiev, Unsplash License (unsplash.com/photos/ySNkCkdKyTY). Its ornaments (`decor/`) are drawn by `scripts/noel-decor.py`.
 - Démarrage : thème Plymouth `system/plymouth/filigrane/` (logo empilé, étiquette « PHRASE DE PASSE », points), installé par `sudo system/plymouth/install.sh` (régénère l'initramfs).
 
 ## Typographie

@@ -1,0 +1,122 @@
+# Noël: a Christmas card. Fir green and candy red on Christmas Eve, snow and wrapping paper on Christmas morning. It
+# pushes every key a theme may set: font, type sizes, radii, hues, roles, accents, terminal, window borders, wallpapers
+# Format: docs/themes.md. Every key left out keeps the value of the reference theme.
+[meta]
+name = "Noël"
+description = "Fir, candy cane and fairy lights; snow in the morning"
+author = "Filigrane"
+modes = ["dark", "light"]
+accent = "sucre"
+
+# Bookman, the letter of old greeting cards (gsfonts); wider than Jost, so one size smaller
+[theme]
+font = "URW Bookman"
+size = 13
+size_list = 12
+size_small = 11
+size_label = 10
+size_title = 18
+weight_accent = 600
+radius_mark = 5
+radius_control = 10
+radius_window = 16
+
+[theme.dark]
+background = "#0c2a20"
+background_deep = "#071c16"
+surface = "#143a2c"
+surface_hover = "#1b4837"
+surface_active = "#7a1f2b"
+border = "#2f6b50"
+muted = "#7fa893"
+text_secondary = "#b9d6c4"
+text = "#fff6e6"
+warning = "#ffd15c"
+danger = "#ff9ac0"
+success = "#6fe3a0"
+secondary = "#ffd15c"
+info = "#8fdcff"
+red = "#ff6f68"
+orange = "#ffa35c"
+yellow = "#ffd15c"
+green = "#6fe3a0"
+cyan = "#7fe6e0"
+blue = "#8fc8ff"
+magenta = "#ff9ac0"
+
+[theme.light]
+background = "#fff7f3"
+background_deep = "#ffeae4"
+surface = "#ffded6"
+surface_hover = "#ffcfc6"
+surface_active = "#bfe3cd"
+border = "#eeb0a6"
+muted = "#8a625c"
+text_secondary = "#6d4640"
+text = "#12382a"
+warning = "#8a5200"
+danger = "#a3195f"
+success = "#17694a"
+secondary = "#17694a"
+info = "#1f5f8f"
+red = "#b8142c"
+orange = "#a34a00"
+yellow = "#7d5a00"
+green = "#17694a"
+cyan = "#0f6670"
+blue = "#1f5f8f"
+magenta = "#a3195f"
+
+# [dark, dark bright, light, light bright]
+[theme.accents]
+sucre = ["#ff6f68", "#ff948c", "#b8142c", "#920d20"]
+guirlande = ["#ffd15c", "#ffe08f", "#7d5a00", "#624600"]
+sapin = ["#6fe3a0", "#9aefbe", "#17694a", "#0f5038"]
+givre = ["#8fdcff", "#b8eaff", "#1f5f8f", "#164a70"]
+papillote = ["#ff9ac0", "#ffbad4", "#a3195f", "#83124b"]
+
+[terminal.dark]
+palette = ["#1b4837", "#ff6f68", "#6fe3a0", "#ffd15c", "#8fc8ff", "#ff9ac0", "#7fe6e0", "#d8e8dc", "#7fa893", "#ff948c", "#9aefbe", "#ffe08f", "#b8dcff", "#ffbad4", "#a8f0ec", "#fff6e6"]
+foreground = "#fff6e6"
+background = "#071c16"
+selection_foreground = "#fff6e6"
+selection_background = "#7a1f2b"
+
+[terminal.light]
+palette = ["#12382a", "#b8142c", "#17694a", "#7d5a00", "#1f5f8f", "#a3195f", "#0f6670", "#9c7a72", "#6d4640", "#d02a42", "#23805c", "#946c00", "#2f74a8", "#bd2f76", "#1c7c87", "#3a1f1c"]
+foreground = "#12382a"
+background = "#fff7f3"
+selection_foreground = "#12382a"
+selection_background = "#bfe3cd"
+
+# A ribbon around the window, and room to see the village
+[niri]
+gaps = 18
+focus_ring_width = 4
+border_width = 7
+corner_radius = 26
+
+# Photo by Rodion Kutsaiev (unsplash.com/photos/ySNkCkdKyTY, Unsplash License)
+[wallpaper]
+dark = "wallpaper.jpg"
+light = "wallpaper.jpg"
+
+# Ornaments (docs/themes.md): drawn by scripts/noel-decor.py
+[decor]
+window_top = "decor/window-top@2x.png"
+window_top_inset = 46
+window_top_slice = 56
+window_figures = "decor/window-figures@2x.png"
+window_frame = "decor/window-frame.svg"
+window_frame_inactive = "decor/window-frame-inactive.svg"
+window_frame_slice = 28
+window_frame_width = 8
+sidebar = "decor/sidebar@2x.png"
+card_top = "decor/card-top@2x.png"
+card_top_slice = 28
+card_corner = "decor/hat.svg"
+button = "decor/button@2x.png"
+button_slice = 12
+empty = "decor/empty.svg"
+bar = "decor/bar@2x.png"
+taskbar = "decor/taskbar@2x.png"

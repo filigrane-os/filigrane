@@ -290,6 +290,10 @@ if [ "$mode" = light ]; then shadow="$(v text)33" backdrop=$(v surface_hover); e
     printf '        active-color "%s"\n        inactive-color "%s"\n        urgent-color "%s"\n    }\n' "$tone" "$border" "$danger"
     printf '    shadow {\n        color "%s"\n    }\n}\n' "$shadow"
     printf 'overview {\n    backdrop-color "%s"\n}\n' "$backdrop"
+    [ -n "${niri_corner_radius:-}" ] && printf 'window-rule {\n    geometry-corner-radius %s\n}\n' "$niri_corner_radius"
+    # A theme that frames the windows ([decor] window_frame): those of the kit draw it themselves, on a transparent window
+    [ "${window_frame:-0}" = 1 ] && printf 'window-rule {\n    match app-id="^fili-"\n    geometry-corner-radius 0\n    clip-to-geometry false\n    border { off; }\n    focus-ring { off; }\n    shadow { off; }\n}\n'
+    true
 } > "$cfg/niri/theme.kdl"
 
 # Font: [theme] font of the merged theme (default Jost, like FiliTheme.qml); an invalid name falls back to Jost

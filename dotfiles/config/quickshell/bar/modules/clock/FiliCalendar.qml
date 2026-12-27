@@ -170,6 +170,7 @@ PopupWindow {
         border.color: FiliTheme.border
         border.width: FiliTheme.borderWidth
         radius: FiliTheme.radiusWindow
+        FiliCardDecor { hanging: false }
         HoverHandler { id: hover }
         // The software renderer draws a rounded rectangle's corners apart from its straight part: at a fractional scale
         // (1.75: radius 17.5 px) a one-pixel slit stays between them, through which the screen shows. The cross

@@ -15,6 +15,11 @@ ShellRoot {
         model: BarLayout.barScreens
         FiliBar {}
     }
+    // Ornaments of the theme in use, on every screen (bar/FiliDecor.qml, [decor] of the theme)
+    Variants {
+        model: Quickshell.screens
+        FiliDecor {}
+    }
     // Taskbar (Quai): one per screen, every window by workspace (bar/FiliTaskbar.qml, settings [taskbar] of fili-bar.toml)
     Variants {
         model: TaskbarLayout.screens
