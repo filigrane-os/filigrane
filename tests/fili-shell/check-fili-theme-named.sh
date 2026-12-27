@@ -75,6 +75,9 @@ ft use nope 2>/dev/null; [ $? = 2 ] || fail "an unknown theme is not refused"
 # A theme that frames the windows ([decor]): niri leaves theirs to the applications, and takes it back afterwards
 ft use noel >/dev/null || fail "use noel failed"
 grep -q 'match app-id="^fili-"' "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "niri still frames the windows of a theme with [decor] window_frame"
+for m in 'match app-id="^bar-tui$"' 'exclude app-id="^fili-(ai|photocraft|video)$"'; do
+    grep -qF "$m" "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "the rule of the framed windows misses $m"
+done
 grep -q 'geometry-corner-radius 26' "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "[niri] corner_radius is not applied"
 ft use graphite >/dev/null
 grep -q 'window-rule' "$XDG_CONFIG_HOME/niri/theme.kdl" && fail "the window rules of a theme stay after it"

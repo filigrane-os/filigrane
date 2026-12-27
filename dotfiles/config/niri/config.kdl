@@ -480,7 +480,7 @@ window-rule {
 
 // Quick look of fili-file (~/.local/bin/quicklook, Space key): floating window
 window-rule {
-    match app-id=r#"^quicklook$"#
+    match app-id=r#"^(fili-)?quicklook$"#
     open-floating true
     default-column-width { fixed 1100; }
     default-window-height { fixed 750; }

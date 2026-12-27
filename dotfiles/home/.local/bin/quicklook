@@ -1,5 +1,6 @@
 #!/bin/sh
-# QuickLook-style quick preview (fili-file: Space). Floating window app-id "quicklook" (niri rule).
+# QuickLook-style quick preview (fili-file: Space). Floating window app-id "quicklook", or "fili-quicklook" for the ones in a
+# terminal, which draws the window frame of the theme itself (niri rules).
 # Image -> imv, video/audio -> mpv, PDF -> first 10 pages as an image, CSV/TSV -> pspg,
 # text -> bat, folder -> eza.
 # Space, Escape or q closes. Running again on the same file closes the open preview.
@@ -12,7 +13,7 @@ if [ -r "$FILI_LIB/i18n.sh" ]; then . "$FILI_LIB/i18n.sh"; else t() { _t=$1; shi
 last="${XDG_RUNTIME_DIR:-/tmp}/quicklook-last"
 
 # Toggle: an already open preview is closed; if it was the same file, stop there
-open=$(niri msg --json windows | jq -r '.[] | select(.app_id == "quicklook") | .id')
+open=$(niri msg --json windows | jq -r '.[] | select(.app_id == "quicklook" or .app_id == "fili-quicklook") | .id')
 if [ -n "$open" ]; then
     for id in $open; do niri msg action close-window --id "$id"; done
     [ "$(cat "$last" 2>/dev/null)" = "$1" ] && { rm -f "$last"; exit 0; }
@@ -26,7 +27,7 @@ title="$(t 'Preview: %s' "$(basename "$f")")"
 
 page() { # page COMMAND... : output in less (Space or q closes)
     "$@" > "$tmp/out" 2>&1
-    fili-terminal --app-id=quicklook --title="$title" less -R --lesskey-content='\40 quit' "$tmp/out"
+    fili-terminal --app-id=fili-quicklook --title="$title" less -R --lesskey-content='\40 quit' "$tmp/out"
 }
 images() { imv -i quicklook -w "$title" -c 'bind <space> quit' -c 'bind <Escape> quit' "$@"; }
 
@@ -40,7 +41,7 @@ fi
 case "$f" in
     *.[cC][sS][vV]|*.[tT][sS][vV])
         fmt=--csv; case "$f" in *.[tT][sS][vV]) fmt=--tsv ;; esac
-        fili-terminal --app-id=quicklook --title="$title" pspg "$fmt" --on-sigint-exit "$f"
+        fili-terminal --app-id=fili-quicklook --title="$title" pspg "$fmt" --on-sigint-exit "$f"
         exit 0 ;;
 esac
 
