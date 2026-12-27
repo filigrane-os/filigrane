@@ -128,7 +128,7 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 
 | App | Measured at | Window RSS | PSS | Private | CPU idle | Conditions |
 |---|---|---|---|---|---|---|
-| Casier | 1.32.2 | ~91 MB | 47 MB | 43 MB | none measurable | offscreen, empty home folder; optional resident mode |
+| Casier | 1.35.0 | ~97 MB | 59 MB | 50 MB | none measurable | offscreen, empty home folder; optional resident mode |
 | Agenda | 0.7.1 | ~100 MB | 71 MB | 64 MB | < 0.1 % | offscreen, empty profile; the bar runs `fili-cal tick` once a minute |
 | Carnet | 0.12.0 | ~187 MB | 86 MB | 68 MB | none measurable | real window on the desktop (RSS includes the GPU and Wayland buffers: not comparable with the offscreen rows; 0.11.0 offscreen: ~106 MB, PSS 75 MB), one text note, one pane; media playback not measured |
 | Épreuve | 1.9.2 | ~92 MB | 43 MB | 35 MB | none | offscreen, no document |
