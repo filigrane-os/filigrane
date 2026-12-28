@@ -170,6 +170,7 @@ Singleton {
                 color: FiliTheme.nuit
                 border { color: FiliTheme.border; width: FiliTheme.borderWidth }
                 radius: FiliTheme.radiusWindow
+                FiliCardDecor {}
                 ColumnLayout {
                     id: content
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: FiliTheme.space6 }
