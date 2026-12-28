@@ -39,7 +39,7 @@ ShellRoot {
         FiliArrange.open;
         FiliOsd.open;
         FiliShell.fifo;
-        FiliHotkeys.startup();
+        FiliGuide.startup();
     }
 
     Connections {
@@ -51,6 +51,8 @@ ShellRoot {
                 AppMenu.summon(action);
             else if (target === "hotkeys")
                 FiliHotkeys.toggle();
+            else if (target === "welcome" || target === "tips")
+                FiliGuide.show(target);
             else if (target === "about")
                 FiliAbout.toggle();
             else if (target === "settings")

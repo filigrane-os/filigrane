@@ -905,7 +905,24 @@ ShellRoot {
                 FiliTheme.ran = [];
                 t.find(tr, "task-w2").hover.press(Qt.MiddleButton);
                 ok(FiliTheme.ran[0] === "niri msg action close-window --id 2", "taskbar: middle click -> close the window", JSON.stringify(FiliTheme.ran));
+                const hints = t.find(tr, "taskbar-hints");
+                hints.span = 3000;
+                ok(hints.wanted && hints.x + hints.width === 3000 - FiliTheme.space3, "taskbar: shortcuts at the right end, in the room the windows leave", JSON.stringify([hints.room, hints.used]));
+                const first = hints.list[0].key;
+                hints.place = 1;
+                ok(hints.list[0].key !== first, "taskbar: two screens show different shortcuts");
+                hints.place = 0;
+                TaskbarLayout.hintTurn++;
+                ok(hints.list[0].key !== first && hints.used > 0, "taskbar: the next turn shows other shortcuts", JSON.stringify([hints.list[0], hints.used]));
+                TaskbarLayout.hintTurn = 0;
+                hints.span = 40;
+                ok(!hints.wanted, "taskbar: no room -> no shortcuts");
+                hints.span = 3000;
+                tb.titleCap = tb.titleMax - 1;
+                ok(!hints.wanted, "taskbar: a shortened title -> no shortcuts, the windows come first");
+                tb.titleCap = tb.titleMax;
                 tb.level = 1;
+                ok(!hints.wanted, "taskbar: merged icons -> no shortcuts");
                 const merged = t.find(tr, "task-a71/foot");
                 ok(merged !== null && t.find(tr, "task-w1") === null && t.find(tr, "task-a71/firefox") !== null, "taskbar: level 1 -> one icon for the windows of an application, the lone ones keep theirs");
                 FiliTheme.ran = [];
@@ -2130,6 +2147,22 @@ ShellRoot {
             },
             wait(() => {}, () => t.find(t.bar.contentItem, "hello") === null, 5000),
             () => ok(BarLayout.right.indexOf("hello") < 0, "fili-bar: script plugin removed"),
+            // fili-guide: tour and tips, pages, "Don't show again"
+            () => {
+                FiliGuide.show("welcome");
+                ok(FiliGuide.open && FiliGuide.never && FiliGuide.page === 0 && FiliGuide.pages === FiliGuide.slides.length, "fili-guide: tour, box ticked");
+                FiliGuide.step(-1);
+                FiliGuide.next();
+                ok(FiliGuide.page === 1, "fili-guide: previous stops at the first page, next goes on", String(FiliGuide.page));
+                FiliTheme.ran = [];
+                FiliGuide.close();
+                ok(!FiliGuide.open && FiliTheme.ran[0]?.endsWith("/filigrane/welcome-off") && FiliTheme.ran[0].indexOf("mkdir") > 0, "fili-guide: closing the ticked tour writes welcome-off", JSON.stringify(FiliTheme.ran));
+                FiliGuide.show("tips", FiliGuide.tips.length);
+                FiliGuide.page = FiliGuide.pages - 1;
+                FiliTheme.ran = [];
+                FiliGuide.next();
+                ok(!FiliGuide.open && FiliTheme.ran[0]?.startsWith("rm -f ") && FiliTheme.ran[0].endsWith("/filigrane/tips-off"), "fili-guide: Close on the last tips, box clear -> they come back", JSON.stringify(FiliTheme.ran));
+            },
         ];
         tick.start();
     }

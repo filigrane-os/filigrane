@@ -41,6 +41,7 @@
 # The taskbar: every window of a screen, grouped by workspace (docs/bar.md, "The taskbar").
 # [taskbar]
 # enabled = true      # false: no taskbar
+# hints = true        # false: no keyboard shortcuts in the room the windows leave
 # edge = "bottom"     # "bottom" or "top" (the edge of the fili-bar is never shared: the taskbar takes the other one)
 # screens = "all"     # "all", or a list of output names
 # autohide = false    # true: hidden until the pointer touches its edge, takes no room

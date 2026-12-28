@@ -70,6 +70,19 @@ on = "true"
 off = "false"
 
 [[row]]
+id = "hints"
+kind = "switch"
+when = "enabled"
+label = "Show keyboard shortcuts"
+label_fr = "Afficher les raccourcis clavier"
+note = "In the room the windows leave. Others show every five minutes, different on each screen."
+note_fr = "Dans la place que laissent les fenêtres. D'autres apparaissent toutes les cinq minutes, différents sur chaque écran."
+get = "fili-bar taskbar hints"
+set = "fili-bar taskbar hints %v"
+on = "true"
+off = "false"
+
+[[row]]
 id = "background"
 kind = "select"
 when = "enabled"
