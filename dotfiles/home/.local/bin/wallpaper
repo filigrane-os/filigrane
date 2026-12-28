@@ -24,4 +24,5 @@ case "$img" in "$dir/filigrane.png" | "$dir/filigrane-clair.png" | */filigrane/t
 mkdir -p "$(dirname "$state")"
 printf '%s\n' "$img" > "$state"
 pkill -x swaybg 2>/dev/null
-exec swaybg -c "$bg" -i "$img" -m fill
+# Outputs closed: a caller reading them to their end (Réglages) would wait as long as the wallpaper shows
+exec swaybg -c "$bg" -i "$img" -m fill >/dev/null 2>&1
