@@ -2,7 +2,7 @@
 # Support for Intel Macs with a T2 chip (MacBook Pro/Air 2018-2020, Mac mini 2018, iMac 2020, iMac Pro, Mac Pro 2019).
 # Approach inspired by Omarchy (install/hardware/apple/fix-t2.sh), adapted to Void:
 # xbps + DKMS (no linux-t2 kernel), dracut, GRUB or Limine (/etc/kernel/cmdline), runit.
-# ./setup.sh [--check] [--only dkms|touchbar|smc|trackpad|keys|boot|audio|fan|power|sleeplog|net|tools|clock]
+# ./setup.sh [--check] [--only dkms|touchbar|smc|trackpad|bluetooth|keys|boot|audio|fan|power|sleeplog|net|tools|clock]
 # --check: prints whether a T2 chip is detected (code 0 = yes) then exits.
 # Called automatically by bootstrap.sh when the machine is mac-t2 (detected, or forced with --machine).
 set -euo pipefail
@@ -20,6 +20,8 @@ APPLETB_VER="5"
 APPLESMC_VER="1"
 # Trackpad multitouch (hid-apple + hid-magicmouse T2), voir trackpad/: sans lui, trackpad = simple souris
 TRACKPAD_VER="2"
+# bluetooth.ko with the Broadcom LE advertising fix, see bluetooth/: without it the MX Master never reconnects
+BLUETOOTH_VER="1"
 # Fn and left Ctrl swapped on the internal keyboard only (product 0x027e = 638; patch 9002 of trackpad/):
 # an external Apple keyboard keeps its own Fn and Ctrl
 HID_APPLE_OPTS="swap_fn_leftctrl=1 swap_fn_leftctrl_product=638"
@@ -293,6 +295,33 @@ EOF
     chmod 755 /etc/zzz.d/resume/20-t2-trackpad
 }
 
+setup_bluetooth() {
+    log "Bluetooth LE reconnection via DKMS (t2-bluetooth $BLUETOOTH_VER)"
+    local src="/usr/src/t2-bluetooth-$BLUETOOTH_VER" k newest img
+    rm -rf "$src"
+    cp -a "$HERE/bluetooth" "$src"
+    dkms status -m t2-bluetooth -v "$BLUETOOTH_VER" 2>/dev/null | grep -E 'added|built|installed' >/dev/null \
+        || dkms add -m t2-bluetooth -v "$BLUETOOTH_VER"
+    # The running and the newest kernels only: the older ones keep their own module, as a way back
+    # from the boot menu. AUTOINSTALL covers the next kernels.
+    newest="$(installed_kernels | sort -V | tail -n 1)"
+    for k in $(printf '%s\n' "$(uname -r)" "$newest" | sort -u); do
+        [ -e "/lib/modules/$k/build" ] || continue
+        if dkms status -m t2-bluetooth -v "$BLUETOOTH_VER" -k "$k" 2>/dev/null | grep -E 'installed' >/dev/null; then
+            echo "t2-bluetooth already installed for $k"
+            continue
+        fi
+        dkms install -m t2-bluetooth -v "$BLUETOOTH_VER" -k "$k" \
+            || { warn "t2-bluetooth not built for $k: the module of the kernel stays (no LE reconnection)"; continue; }
+        img="/boot/initramfs-$k.img"
+        if command -v lsinitrd >/dev/null && lsinitrd "$img" 2>/dev/null | grep '/bluetooth\.ko' >/dev/null; then
+            dracut --force --kver "$k"
+            if [ -x /usr/local/sbin/limine-void ]; then /usr/local/sbin/limine-void sync || warn "limine-void sync failed"; fi
+        fi
+        echo "t2-bluetooth installed for $k: reboot to use it"
+    done
+}
+
 setup_keys() {
     log "macOS-style Command key (keyd)"
     # The Touch Bar driver (appletb >= 2) listens to the virtual keyboard of keyd: Fn and wake-up stay active
@@ -549,6 +578,7 @@ want dkms && setup_dkms
 want touchbar && setup_touchbar
 want smc && setup_smc
 want trackpad && setup_trackpad
+want bluetooth && setup_bluetooth
 want keys && setup_keys
 want audio && setup_audio
 want boot && setup_boot
