@@ -57,15 +57,20 @@ Singleton {
             setQuietFullscreen(onOff);
         else if (key === "sound" || key === "plug")
             FiliSound.set(key === "sound" ? "notify" : "plug", onOff);
-        else if (key === "default-sound" && plain && value !== "none")
+        else if (key === "default-sound" && plain && value !== "none") {
             FiliSound.setDefault(value);
+            // A sound chosen is heard, whether alerts are on or not
+            FiliSound.play(value);
+        }
         else if (key === "app-enabled") {
             if (FiliSound.locked(target))
                 return "error: " + target + " always notifies";
             FiliSound.setApp(target, "enabled", onOff);
-        } else if (key === "app-sound" && plain)
+        } else if (key === "app-sound" && plain) {
             FiliSound.setApp(target, "sound", value === "default" ? "" : value);
-        else
+            if (value !== "none")
+                FiliSound.play(value === "default" ? FiliSound.defaultSound : value);
+        } else
             return "error: unknown setting or bad value: " + words.join(" ");
         return "ok";
     }
