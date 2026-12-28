@@ -17,6 +17,10 @@ With the patch, the pipe of a display turned off is lent to the display that nee
 Besides the CRTC fix, the fork carries a feature patch that stays: dragging the gap between two tiled windows resizes
 them (double-arrow cursor and a discreet accent line in the gap), see `FILIGRANE.md` in the fork.
 
+It also stops a memory leak while the monitors are off ([niri-wm/niri#3295](https://github.com/niri-wm/niri/issues/3295),
+fixed another way upstream after v26.04). With the next niri release, measure without that commit and drop it if the
+memory stays flat.
+
 Installation: `packages/desktop.txt` keeps Void's `niri` (the fallback on other architectures, or when the repository
 cannot be reached); once the distribution's repository is set, `bootstrap.sh` installs `fili-niri`, whose `replaces`
 removes `niri` (its `provides` satisfies `fili-desktop`).
