@@ -99,6 +99,8 @@ fn sh(args: &[String]) -> String {
         }
         put(&format!("{m}_wallpaper"), &l.wallpaper(m).map(|p| p.display().to_string()).unwrap_or_default());
     }
+    // The windows of the kit draw their own frame: niri then draws none around them
+    put("window_frame", if l.decor(&mode).contains_key("window_frame") { "1" } else { "0" });
     for (k, v) in l.niri() {
         put(&format!("niri_{k}"), &v.to_string());
     }

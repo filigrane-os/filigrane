@@ -87,6 +87,7 @@ Singleton {
             border.color: FiliTheme.border
             border.width: FiliTheme.borderWidth
             radius: FiliTheme.radiusWindow
+            FiliCardDecor { hanging: false }
 
             ColumnLayout {
                 id: body

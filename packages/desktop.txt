@@ -23,6 +23,7 @@ mesa-dri
 dejavu-fonts-ttf
 noto-fonts-ttf
 liberation-fonts-ttf  # same metrics as Arial, Times and Courier (office documents)
+gsfonts  # URW Bookman, the font of the noel theme
 font-awesome6
 # All-in-one menu (dotfiles/home/.local/bin/menu)
 cliphist

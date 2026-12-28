@@ -340,6 +340,7 @@ Singleton {
                 border.color: FiliTheme.border
                 border.width: FiliTheme.borderWidth
                 radius: FiliTheme.radiusWindow
+                FiliCardDecor {}
                 Loader {
                     id: loader
                     objectName: "panel-view"

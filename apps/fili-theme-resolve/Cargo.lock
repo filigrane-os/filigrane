@@ -11,5 +11,14 @@ dependencies = [
 
 [[package]]
 name = "fili-ui"
-version = "0.20.0"
-source = "git+https://github.com/filigrane-os/fili-ui?tag=v0.20.0#6e305e97b1dde3c1123f38d3f6e9d71aa0855f5c"
+version = "0.43.0"
+source = "git+https://github.com/filigrane-os/fili-ui?tag=v0.43.0#ae78e345a2ce51b2c6c05d84e40650e10d66a8cd"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "libc"
+version = "0.2.192"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"

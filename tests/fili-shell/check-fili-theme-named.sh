@@ -57,7 +57,7 @@ ft apply >/dev/null
 [ "$(ft accent)" = default ] || fail "an accent of another theme is kept"
 
 # The terminal of each theme uses its hues
-for f in "$ROOT"/themes/*.toml; do
+for f in "$ROOT"/themes/*.toml "$ROOT"/themes/*/theme.toml; do
     python3 -I - "$f" <<'PY' || fail "$f: the terminal palette does not use the hues of the theme"
 import sys, tomllib
 t = tomllib.load(open(sys.argv[1], "rb"))
@@ -71,6 +71,16 @@ ft use nope 2>/dev/null; [ $? = 2 ] || fail "an unknown theme is not refused"
 [ "$(ft current)" = graphite ] || fail "an unknown theme changed the theme"
 [ "$(ft next)" = luxe ] || fail "next does not step in id order"
 [ "$(ft prev)" = graphite ] || fail "prev does not step back"
+
+# A theme that frames the windows ([decor]): niri leaves theirs to the applications, and takes it back afterwards
+ft use noel >/dev/null || fail "use noel failed"
+grep -q 'match app-id="^fili-"' "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "niri still frames the windows of a theme with [decor] window_frame"
+for m in 'match app-id="^bar-tui$"' 'exclude app-id="^fili-(ai|photocraft|video)$"'; do
+    grep -qF "$m" "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "the rule of the framed windows misses $m"
+done
+grep -q 'geometry-corner-radius 26' "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "[niri] corner_radius is not applied"
+ft use graphite >/dev/null
+grep -q 'window-rule' "$XDG_CONFIG_HOME/niri/theme.kdl" && fail "the window rules of a theme stay after it"
 
 # A theme of the user: a copy to edit, found first, valid
 p=$(ft new mine --from graphite) || fail "new failed"

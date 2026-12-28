@@ -282,6 +282,7 @@ Singleton {
             color: FiliTheme.alpha(FiliTheme.nuit, 0.94)
             radius: FiliTheme.radiusWindow
             border { width: 1; color: FiliTheme.nuit4 }
+            FiliCardDecor {}
             MouseArea { anchors.fill: parent }
 
             ColumnLayout {
