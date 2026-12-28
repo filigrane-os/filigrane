@@ -149,7 +149,7 @@ Every key is optional; `themes/noel/` uses them all. A PNG named `NAME@2x.png` i
 | `taskbar` | landscape on the bottom edge, on the taskbar |
 
 The window around a frame is transparent, so its outline is the one of the drawing, and niri draws no border around it. A
-window opened before the theme was chosen keeps a plain margin until it is opened again.
+window that is already open follows a change of theme (kit 0.43.1).
 
 ## Validation
 
