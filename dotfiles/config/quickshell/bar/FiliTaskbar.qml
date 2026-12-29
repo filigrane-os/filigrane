@@ -517,8 +517,8 @@ PanelWindow {
                         color: FiliTheme.toned(FiliTheme.taskbarTone, "hover")
                     }
                 }
-                // Its number, before its windows, shown while Mod is held (or on hover): its place stays reserved so that the row
-                // does not move, and it leaves with Mod+Shift so that only one series of digits shows. Click goes there, wheel goes to the previous / next, right click opens the
+                // Its number, before its windows, always shown, except while Mod+Shift is held or a window number is typed, so that
+                // only one series of digits shows (its place stays reserved: the row does not move). Click goes there, wheel goes to the previous / next, right click opens the
                 // menu of the workspace
                 Item {
                     id: btn
@@ -537,7 +537,7 @@ PanelWindow {
                     Text {
                         id: btnText
                         objectName: "taskbar-ws-num"
-                        opacity: btnHover.containsMouse || (TaskbarHint.held === "mod" && !TaskbarHint.active) ? 1 : 0
+                        opacity: btnHover.containsMouse || (TaskbarHint.held !== "numbers" && !TaskbarHint.active) ? 1 : 0
                         anchors.centerIn: parent
                         width: win.vertical ? Math.min(implicitWidth, btn.width - 4) : implicitWidth
                         elide: Text.ElideRight

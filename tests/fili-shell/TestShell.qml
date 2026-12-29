@@ -854,7 +854,8 @@ ShellRoot {
                     ok(FiliPanel.loaded === null, "fili-panel " + v + ": view released on close");
                 }
             },
-            // The workspaces module is on by default: its numbers are always in sight
+            // The workspaces module is off by default (the taskbar shows the numbers): the tests of the module turn it on
+            () => { BarLayout.parsed = FiliTheme.parseToml('[modules.workspaces]\nenabled = true\n'); },
             wait(() => {}, () => BarLayout.left.indexOf("workspaces") >= 0, 5000),
             // fili-window: the "minimized" workspace comes last in the taskbar groups, flagged, even when its name sorts first
             () => {
@@ -1022,9 +1023,9 @@ ShellRoot {
                 ok(t.find(tr, "task-num-w13").visible && t.find(tr, "task-num-w15").visible, "taskbar: the hint mode shows the numbers");
                 TaskbarHint.cancel();
                 const wsNum = id => t.find(t.find(tr, "taskbar-group-" + id), "taskbar-ws-num").opacity;
-                ok(wsNum(71) === 0 && wsNum(72) === 0, "taskbar: no workspace number at rest");
+                ok(wsNum(71) === 1 && wsNum(72) === 1, "taskbar: the workspace numbers show at rest");
                 TaskbarHint.held = "mod";
-                ok(wsNum(71) === 1 && wsNum(72) === 1 && !t.find(tr, "task-num-w13").visible, "taskbar: holding Mod shows the workspace numbers, not the window ones");
+                ok(wsNum(71) === 1 && wsNum(72) === 1 && !t.find(tr, "task-num-w13").visible, "taskbar: holding Mod keeps the workspace numbers, without the window ones");
                 TaskbarHint.held = "numbers";
                 ok(wsNum(71) === 0 && t.find(tr, "task-num-w13").visible, "taskbar: holding Mod+Shift shows the window numbers alone");
                 TaskbarHint.held = "";
@@ -1145,7 +1146,7 @@ ShellRoot {
                 Niri.setWindows({ 1: { id: 1, pid: 0, app_id: "foot", title: "a", workspace_id: 71 } });
                 ok(t.find(t.taskbar.contentItem, "task-w1") !== null && t.find(t.taskbar.contentItem, "task-w1").height === FiliTheme.taskbarWidth && t.find(t.taskbar.contentItem, "task-w1").width === FiliTheme.taskbarWidth,
                     "quai: a column shows one square icon per window");
-                ok(!t.find(t.taskbar.contentItem, "task-num-w1").visible && t.find(t.find(t.taskbar.contentItem, "taskbar-ws-71"), "taskbar-ws-num").opacity === 0, "quai: no number at rest on a column either");
+                ok(!t.find(t.taskbar.contentItem, "task-num-w1").visible && t.find(t.find(t.taskbar.contentItem, "taskbar-ws-71"), "taskbar-ws-num").opacity === 1, "quai: the workspace number shows at rest on a column too");
                 // Right click on the Quai: the same panel as on the fili-bar (edge, background, hiding, screens), hanging from the Quai
                 FiliPanel.openBarMenu(t.taskbar, 5, 5, "taskbar");
                 ok(FiliPanel.view === "barmenu" && FiliPanel.hang === "left" && FiliPanel.hangEdge === "left" && t.find(FiliPanel.loaded, "quai-edge") !== null && t.find(FiliPanel.loaded, "quai-background") !== null
@@ -1991,9 +1992,9 @@ ShellRoot {
             () => {
                 const p = FiliTheme.parseToml('[modules]\nleft = ["logo",\n    "workspaces", # comment\n]\nright = ["power", "clock"]\n');
                 ok(JSON.stringify(p.modules.left) === '["logo","workspaces"]' && JSON.stringify(p.modules.right) === '["power","clock"]', "FiliTheme.parseToml: array over several lines", JSON.stringify(p));
-                ok(BarLayout.ready && BarLayout.left.join() === "logo,workspaces,appmenu" && BarLayout.right.indexOf("clock") > 0, "BarLayout: without a file, default modules (manifests)", BarLayout.left.join());
+                ok(BarLayout.ready && BarLayout.left.join() === "logo,appmenu" && BarLayout.right.indexOf("clock") > 0, "BarLayout: without a file, default modules (manifests)", BarLayout.left.join());
                 BarLayout.parsed = FiliTheme.parseToml('[modules.clock]\nside = "left"\norder = 5\n[modules.power]\nenabled = false\n');
-                ok(BarLayout.left.join() === "clock,logo,workspaces,appmenu", "BarLayout: [modules.<name>] changes side and order", BarLayout.left.join());
+                ok(BarLayout.left.join() === "clock,logo,appmenu", "BarLayout: [modules.<name>] changes side and order", BarLayout.left.join());
                 ok(BarLayout.right.indexOf("clock") < 0 && BarLayout.right.indexOf("power") < 0, "BarLayout: enabled = false removes the module", BarLayout.right.join());
                 BarLayout.parsed = ({});
                 BarLayout.parsed = FiliTheme.parseToml('[modules]\nright = ["my-thing", "..."]\n');
