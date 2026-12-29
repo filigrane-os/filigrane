@@ -6,6 +6,8 @@
 # - it runs at the highest best-effort I/O priority, and at nice -10 when RLIMIT_NICE allows it;
 # - one row per process owning windows (sorted), the fili-shell last; Enter asks, Escape leaves the confirmation,
 #   Enter twice kills the process (SIGKILL) and the window quits;
+# - an application that no longer responds (niri msg unresponsive-windows) comes first, marked and selected, unless the
+#   user already chose a row: the selection then stays on that application; a niri without the request changes nothing;
 # - a second press closes it;
 # - every string has its French translation.
 # niri msg windows, pgrep and kill are fakes (in PATH of the window only); the config is a copy with a probe that logs
@@ -71,6 +73,7 @@ open(p, "w").write(s)
 EOF
 cat > "$tmp/bin/niri" <<'EOF'
 #!/bin/sh
+[ "$*" = "msg --json unresponsive-windows" ] && { cat "$FAKE_HUNG" 2>/dev/null; exit; }
 [ "$*" = "msg --json windows" ] || exit 1
 echo '[{"id":1,"pid":300,"app_id":"zz.app","title":"z"},{"id":2,"pid":100,"app_id":"aa.app","title":"a1"},{"id":3,"pid":100,"app_id":"aa.app","title":"a2"},{"id":4,"pid":4242,"app_id":"org.quickshell","title":"Settings"}]'
 EOF
@@ -93,7 +96,7 @@ export WAYLAND_DISPLAY="$XDG_RUNTIME_DIR/$disp" NIRI_SOCKET="$XDG_RUNTIME_DIR/$s
 
 launch() {
     HOME="$H" XDG_RUNTIME_DIR="$H/run" XDG_STATE_HOME="$H/state" FILI_LANG=en PATH="$tmp/bin:$PATH" \
-        sh "$BIN/fili-force-quit"
+        FAKE_HUNG="$tmp/hung" sh "$BIN/fili-force-quit"
 }
 layer() { "$NIRI" msg --json layers | python3 -I -c 'import json,sys; print(" ".join(l["layer"] + "/" + l["keyboard_interactivity"] for l in json.load(sys.stdin) if l["namespace"] == "fili-force-quit"))'; }
 wait_layer() { # wait_layer WANT: until the layers of fili-force-quit read WANT (3 s)
@@ -127,8 +130,42 @@ echo "$probes" | grep -qx 'PROBE back true' && ok "Escape leaves the confirmatio
 [ "$(cat "$tmp/killed" 2>/dev/null)" = "-KILL 100" ] && ok "Enter twice kills the process (SIGKILL)" || ko "killed: $(cat "$tmp/killed" 2>/dev/null)"
 [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null && ok "the window quits after the kill" || ko "still running after the kill"
 
-# 2. A second press closes it
-sed -i 's/interval: 2500/interval: 600000/' "$H/.config/fili-force-quit/shell.qml"
+# 2. Applications that no longer respond. zz.app (300) hangs, then answers again; the probe logs [pid, detail, hung]
+# with the selected pid: untouched, then after the user chose aa.app (100)
+cp "$DIR/shell.qml" "$H/.config/fili-force-quit/shell.qml"
+python3 -I - "$H/.config/fili-force-quit/shell.qml" <<'EOF'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+probe = """    function rows(when) {
+        console.warn("PROBE", when, JSON.stringify(fq.apps.map(a => [a.pid, a.detail, a.hung])), fq.apps[fq.current].pid);
+    }
+    Timer { interval: 1200; running: true; onTriggered: root.rows("hung") }
+    Timer { interval: 1300; running: true; onTriggered: { fq.move(1); root.rows("chosen"); } }
+    Timer { interval: 3500; running: true; onTriggered: root.rows("back") }
+    Timer { interval: 4000; running: true; onTriggered: fq.close() }
+"""
+anchor = "    PanelWindow {\n"
+assert anchor in s
+open(p, "w").write(s.replace(anchor, probe + anchor, 1))
+EOF
+rm -rf "$H/run/quickshell"
+echo '[1]' > "$tmp/hung"
+launch
+sleep 2
+echo '[]' > "$tmp/hung"
+wait_layer "" || sleep 2
+log=$(ls -d "$H/run/quickshell/by-id/"*/log.qslog 2>/dev/null | head -1)
+probes=$(quickshell log "$log" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -o 'PROBE .*')
+hung='[[300,"not responding",true],[100,"2 windows",false],[4242,"restarts by itself",false]]'
+echo "$probes" | grep -qxF "PROBE hung $hung 300" && ok "an application that hangs comes first, marked and selected" || ko "hung: $probes"
+echo "$probes" | grep -qxF "PROBE chosen $hung 100" && ok "another row can be chosen" || ko "chosen: $probes"
+echo "$probes" | grep -qxF 'PROBE back [[100,"2 windows",false],[300,"",false],[4242,"restarts by itself",false]] 100' \
+    && ok "it answers again: mark gone, the choice stays on its application" || ko "back: $probes"
+rm -f "$tmp/hung"
+
+# 3. A second press closes it
+cp "$DIR/shell.qml" "$H/.config/fili-force-quit/shell.qml"
 launch
 wait_layer "Overlay/Exclusive" || ko "no window the second time"
 launch

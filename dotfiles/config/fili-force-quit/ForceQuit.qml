@@ -14,16 +14,24 @@ Singleton {
     property var windows: []
     property int shellPid: 0
     property int current: 0
+    // Application chosen by the user: the selection follows it when the list is sorted again (0 = none yet, first row)
+    property int chosenPid: 0
+    // Windows whose application left niri's ping unanswered (fili-niri only; empty with another niri)
+    property var hungWindows: []
     // The row waiting for the confirmation (null = list mode)
     property var confirming: null
     // Commands run (kill), for the tests
     property var ran: []
 
-    // One row per process owning windows, sorted by name, then the fili-shell
+    // One row per process owning windows, sorted by name, then the fili-shell; those that no longer respond come first
     readonly property var apps: {
         // Read again once the desktop entries are scanned (asynchronous): names and icons
         void DesktopEntries.applications.values.length;
         const byPid = {};
+        const hung = {};
+        for (const w of windows)
+            if (hungWindows.includes(w.id))
+                hung[w.pid] = true;
         for (const w of windows) {
             if (!w.pid || w.pid === shellPid)
                 continue;
@@ -36,16 +44,20 @@ Singleton {
                 pid: a.pid,
                 name: e?.name || a.appId || a.title || String(a.pid),
                 icon: e?.icon ? (e.icon.startsWith("/") ? "file://" + e.icon : Quickshell.iconPath(e.icon, true)) : "",
-                detail: a.windows > 1 ? tr("%1 windows", a.windows) : "",
+                detail: hung[a.pid] ? tr("not responding") : a.windows > 1 ? tr("%1 windows", a.windows) : "",
+                hung: hung[a.pid] === true,
                 shell: false
             };
         });
         list.sort((x, y) => x.name.localeCompare(y.name));
         if (shellPid > 0)
-            list.push({ pid: shellPid, name: tr("Filigrane shell"), icon: "", detail: tr("restarts by itself"), shell: true });
-        return list;
+            list.push({ pid: shellPid, name: tr("Filigrane shell"), icon: "", detail: hung[shellPid] ? tr("not responding") : tr("restarts by itself"), hung: hung[shellPid] === true, shell: true });
+        return list.filter(a => a.hung).concat(list.filter(a => !a.hung));
     }
-    onAppsChanged: current = Math.max(0, Math.min(current, apps.length - 1))
+    onAppsChanged: {
+        const i = chosenPid ? apps.findIndex(a => a.pid === chosenPid) : 0;
+        current = Math.max(0, i >= 0 ? i : Math.min(current, apps.length - 1));
+    }
 
     // Windows from niri (the compositor answers even when the fili-shell does not)
     Process {
@@ -61,6 +73,29 @@ Singleton {
             }
         }
     }
+    // Which applications no longer respond: niri pings them all and answers at once when they all do, else after 2 s.
+    // Asked again while the window is open; not with a niri that lacks the request (its answer is not a list)
+    Process {
+        id: ping
+        running: true
+        command: ["niri", "msg", "--json", "unresponsive-windows"]
+        stderr: StdioCollector {}
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const ids = JSON.parse(text);
+                    if (JSON.stringify(ids) !== JSON.stringify(fq.hungWindows))
+                        fq.hungWindows = ids;
+                    pingAgain.start();
+                } catch (e) {}
+            }
+        }
+    }
+    Timer {
+        id: pingAgain
+        interval: 1000
+        onTriggered: ping.running = true
+    }
     // The fili-shell: the Quickshell started with no argument (niri's loop); fili-lock and this one have -p
     Process {
         running: true
@@ -70,14 +105,18 @@ Singleton {
         }
     }
 
+    function select(i) {
+        current = i;
+        chosenPid = apps[i].pid;
+    }
     function move(d) {
         if (confirming === null && apps.length > 0)
-            current = (current + d + apps.length) % apps.length;
+            select((current + d + apps.length) % apps.length);
     }
     // First step: ask; second step (confirm()): kill
     function ask(i) {
         if (i >= 0 && i < apps.length) {
-            current = i;
+            select(i);
             confirming = apps[i];
         }
     }
