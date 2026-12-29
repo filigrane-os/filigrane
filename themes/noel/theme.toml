@@ -93,7 +93,6 @@ selection_background = "#bfe3cd"
 [niri]
 gaps = 18
 focus_ring_width = 4
-border_width = 7
 corner_radius = 26
 
 # Photo by Rodion Kutsaiev (unsplash.com/photos/ySNkCkdKyTY, Unsplash License)

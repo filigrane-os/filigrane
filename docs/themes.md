@@ -108,7 +108,7 @@ bleu = ["#8ab4f8", "#a8c7fa", "#2f5fb3", "#244c91"]
 palette = ["#2d3744", ...]  # selection_foreground, selection_background
 [terminal.light]
 
-[niri]                      # only these: gaps, focus_ring_width, border_width, corner_radius (px); colours come from the tokens
+[niri]                      # only these: gaps, focus_ring_width (outline of every window; border_width is accepted but unused), corner_radius (px)
 focus_ring_width = 3
 
 [wallpaper]                 # a file of the theme's folder for each mode

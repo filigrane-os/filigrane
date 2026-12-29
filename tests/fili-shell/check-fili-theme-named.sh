@@ -37,7 +37,7 @@ ft use graphite >/dev/null || fail "use graphite failed"
 grep -q '^base = "graphite"$' "$G" || fail "use does not write [theme] base"
 grep -q '^background = "#101010"$' "$G" || fail "use lost the user's tweak"
 [ "$(ft current)" = graphite ] || fail "current is not graphite"
-grep -q 'active-color "#8ab4f8"' "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "niri does not take the theme's default accent"
+grep -q 'active-color "#8ab4f899"' "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "niri does not take the theme's default accent"
 grep -q '^background=1e1f22$' "$XDG_CONFIG_HOME/foot/theme.ini" || fail "foot does not take the theme's terminal"
 grep -q 'theme_selected_fg_color #101010' "$XDG_CONFIG_HOME/gtk-3.0/theme.css" || fail "the user's background does not win over the theme"
 W="$XDG_DATA_HOME/themes/Filigrane-graphite-dark/gtk-3.0/gtk.css"
@@ -48,9 +48,9 @@ ft accent sauge 2>/dev/null && fail "an accent of another theme is accepted"
 ft use luxe >/dev/null
 [ "$("$R" accents | tr '\n' ' ')" = "default argent cuivre or " ] || fail "luxe does not offer its own accents only"
 ft accent argent >/dev/null || fail "an accent of the theme is refused"
-grep -q 'active-color "#b8bbbe"' "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "a chosen accent does not win over the theme's"
+grep -q 'active-color "#b8bbbe99"' "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "a chosen accent does not win over the theme's"
 ft use graphite >/dev/null
-grep -q 'active-color "#8ab4f8"' "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "choosing a theme does not bring its accent back"
+grep -q 'active-color "#8ab4f899"' "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "choosing a theme does not bring its accent back"
 # A theme changed by hand: the accent it does not offer is forgotten
 printf 'argent\n' > "$XDG_STATE_HOME/filigrane/accent"
 ft apply >/dev/null
@@ -79,7 +79,10 @@ for m in 'match app-id="^bar-tui$"' 'exclude app-id="^fili-(ai|photocraft|video)
     grep -qF "$m" "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "the rule of the framed windows misses $m"
 done
 grep -q 'geometry-corner-radius 26' "$XDG_CONFIG_HOME/niri/theme.kdl" || fail "[niri] corner_radius is not applied"
+grep -A1 '^    border {' "$XDG_CONFIG_HOME/niri/theme.kdl" | grep -q 'width 4$' || fail "the outline of the windows does not take focus_ring_width"
 ft use graphite >/dev/null
+grep -A1 '^    border {' "$XDG_CONFIG_HOME/niri/theme.kdl" | grep -q 'width 1$' || fail "the default outline of the windows is not 1 px"
+awk '/^    border \{/{b=1} b&&/^        on$/{f=1} b&&/^    \}/{exit} END{exit !f}' "$ROOT/dotfiles/config/niri/config.kdl" || fail "config.kdl does not outline the inactive windows"
 grep -q 'window-rule' "$XDG_CONFIG_HOME/niri/theme.kdl" && fail "the window rules of a theme stay after it"
 
 # A theme of the user: a copy to edit, found first, valid

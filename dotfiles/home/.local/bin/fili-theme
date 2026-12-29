@@ -274,8 +274,8 @@ foot_colors() { # foot_colors MODE
     foot_colors light
 } > "$cfg/foot/theme.ini"
 
-# niri: focus ring and border in the accent colour, outlines in the border colour, urgent in the danger colour; widths and
-# gaps of the theme ([niri]); shadow and overview: deep background in dark mode, text and hover in light mode
+# niri: the border outlines every window (accent colour on the active one, border colour on the others, danger when urgent) and
+# the focus ring is off (config.kdl): the border takes its width, focus_ring_width; gaps of the theme ([niri]); shadow and overview: deep background in dark mode, text and hover in light mode
 border=$(v border) danger=$(v danger)
 if [ "$mode" = light ]; then shadow="$(v text)33" backdrop=$(v surface_hover); else shadow="$(v background_deep)99" backdrop=$(v background_deep); fi
 {
@@ -286,8 +286,8 @@ if [ "$mode" = light ]; then shadow="$(v text)33" backdrop=$(v surface_hover); e
     [ -n "${niri_focus_ring_width:-}" ] && printf '        width %s\n' "$niri_focus_ring_width"
     printf '        active-color "%s99"\n        inactive-color "%s55"\n    }\n' "$tone" "$border"
     printf '    border {\n'
-    [ -n "${niri_border_width:-}" ] && printf '        width %s\n' "$niri_border_width"
-    printf '        active-color "%s"\n        inactive-color "%s"\n        urgent-color "%s"\n    }\n' "$tone" "$border" "$danger"
+    [ -n "${niri_focus_ring_width:-}" ] && printf '        width %s\n' "$niri_focus_ring_width"
+    printf '        active-color "%s99"\n        inactive-color "%s"\n        urgent-color "%s"\n    }\n' "$tone" "$border" "$danger"
     printf '    shadow {\n        color "%s"\n    }\n}\n' "$shadow"
     printf 'overview {\n    backdrop-color "%s"\n}\n' "$backdrop"
     [ -n "${niri_corner_radius:-}" ] && printf 'window-rule {\n    geometry-corner-radius %s\n}\n' "$niri_corner_radius"
