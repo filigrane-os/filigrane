@@ -1426,6 +1426,14 @@ ShellRoot {
                 const n = t.find(t.bar.contentItem, "network");
                 ok(n.cls !== "portal" && n.tipInfo === "traffic", "fili-bar network: back to normal after the sign-in", n.cls);
             },
+            // Hung network driver (bar-stats): a warning with its own card, then back to normal
+            () => {
+                const n = t.find(t.bar.contentItem, "network"), before = n.last;
+                n.apply({ text: "\uf071", "class": "stuck", tooltip: "x" });
+                ok(n.tipInfo === "" && n.tip === "x" && String(n.colors[n.cls]) === String(FiliTheme.barWarn), "fili-bar network: a hung driver shown as a warning", n.cls);
+                n.apply(before);
+                ok(n.tipInfo === "traffic", "fili-bar network: back to normal when the driver answers", n.cls);
+            },
             // fili-panel displays, appearance: dark by default, "Light" turns the shell to paper and runs fili-theme
             () => {
                 FiliPanel.view = "display";

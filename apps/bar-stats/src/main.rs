@@ -1,5 +1,5 @@
-// Single process of the fili-shell (Quickshell), started by FiliShell.qml: `bar-stats PIPE`. A single thread that sleeps
-// in poll() between two deadlines; reads /proc and /sys directly, without running top, ps, awk or udevadm. One line per
+// Single process of the fili-shell (Quickshell), started by FiliShell.qml: `bar-stats PIPE`. A main thread that sleeps
+// in poll() between two deadlines, and one for the network (net_thread), whose reads can hang; reads /proc and /sys directly, without running top, ps, awk or udevadm. One line per
 // update on the standard output:
 // stat cpu|mem|temp|disk|net|remote|air|vpn|backup JSON   fili-bar modules (protocol of the custom Waybar modules)
 // stat display JSON                                       brightness (at start and on `bar refresh 23`), screen and kbd fields in %
@@ -26,12 +26,13 @@ use sys::{ipv4, local_time, nonblock, uevent_socket};
 use std::{
     collections::HashMap,
     env, fs,
-    io::{Read, Write},
+    io::Write,
     os::{
         fd::AsRawFd,
         unix::fs::{MetadataExt, OpenOptionsExt},
     },
     process,
+    sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc},
     time::{Duration, Instant},
 };
 
@@ -389,7 +390,7 @@ struct Net {
 impl Net {
     // display figures: f64 is exact up to 2^53, far above any counter shown here; saturates, NaN becomes 0, intended clamp
     #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-    fn step(&mut self) {
+    fn step(&mut self) -> Option<String> {
         let iface = default_iface();
         let ip = iface.as_deref().and_then(ipv4).map(|(a, _)| a);
         let key = format!("{iface:?} {ip:?}");
@@ -429,7 +430,7 @@ impl Net {
             self.freq = field("freq:").split('.').next().unwrap_or("").to_string();
         }
         if !(changed || level != self.last_level || self.since.is_none_or(|t| t.elapsed() >= Duration::from_secs(30))) {
-            return;
+            return None;
         }
         if let Some(i) = iface.as_deref() {
             let (rx, tx, now) = (counter(i, "rx_bytes"), counter(i, "tx_bytes"), Instant::now());
@@ -446,7 +447,7 @@ impl Net {
         self.last_level = level;
         let ipt = ip.map_or_else(|| tr("no IPv4").into(), |a| a.to_string());
         let bw = format!("↓ {}/s  ↑ {}/s", human(self.rates.0), human(self.rates.1));
-        let line = match iface.as_deref() {
+        Some(match iface.as_deref() {
             None => format!(
                 r#"{{"text":{},"class":"disconnected","tooltip":{}}}"#,
                 js(&format!(" {}", tr("offline"))),
@@ -465,8 +466,90 @@ impl Net {
                 format!(r#"{{"text":"{glyph} {name}","class":"wifi","tooltip":"{full} ({q}%)  {ghz} GHz\n{ipt}\n{bw}"}}"#)
             }
             Some(i) => format!(r#"{{"text":" {i}","class":"ethernet","tooltip":"{i}: {ipt}\n{bw}"}}"#),
-        };
-        stat("net", &line);
+        })
+    }
+}
+
+// A driver whose firmware hangs (brcmfmac: 5 to 11 s per read, seen on 2026-12-28) keeps the kernel's network lock, and
+// every reader of the network state waits for it. Those reads therefore have their own thread; this is what the main
+// loop knows of it
+const NET_LIMIT: Duration = Duration::from_secs(5);
+
+#[derive(Default)]
+struct NetHealth {
+    since: Option<Instant>, // start of the read in progress
+    stuck: bool,            // reported in the bar, until a read is quick again
+    ssid: String,
+}
+
+impl NetHealth {
+    // A read in progress for too long, not reported yet
+    fn overdue(&mut self, now: Instant) -> bool {
+        let late = self.since.is_some_and(|t| now.duration_since(t) >= NET_LIMIT);
+        late && !std::mem::replace(&mut self.stuck, true)
+    }
+
+    // End of a read; true: too long, and not reported yet
+    fn end(&mut self, now: Instant) -> bool {
+        let new = self.overdue(now);
+        self.stuck &= self.since.take().is_some_and(|t| now.duration_since(t) >= NET_LIMIT);
+        new
+    }
+}
+
+type SharedHealth = Arc<Mutex<NetHealth>>;
+
+fn locked_health(h: &SharedHealth) -> MutexGuard<'_, NetHealth> {
+    h.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn stat_net_stuck() {
+    let tip = js(tr("The network driver is not responding: the state of the connection is unknown"));
+    stat("net", &format!(r#"{{"text":"{}","class":"stuck","tooltip":{tip}}}"#, '\u{f071}'));
+}
+
+// One read of the network state, timed
+fn timed<T>(health: &SharedHealth, read: impl FnOnce() -> T) -> T {
+    locked_health(health).since = Some(Instant::now());
+    let out = read();
+    if locked_health(health).end(Instant::now()) {
+        stat_net_stuck();
+    }
+    out
+}
+
+// Bar module every 5 s; each message asks for the network card (sent at once, then again with the gateway ping)
+fn net_thread(health: &SharedHealth, cards: &mpsc::Receiver<()>) {
+    let mut net = Net::default();
+    let mut due = Instant::now();
+    loop {
+        match cards.recv_timeout(due.saturating_duration_since(Instant::now())) {
+            Ok(()) => {
+                let (card, gw) = timed(health, || (info::network(""), default_iface().and_then(|i| info::gateway(&i))));
+                emit(&format!("info network {card}"));
+                if let Some(out) = gw.and_then(|g| info::ping_cmd(g).output().ok()) {
+                    let ping = info::ping_time(&String::from_utf8_lossy(&out.stdout));
+                    emit(&format!("info network {}", timed(health, || info::network(&ping))));
+                }
+                // Asked again meanwhile: these cards answer it
+                while cards.try_recv().is_ok() {}
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                // Reported as stuck: the module is written again as soon as a read is quick
+                if locked_health(health).stuck {
+                    net.since = None;
+                }
+                let line = timed(health, || net.step());
+                let mut h = locked_health(health);
+                h.ssid.clone_from(&net.ssid);
+                if let Some(l) = line.filter(|_| !h.stuck) {
+                    stat("net", &l);
+                }
+                drop(h);
+                due = Instant::now() + Duration::from_secs(5);
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => return,
+        }
     }
 }
 
@@ -730,18 +813,20 @@ fn lines(fd: i32, buf: &mut Vec<u8>) -> Option<Vec<String>> {
     Some(out)
 }
 
-// Title of the throughput card: the Wi-Fi network (SSID known to Net, else asked to iw), else the interface
+// Title of the throughput card: the Wi-Fi network (SSID known to Net), else the interface
 fn traffic_title(ssid: &str) -> String {
     let Some(i) = default_iface() else { return String::new() };
     if fs::metadata(format!("/sys/class/net/{i}/wireless")).is_err() {
         return format!("Ethernet {i}");
     }
-    if !ssid.is_empty() {
-        return clean(ssid);
-    }
-    let out = process::Command::new("iw").args(["dev", &i, "link"]).output();
+    if ssid.is_empty() { i } else { clean(ssid) }
+}
+
+// SSID of the current network, asked to iw (one-off command only: iw can hang, see NetHealth)
+fn ssid() -> String {
+    let out = process::Command::new("iw").args(["dev", &default_iface().unwrap_or_default(), "link"]).output();
     let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
-    text.lines().find_map(|l| l.trim().strip_prefix("SSID:").map(|v| clean(v.trim()))).unwrap_or(i)
+    text.lines().find_map(|l| l.trim().strip_prefix("SSID:").map(|v| v.trim().to_string())).unwrap_or_default()
 }
 
 // `bar-stats info TOPIC`: a card on the standard output (network with the ping, monitor over 1 s)
@@ -758,7 +843,7 @@ fn info_cli(topic: &str, page_kb: u64, hz: f64) {
         "traffic" => {
             let first = traffic::sample();
             std::thread::sleep(Duration::from_secs(2));
-            traffic::traffic(&traffic_title(""), Some(&first), &traffic::sample()).unwrap_or_default()
+            traffic::traffic(&traffic_title(&ssid()), Some(&first), &traffic::sample()).unwrap_or_default()
         }
         "power" => info::power(),
         "display" => info::display(),
@@ -805,19 +890,20 @@ fn main() {
     let mut usage = Usage::new(page_kb, hz);
     let mut temp = Temp { path: temp_path(), shown: false };
     let mut disk_watch = DiskWatch::default();
-    let mut net = Net::default();
+    let health = SharedHealth::default();
+    let (ask_card, cards) = mpsc::channel();
+    let shared = Arc::clone(&health);
+    std::thread::spawn(move || net_thread(&shared, &cards));
     let mut watch = Watch::new();
     let mut memory_kills = oom::Watch::new();
     watch.ac();
     watch.indicators(true);
     stat("display", &info::display());
-    // Gateway ping in progress for the network card (sent a second time with its result)
-    let mut ping: Option<process::Child> = None;
     // Throughput card: last sample (rates since then on the next request) and the second sample of a first hover
     let mut traffic_prev: Option<traffic::Sample> = None;
     let mut traffic_due: Option<Instant> = None;
 
-    // Deadlines: CPU and memory 10 s (quick first display), temperature 15 s, disk 1 min, network and indicators 5 s
+    // Deadlines: CPU and memory 10 s (quick first display), temperature 15 s, disk 1 min, network thread check and indicators 5 s
     let t0 = Instant::now();
     let mut next = [t0 + Duration::from_millis(500), t0, t0, t0, t0 + Duration::from_secs(5)];
     let every = [10, 15, 60, 5, 5].map(Duration::from_secs);
@@ -832,7 +918,11 @@ fn main() {
                 0 => usage.step(),
                 1 => temp.step(),
                 2 => disk(&mut disk_watch),
-                3 => net.step(),
+                3 => {
+                    if locked_health(&health).overdue(Instant::now()) {
+                        stat_net_stuck();
+                    }
+                }
                 _ => {
                     watch.step();
                     memory_kills.step();
@@ -843,7 +933,7 @@ fn main() {
         if traffic_due.is_some_and(|d| d <= Instant::now()) {
             traffic_due = None;
             let cur = traffic::sample();
-            if let Some(c) = traffic::traffic(&traffic_title(&net.ssid), traffic_prev.as_ref(), &cur) {
+            if let Some(c) = traffic::traffic(&traffic_title(&locked_health(&health).ssid), traffic_prev.as_ref(), &cur) {
                 emit(&format!("info traffic {c}"));
             }
             traffic_prev = Some(cur);
@@ -851,12 +941,10 @@ fn main() {
         let wait =
             next.iter().chain(traffic_due.iter()).min().map_or(Duration::ZERO, |d| d.saturating_duration_since(Instant::now()));
 
-        let ping_fd = ping.as_ref().and_then(|c| c.stdout.as_ref()).map_or(-1, std::os::fd::AsRawFd::as_raw_fd);
         let mut fds = [
             libc::pollfd { fd: pipe.as_raw_fd(), events: libc::POLLIN, revents: 0 },
             libc::pollfd { fd: uev.unwrap_or(-1), events: libc::POLLIN, revents: 0 },
             libc::pollfd { fd: stdin_fd, events: libc::POLLIN, revents: 0 },
-            libc::pollfd { fd: ping_fd, events: libc::POLLIN, revents: 0 },
         ];
         let r = sys::poll(&mut fds, i32::try_from(wait.as_millis()).unwrap_or(i32::MAX).saturating_add(1));
         if r <= 0 {
@@ -892,27 +980,14 @@ fn main() {
                     for topic in reqs.iter().filter_map(|l| l.strip_prefix("info ")) {
                         let json = match topic.trim() {
                             "network" => {
-                                // Card at once, then again with the gateway ping
-                                if ping.is_none() {
-                                    let gw = default_iface().and_then(|i| info::gateway(&i));
-                                    ping = gw.and_then(|g| {
-                                        info::ping_cmd(g)
-                                            .stdout(process::Stdio::piped())
-                                            .stderr(process::Stdio::null())
-                                            .spawn()
-                                            .ok()
-                                    });
-                                    if let Some(o) = ping.as_ref().and_then(|c| c.stdout.as_ref()) {
-                                        nonblock(o.as_raw_fd());
-                                    }
-                                }
-                                info::network("")
+                                let _ = ask_card.send(());
+                                continue;
                             }
                             "traffic" => {
                                 // Rates since the previous request of this hover (re-asked every 5 s), else "measuring"
                                 // now and the card 2 s later
                                 let cur = traffic::sample();
-                                let title = traffic_title(&net.ssid);
+                                let title = traffic_title(&locked_health(&health).ssid);
                                 let recent = traffic_prev.take().filter(|p| cur.since(p) < Duration::from_secs(12));
                                 let card = traffic::traffic(&title, recent.as_ref(), &cur);
                                 if card.is_none() {
@@ -930,16 +1005,6 @@ fn main() {
                     }
                 }
             }
-        }
-        if fds[3].revents & (libc::POLLIN | libc::POLLHUP) != 0
-            && let Some(mut child) = ping.take()
-        {
-            let mut out = String::new();
-            if let Some(o) = child.stdout.as_mut() {
-                let _ = o.read_to_string(&mut out);
-            }
-            let _ = child.wait();
-            emit(&format!("info network {}", info::network(&info::ping_time(&out))));
         }
     }
 }
@@ -1002,5 +1067,21 @@ fe800000000000000000000000000000 40 00000000000000000000000000000000 00 00000000
         assert_eq!(w.sample(true, true, t + Duration::from_mins(30)), Some(Charger::Warn));
         assert_eq!(w.sample(false, false, t), Some(Charger::Unplugged));
         assert_eq!(w.sample(false, false, t), None);
+    }
+
+    #[test]
+    fn a_hung_network_read_is_reported_once_until_a_quick_one() {
+        let (mut h, t) = (NetHealth::default(), Instant::now());
+        let at = |s| t + Duration::from_secs(s);
+        assert!(!h.overdue(at(60)), "no read in progress");
+        h.since = Some(t);
+        assert!(!h.overdue(at(4)));
+        assert!(h.overdue(at(5)), "reported while the read still hangs");
+        assert!(!h.overdue(at(10)), "once");
+        assert!(!h.end(at(11)) && h.stuck, "a slow end does not clear it");
+        h.since = Some(at(20));
+        assert!(!h.end(at(21)) && !h.stuck, "a quick read clears it");
+        h.since = Some(at(30));
+        assert!(h.end(at(36)) && h.stuck, "slow read ended between two checks of the main loop");
     }
 }

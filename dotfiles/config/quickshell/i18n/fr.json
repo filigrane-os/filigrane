@@ -77,6 +77,7 @@
  "Model": "Modèle",
  "NAS backup (last: %1). Click: back up now": "Sauvegarde NAS (dernière: %1). Clic: sauvegarder maintenant",
  "NAS backup running...": "Sauvegarde NAS en cours...",
+ "The network driver is not responding: the state of the connection is unknown": "Le pilote réseau ne répond plus: état de la connexion inconnu",
  "No connection (click: Wi-Fi)": "Aucune connexion (clic: Wi-Fi)",
  "No notifications": "Aucune notification",
  "No result": "Aucun résultat",
