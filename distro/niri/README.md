@@ -7,7 +7,7 @@ With the patch, the pipe of a display turned off is lent to the display that nee
 
 | Piece | Role |
 |---|---|
-| [filigrane-os/niri](https://github.com/filigrane-os/niri), branch `filigrane` | The patch (one commit on a niri release tag) and `FILIGRANE.md` |
+| [filigrane-os/niri](https://github.com/filigrane-os/niri), branch `filigrane-26.12` | The patches (commits on a niri release tag, one branch per release) and `FILIGRANE.md` |
 | `upstream` | Pinned commit of that branch, `patchrev`, and the niri issue to watch |
 | `build.sh` | Void's niri template renamed `fili-niri` (`replaces="niri>=0"`), the patch rebased on the niri release Void ships, `xbps-src pkg` |
 | `publish.sh` | Adds the package to a copy of the published repository and rebuilds the signed index |
@@ -17,9 +17,9 @@ With the patch, the pipe of a display turned off is lent to the display that nee
 Besides the CRTC fix, the fork carries a feature patch that stays: dragging the gap between two tiled windows resizes
 them (double-arrow cursor and a discreet accent line in the gap), see `FILIGRANE.md` in the fork.
 
-It also stops a memory leak while the monitors are off ([niri-wm/niri#3295](https://github.com/niri-wm/niri/issues/3295),
-fixed another way upstream after v26.04). With the next niri release, measure without that commit and drop it if the
-memory stays flat.
+It also stops a memory leak while the monitors are off: the import of each frame at commit. niri 26.12 fixed the other
+one, the DMA-BUFs kept in the renderer cache ([niri-wm/niri#3295](https://github.com/niri-wm/niri/issues/3295)). Still to
+do: measure 26.12 without our patch, and drop it if the memory stays flat.
 
 Installation: `packages/desktop.txt` keeps Void's `niri` (the fallback on other architectures, or when the repository
 cannot be reached); once the distribution's repository is set, `bootstrap.sh` installs `fili-niri`, whose `replaces`
@@ -31,19 +31,19 @@ niri in Void, or a new patch (`patchrev` bumped), is an update for `xbps-install
 
 ## Alerts
 
-- **fili-niri-build** issue: the patch no longer applies to the new niri release (rebase the `filigrane` branch on the
-  new tag, push, put the new commit in `upstream`), or the build failed. Machines keep the previous `fili-niri`, patch
-  included. The next successful build closes the issue.
+- **fili-niri-build** issue: the patch no longer applies to the new niri release (rebase the patches on the new tag in
+  a new `filigrane-<version>` branch, push, put the new commit in `upstream`), or the build failed. Machines keep the
+  previous `fili-niri`, patch included. The next successful build closes the issue.
 - **fili-niri-upstream** issue: the niri issue was closed (with the commit that closed it), then a comment once the niri
   release Void ships contains that commit: time to try plain niri.
 
 ## Changing the patch
 
 ```
-cd ~/Projects/niri && git checkout filigrane    # clone of the fork
+cd ~/Projects/niri && git checkout filigrane-26.12    # clone of the fork
 # edit, commit, then build and test locally:
 FILI_SRC_NIRI=~/Projects/niri distro/niri/build.sh    # xbps-src, about 20 minutes the first time
-git push filigrane filigrane
+git push filigrane filigrane-26.12
 ```
 
 Then put the new commit in `ref=`, bump `patchrev`, push: the workflow publishes the new package.
