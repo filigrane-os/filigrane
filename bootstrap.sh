@@ -418,7 +418,11 @@ setup_system_files() {
         # dhcpcd missed the disconnection when iwd reconnects quickly (wake from sleep) and kept
         # the old IPv4 lease (IPv6 ok, IPv4 dead). iwd binds the address at each connection.
         $SUDO install -d /etc/iwd
-        $SUDO install -m 644 "$ROOT/system/iwd/main.conf" /etc/iwd/
+        # A machine can add settings (hardware/<machine>/iwd.conf, appended to the generic file)
+        hw_iwd="$ROOT/hardware/$MACHINE/iwd.conf"
+        { cat "$ROOT/system/iwd/main.conf"; [ ! -f "$hw_iwd" ] || cat "$hw_iwd"; } \
+            | $SUDO tee /etc/iwd/main.conf >/dev/null
+        $SUDO chmod 644 /etc/iwd/main.conf
         if [ -f /etc/dhcpcd.conf ] && ! grep -qE '^denyinterfaces.*wl\*' /etc/dhcpcd.conf; then
             printf '\n# filigrane: le Wi-Fi est configuré par iwd\ndenyinterfaces wl*\n' | $SUDO tee -a /etc/dhcpcd.conf >/dev/null
         fi
