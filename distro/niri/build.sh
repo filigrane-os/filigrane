@@ -8,7 +8,7 @@
 #   --out DIR   copies the built package there (default distro/out/niri)
 #
 # FILI_VOID_PACKAGES: void-packages checkout (default ~/.cache/filigrane-void-packages, cloned shallow when missing)
-# FILI_SRC_NIRI: local clone of the fork to use instead of the pinned commit (its "filigrane" branch)
+# FILI_SRC_NIRI: local clone of the fork to use instead of the pinned commit (what it has checked out)
 # FILI_NIRI_TEMPLATE: Void's niri template to read the version from (--version only, tests)
 # In a container running as root, xbps-src needs XBPS_CHROOT_CMD=ethereal (see .github/workflows/niri.yml).
 # Exit status: 0 built, 3 the patch does not apply to the new niri release, 4 the build failed, 1 other error.
@@ -67,7 +67,7 @@ src="$WORK/niri"
 echo "==> niri $version + patch $ref"
 if [ -n "${FILI_SRC_NIRI:-}" ]; then
     git clone -q --no-checkout "$FILI_SRC_NIRI" "$src"
-    git -C "$src" fetch -q "$FILI_SRC_NIRI" filigrane
+    git -C "$src" fetch -q "$FILI_SRC_NIRI" HEAD
     ref="$(git -C "$src" rev-parse FETCH_HEAD)"
 else
     git clone -q --no-checkout --filter=blob:none "$url" "$src"
