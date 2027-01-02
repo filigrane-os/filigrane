@@ -47,7 +47,7 @@ inside() {
     local env
     args=(--ro-bind / / --dev-bind /dev /dev --proc /proc --tmpfs /tmp --tmpfs /home --tmpfs /run --tmpfs /root --tmpfs /mnt --tmpfs /media
         --bind "$DEMO/home" "$IN"
-        --ro-bind "$ROOT" "$IN/.filigrane" --tmpfs "$IN/.filigrane/users" --tmpfs "$IN/.filigrane/.git"
+        --ro-bind "$ROOT" "$IN/.filigrane"
         --ro-bind "$kit" "$IN/.local/share/fili-ui"
         --ro-bind "$ROOT/dotfiles/home/.local/share/fonts" "$IN/.local/share/fonts"
         --ro-bind "$HOME/.local/share/icons/Filigrane-Icons" "$IN/.local/share/icons/Filigrane-Icons"
@@ -55,6 +55,9 @@ inside() {
         --ro-bind "$DEMO/passwd" /etc/passwd --ro-bind "$DEMO/group" /etc/group --ro-bind "$DEMO/hostname" /etc/hostname
         --unshare-pid --unshare-net --unshare-uts --unshare-ipc --hostname filigrane
         --clearenv --chdir "$IN")
+    # The personal layers and git are masked (in a worktree there is no users/ and .git is a file)
+    [ -d "$ROOT/users" ] && args+=(--tmpfs "$IN/.filigrane/users")
+    if [ -d "$ROOT/.git" ]; then args+=(--tmpfs "$IN/.filigrane/.git"); elif [ -e "$ROOT/.git" ]; then args+=(--ro-bind /dev/null "$IN/.filigrane/.git"); fi
     # What git ignores in brand/ is the user's (calendar, contacts...): masked
     while read -r d; do args+=(--tmpfs "$IN/.filigrane/${d%/}"); done < <(cd "$ROOT" && git ls-files -oi --exclude-standard --directory brand | grep '/$')
     # Stand-ins at the place of the real programs

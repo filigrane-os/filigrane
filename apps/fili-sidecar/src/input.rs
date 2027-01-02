@@ -60,7 +60,7 @@ impl Dispatch<wl_output::WlOutput, ()> for State {
         state: &mut Self,
         output: &wl_output::WlOutput,
         event: wl_output::Event,
-        _: &(),
+        (): &(),
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
@@ -73,7 +73,7 @@ impl Dispatch<wl_output::WlOutput, ()> for State {
 }
 
 impl Dispatch<wl_seat::WlSeat, ()> for State {
-    fn event(_: &mut Self, _: &wl_seat::WlSeat, _: wl_seat::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+    fn event(_: &mut Self, _: &wl_seat::WlSeat, _: wl_seat::Event, (): &(), _: &Connection, _: &QueueHandle<Self>) {}
 }
 
 impl Dispatch<ZwlrVirtualPointerManagerV1, ()> for State {
@@ -81,7 +81,7 @@ impl Dispatch<ZwlrVirtualPointerManagerV1, ()> for State {
         _: &mut Self,
         _: &ZwlrVirtualPointerManagerV1,
         _: <ZwlrVirtualPointerManagerV1 as wayland_client::Proxy>::Event,
-        _: &(),
+        (): &(),
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
@@ -93,13 +93,15 @@ impl Dispatch<ZwlrVirtualPointerV1, ()> for State {
         _: &mut Self,
         _: &ZwlrVirtualPointerV1,
         _: <ZwlrVirtualPointerV1 as wayland_client::Proxy>::Event,
-        _: &(),
+        (): &(),
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
     }
 }
 
+// `pointer` is the virtual-pointer protocol object, the natural name inside a Pointer
+#[allow(clippy::struct_field_names)]
 pub struct Pointer {
     conn: Connection,
     queue: wayland_client::EventQueue<State>,
@@ -138,10 +140,14 @@ impl Pointer {
         Ok(Pointer { conn, queue, state, pointer, start: Instant::now(), logical })
     }
 
+    // wayland timestamps are u32 milliseconds that wrap by design
+    #[allow(clippy::cast_possible_truncation)]
     fn time(&self) -> u32 {
         self.start.elapsed().as_millis() as u32
     }
 
+    // saturates, NaN becomes 0, intended clamp
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     pub fn handle(&mut self, ev: InputEvent) {
         let t = self.time();
         let p = &self.pointer;
@@ -152,8 +158,8 @@ impl Pointer {
         };
         match ev {
             InputEvent::Move { x, y } => {
-                let x = (x.clamp(0.0, 1.0) * EXTENT as f64) as u32;
-                let y = (y.clamp(0.0, 1.0) * EXTENT as f64) as u32;
+                let x = (x.clamp(0.0, 1.0) * f64::from(EXTENT)) as u32;
+                let y = (y.clamp(0.0, 1.0) * f64::from(EXTENT)) as u32;
                 p.motion_absolute(t, x, y, EXTENT, EXTENT);
             }
             InputEvent::Down { b } => p.button(t, button(&b), wl_pointer::ButtonState::Pressed),
@@ -178,6 +184,8 @@ impl Pointer {
     }
 
     /// Applies the events until the channel closes.
+    // the input thread owns its channel end and drops it when done
+    #[allow(clippy::needless_pass_by_value)]
     pub fn run(mut self, rx: Receiver<InputEvent>) {
         while let Ok(ev) = rx.recv() {
             self.handle(ev);

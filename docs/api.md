@@ -17,6 +17,7 @@ it does not know and refuses a larger `v` than it understands.
 | [Printing](#printing-a-document-on-paper) | `$XDG_RUNTIME_DIR/filigrane/print/` and `fili-print FILE...` | each application that prints | Épreuve's Print panel, `lp` |
 | [Event source](#event-source-what-an-event-was-made-from) | `X-FILI-SOURCE` of an iCalendar event, the producer's desktop entry | each application that adds events (`fili-cal add --source`) | Agenda's "Open in…" button |
 | [Share](#share-the-applications-files-can-be-handed-to) | `shell/share/<program>.toml` (declaration) | each application that receives files | `fili-share`, the Share sheet |
+| [Settings](#settings-the-panes-applications-add-to-réglages) | `shell/settings/<id>.toml` (declaration) | each application with settings for Réglages | Réglages (`fili-settings`) |
 | [Events](#events-something-happened) | `$XDG_RUNTIME_DIR/fili/events/` | anyone (`fili-event emit`) | anyone (`fili-event watch`) |
 | [Assistant state](#the-assistant) | `$XDG_RUNTIME_DIR/fili/ai/ui.json` | the assistant's interface | the shell (`AiState.qml`) |
 | [Logs](#logs) | `~/.local/state/filigrane/logs/<app>.log` | each application | the Debug panel, `fili-incident` |
@@ -76,6 +77,10 @@ does not list is an error, so an application cannot invent one. In short:
   when it takes an argument: placeholders in capitals, `[X]` when optional (`TRACK_ID`, `[NAME]`, `PATH [MODE]`). An optional
   argument is one the action can do without (it then opens its own dialog or does its default).
 - `action_patterns`: a family with a parameter that `actions` cannot list (`open-chat:<id>`).
+- `views`: the views the application can open on, for Disposition (`fili-arrange 'Facteur:new | Agenda:week'`): a `name`
+  (what is typed after `:`), a `label`, and `ctl`, one to four commands of the catalog run in order on the window
+  (`["action view-week", "action today"]`; `~` and `xdg:DOWNLOAD` are expanded in their arguments). An application that
+  is not open is started first and gets them once its window is there. No `launch` command: every view goes through `ctl`.
 - The usage line of the program lists **every** verb (`usage: <program> ctl [--pid PID] verb ... | verb ...`): it is what the
   catalog is compared with.
 
@@ -84,8 +89,10 @@ and runs `python3 -I scripts/fili-api-lint --app .` in its `make test` / `make c
 source (the verbs with the usage line, the actions with the table of the window: `ACTIONS` of `src/ctl.rs`, else the table of
 `qml/Main.qml`), and `--app . --write` rewrites the list of actions from the source and keeps the `args` already written. The
 distribution's `tests/fili-shell/check-api.sh` checks, for each pinned application that ships a catalog, that it follows the
-format and its source **and that its copy is this file**. To change the format: change `fili-api-lint` here (a new `v` when
-a reader of the old one would be wrong), recopy it into the applications, and every one of them fails its check until it does.
+format and its source **and that its copy is this file** (or a previous one listed by its sha256 in
+`tests/fili-shell/fili-api-lint.previous`, which a pin may carry until its next release). To change the format: change
+`fili-api-lint` here (a new `v` when a reader of the old one would be wrong), list the sha256 of the old copy in that file,
+and recopy it into the applications as they need it (an application that uses a new key needs the new copy).
 
 ## Incidents: what went wrong
 
@@ -288,6 +295,50 @@ A terminal (Aéroport) declares nothing: the programs run in it count, not the t
 
 Every pinned application declares, or is listed as declaring nothing (`FIREWALL` and `NO_FIREWALL` in
 `tests/fili-shell/check-app-window.py`).
+
+## Settings: the panes applications add to Réglages
+
+An application with settings worth a place in Réglages (`fili-settings`) ships `shell/settings/<id>.toml`, installed in
+`/usr/share/filigrane/shell/settings/` (the shell's own, Passerelle and the Quai, in `~/.local/share/filigrane/shell/settings/`).
+Réglages reads them at start, after `~/.config/filigrane/settings/` (the user's, which win), then `$XDG_DATA_HOME` and
+`$XDG_DATA_DIRS`; the first file of an id wins, and a file named like a built-in pane (`updates`) replaces it. A pane is
+offered only while its `program` is on `PATH`, and a file that breaks a rule is left out (logged).
+
+The file holds rows, not code: each row reads with a command (`get`) and changes with another (`set`), so the application keeps
+its own config and Réglages only draws switches, menus and lists. Commands run without a shell, split on spaces, `~/` is the
+home folder; `%v` is the new value, `%id` the item of a list.
+
+```toml
+v = 1
+name = "Aéroport"                       # name_fr for French; 1-40 characters
+icon = "terminal"                       # a FiliIcon name or an absolute SVG path
+category = "applications"               # personal | hardware | network | system | applications
+keywords = ["terminal", "keys"]         # keywords_fr too
+program = "fili-term"
+open = "xdg-open ~/.config/filigrane/fili-term.toml"   # optional: a button for what the pane does not show
+
+[[row]]
+id = "keymap"                           # the change is set:<file id>.<row id> (set:fili-term.keymap VALUE)
+kind = "select"                         # switch | select | radio | button | list | note
+section = "Keys"                        # consecutive rows of a section are drawn together
+label = "Shortcuts"                     # label_fr, note, note_fr
+get = "fili-term keymap"                # prints the value (or JSON: `key` picks a dotted field)
+set = "fili-term keymap %v"
+values = [{ value = "default", label = "Filigrane", note = "Copy with Ctrl+Shift+C." }]
+```
+
+- **switch**: `get` prints on/off or true/false; `set` gets `on`/`off`, or the row's `on`/`off` strings (`"true"`, `"enable"`).
+- **select**, **radio**: `values` (1-20, each with its own `note` shown under the row); radio draws cards.
+- **button**: `set` runs as is.
+- **list**: `items` prints a JSON array `[{id, label, note, on, group}]`; a switch per item when it has `on` (`set` with `%id`
+  and `%v`), and `actions = [{id, label, run}]`, buttons per item (`run` with `%id`).
+- **note**: a text, or what `get` prints; with `warn = true` a warning shown only when the command prints something.
+- `when = "<switch row id>"` dims and indents a row while that switch is off.
+
+The validator is `fili-settings-lint` (kept in the fili-settings repository, copied into the applications and
+`tests/fili-shell/`, like `fili-api-lint`): `fili-settings-lint --app .` in each `make check`. Réglages applies the same rules
+(`fili-settings lint FILE.toml`). `tests/fili-shell/check-settings-manifests.sh` lints the shell's manifests and those of
+every pinned application, refuses an id declared twice and runs every read of the shell's own.
 
 ## Checking
 

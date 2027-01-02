@@ -116,6 +116,7 @@ app_suite() { # app_suite APP NAME TARGET: its own suite, when its pin changed
         && echo "ok - $2 passes its own suite (make $3)" || { echo "not ok - $2: cd $src && make $3"; exit 1; }
 }
 # The kit itself follows the shell: its default theme and its kinetic scroll
+if want "^dotfiles/config/quickshell/|^tests/fili-shell/check-decor-still"; then "$ROOT/tests/fili-shell/check-decor-still.sh" || exit 1; fi
 if want "$SHELL_RE|^libs/fili-ui/upstream"; then python3 -I "$ROOT/tests/fili-shell/check-app-shell-parity.py" "$(app_src fili-ui)" "fili-ui (kit)" || exit 1; fi
 if want "$SHELL_RE|^apps/fili-file/upstream|^libs/fili-ui/upstream"; then app_parity fili-file Casier; fi
 if want "$SHELL_RE|^apps/fili-recorder/upstream|^apps/fili-file/upstream"; then app_parity fili-recorder Cassette; app_anatomy fili-recorder; fi
@@ -130,6 +131,7 @@ if want "$SHELL_RE|^apps/fili-firewall/upstream|^apps/fili-file/upstream"; then 
 if want "$SHELL_RE|^apps/fili-contact/upstream|^apps/fili-file/upstream"; then app_parity fili-contact Rolodex; app_anatomy fili-contact; fi
 if want "$SHELL_RE|^apps/fili-notes/upstream|^apps/fili-file/upstream"; then app_parity fili-notes Carnet; app_anatomy fili-notes; fi
 if want "$SHELL_RE|^apps/fili-ai/upstream|^apps/fili-file/upstream"; then app_parity fili-ai Lia; fi
+if want "$SHELL_RE|^apps/fili-settings/upstream|^apps/fili-file/upstream"; then app_parity fili-settings Réglages; app_anatomy fili-settings; fi
 app_suite fili-file Casier check
 app_suite fili-ai Lia check
 app_suite fili-term Aeroport test
@@ -165,6 +167,10 @@ if want 'fili-bar|bar/modules/'; then
 # The fili-bar command (modules, plugins)
 "$ROOT/tests/fili-shell/check-fili-bar-cli.sh" || exit 1
 fi
+if want 'shell/settings/|fili-settings-lint|check-settings-manifests|bin/fili-bar|^apps/'; then
+# The panes the shell and the pinned applications declare to Réglages (docs/api.md "Settings")
+"$ROOT/tests/fili-shell/check-settings-manifests.sh" || exit 1
+fi
 if want 'bin/fili-theme|check-fili-theme-font|fontconfig/|config/gtk-'; then
 # The interface font reaches GTK and fontconfig (fili-theme font)
 "$ROOT/tests/fili-shell/check-fili-theme-font.sh" || exit 1
@@ -178,6 +184,13 @@ if want 'bin/fili-theme|check-fili-theme-named|theme-resolver|^themes/|^apps/fil
 fi
 if want 'bin/fili-workspace|check-fili-workspace'; then
 "$ROOT/tests/fili-shell/check-fili-workspace.sh" || exit 1
+fi
+if want 'bin/fili-arrange|check-fili-arrange'; then
+# Disposition: parsing, names, history, and the moves that build a layout, against a fake niri
+python3 -I "$ROOT/tests/fili-shell/check-fili-arrange.py" || exit 1
+fi
+if want 'bin/fili-shell$|check-fili-shell-settings|distro/distro.env'; then
+"$ROOT/tests/fili-shell/check-fili-shell-settings.sh" || exit 1
 fi
 if want 'bin/fili-open|bin/open|check-fili-open'; then
 "$ROOT/tests/fili-shell/check-fili-open.sh" || exit 1
@@ -236,6 +249,10 @@ fi
 if want '^apps/(bar-stats|fili-incident)/|check-oom'; then
 # Applications killed for lack of memory: log reader of bar-stats, incident and notification
 "$ROOT/tests/fili-shell/check-oom.sh" || exit 1
+fi
+if want '^apps/bar-stats/|check-bar-stats-route'; then
+# Network module: a network with only an IPv6 default route is online
+"$ROOT/tests/fili-shell/check-bar-stats-route.sh" || exit 1
 fi
 if want '^apps/(fili-stats|fili-incident)/|check-stats'; then
 # Sismographe: rules on a made-up history, a warning becomes one incident
@@ -314,6 +331,9 @@ fi
 if want 'fili-internal-panel|internal-panel\.toml|\.zprofile|config/niri/config\.kdl'; then
 "$ROOT/tests/fili-shell/check-fili-internal-panel.sh" || exit 1
 fi
+if want 'fili-vulkan-check|\.zprofile|config/niri/config\.kdl'; then
+"$ROOT/tests/fili-shell/check-fili-vulkan-check.sh" || exit 1
+fi
 if want 'fili-app-output'; then
 "$ROOT/tests/fili-shell/check-fili-app-output.sh" || exit 1
 fi
@@ -348,6 +368,10 @@ if want 'bootstrap.sh|check-usr-local-shadow'; then
 # bootstrap.sh reports old copies under /usr/local/bin that hide the packaged programs
 sh "$ROOT/tests/fili-shell/check-usr-local-shadow.sh" || exit 1
 fi
+if want 'bin/bar-toggle|check-night-light-state'; then
+echo "# night light state (bar-toggle night get|auto)"
+sh "$ROOT/tests/fili-shell/check-night-light-state.sh" || exit 1
+fi
 if want 'bin/bar-toggle|check-idle-auto-update'; then
 # swayidle gives Arrivage its idle tick for the automatic updates
 sh "$ROOT/tests/fili-shell/check-idle-auto-update.sh" || exit 1
@@ -356,8 +380,20 @@ if want 'fili-share|lib/i18n/'; then
 # fili-share towards the applications that declare they receive files (Share sheet)
 "$ROOT/tests/fili-shell/check-fili-share-apps.sh" || exit 1
 fi
+if want 'bin/fili-keyboard|check-fili-keyboard|lib/i18n/'; then
+# fili-keyboard (the Keyboard pane of Réglages) against a fake niri
+"$ROOT/tests/fili-shell/check-fili-keyboard.sh" || exit 1
+fi
 if want 'fili-print|lib/i18n/'; then
 "$ROOT/tests/fili-shell/check-fili-print.sh" || exit 1
+fi
+if want 'fili-sound|lib/i18n/'; then
+# fili-sound (the Sound pane of Réglages) against a fake wpctl
+"$ROOT/tests/fili-shell/check-fili-sound.sh" || exit 1
+fi
+if want 'bin/fili-bt$|check-fili-bt.sh|lib/i18n/'; then
+# fili-bt (the Bluetooth pane of Réglages) against a fake bluetoothctl
+"$ROOT/tests/fili-shell/check-fili-bt.sh" || exit 1
 fi
 if want 'fili-bt-pair|fili-bt-autoconnect|fili-bt-log|bluetooth|zzz.d'; then
 "$ROOT/tests/fili-shell/check-fili-bt-pair.sh" || exit 1

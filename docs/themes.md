@@ -108,12 +108,16 @@ bleu = ["#8ab4f8", "#a8c7fa", "#2f5fb3", "#244c91"]
 palette = ["#2d3744", ...]  # selection_foreground, selection_background
 [terminal.light]
 
-[niri]                      # only these: gaps, focus_ring_width, border_width (px); colours come from the tokens
+[niri]                      # only these: gaps, focus_ring_width (outline of every window; border_width is accepted but unused), corner_radius (px)
 focus_ring_width = 3
 
 [wallpaper]                 # a file of the theme's folder for each mode
 dark = "wallpaper-dark.png"
 light = "wallpaper-light.png"
+
+[decor]                     # ornaments: images of the theme's folder; [decor.dark] and [decor.light] for one mode only
+window_top = "decor/snow.svg"
+window_top_inset = 46
 ```
 
 Rules:
@@ -126,6 +130,26 @@ Rules:
   a theme that sets them is ignored there. Your own `theme.toml` can still change them.
 - Colours are `#rgb`, `#rrggbb` or `#aarrggbb`; sizes are integers. An invalid value is ignored (the next layer's
   value is kept).
+
+## Ornaments
+
+`[decor]` puts images of the theme's folder (SVG or PNG, 1 MB at most, no script, embedded image or entity) in named places.
+Every key is optional; `themes/noel/` uses them all. A PNG named `NAME@2x.png` is drawn at half its pixels, sharp on a dense screen.
+
+| Key | Where |
+| --- | --- |
+| `window_top`, `window_top_inset` (64 at most) | strip repeated along the top of the `fili-*` windows; height it adds above the header |
+| `window_figures` | figures standing behind that strip: only complete copies, spread over the width |
+| `window_top_slice`, `card_top_slice`, `button_slice` (64) | width of the two ends of the strip, which taper off: the image is end, repeated part, end; the middle of an end covers the cut of the repeated part |
+| `window_frame`, `window_frame_inactive`, `window_frame_slice` (64), `window_frame_width` (24) | frame of the `fili-*` windows in nine slices; size of a corner; margin around the content. The middle is repeated whole, the rest of a side continues the edge of the corner: keep that edge plain |
+| `sidebar` | bottom of the sidebar, behind the rows |
+| `button`, `empty` | top of the filled buttons; empty states |
+| `card_top`, `card_corner` | top edge and left corner of dialogs, menus and panels |
+| `bar` | strip under the fili-bar when it is on the top edge |
+| `taskbar` | landscape on the bottom edge, on the taskbar |
+
+The window around a frame is transparent, so its outline is the one of the drawing, and niri draws no border around it. A
+window that is already open follows a change of theme (kit 0.43.1).
 
 ## Validation
 

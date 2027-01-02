@@ -12,11 +12,11 @@ BarScript {
     panel: "network"
     panelSource: Qt.resolvedUrl("NetworkPanel.qml")
     stat: "net"; hideEmpty: false
-    colors: ({ disconnected: FiliTheme.cendre, portal: FiliTheme.barWarn })
+    colors: ({ disconnected: FiliTheme.cendre, portal: FiliTheme.barWarn, stuck: FiliTheme.barWarn })
     hover.onLeftClicked: togglePanel()
     rclick: "setsid -f " + FiliTheme.bin + "/menu network"
-    // Throughput card on hover, except during a captive portal (its own card)
-    tipInfo: portal ? "" : "traffic"
+    // Throughput card on hover, except during a captive portal or a hung driver (their own card)
+    tipInfo: portal || cls === "stuck" ? "" : "traffic"
     tipEvery: 5000
 
     // Last state from bar-stats, kept to redraw when the portal comes or goes

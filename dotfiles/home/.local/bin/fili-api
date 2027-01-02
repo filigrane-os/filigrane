@@ -64,7 +64,8 @@ case "${1:-}" in
         [ -n "$found" ] || { echo "fili-api: no catalog for $app (fili-api list)" >&2; exit 1; }
         jq -r '"\(.name) (\(.app_id)): \(.ctl)\n", (.commands[] | "  \(.verb) \(.args // "")" + (if .reads then "  [read]" else "" end) + "\n      \(.summary)"),
             (if (.actions // []) | length > 0 then "\nactions (action NAME):", (.actions[] | "  \(.name)" + (if .args then " \(.args)" else "" end) + (if .label then "  \(.label)" else "" end) + (if .keys then "  (\(.keys))" else "" end)) else empty end),
-            (if (.action_patterns // []) | length > 0 then "\naction families:", (.action_patterns[] | "  \(.pattern)  \(.summary)") else empty end)' "$found"
+            (if (.action_patterns // []) | length > 0 then "\naction families:", (.action_patterns[] | "  \(.pattern)  \(.summary)") else empty end),
+            (if (.views // []) | length > 0 then "\nviews (fili-arrange Name:view):", (.views[] | "  \(.name)  \(.label)  (\(.ctl | join("; ")))") else empty end)' "$found"
         ;;
     apps)
         for f in "$runtime"/fili/context/*.json; do

@@ -59,8 +59,17 @@ modes = ["dark", "light"]     # the modes the theme draws; the other one keeps t
 # Window borders drawn by niri (px); their colours come from the tokens
 [niri]
 # gaps = 16
-# focus_ring_width = 1
-# border_width = 4
+# focus_ring_width = 1        # outline of every window, active or not
+# corner_radius = 8
+
+# Ornaments: images of the theme's folder in named places (docs/themes.md, Ornaments; themes/noel uses them all)
+[decor]
+# window_top = "decor/window-top.svg"
+# window_top_inset = 46
+# window_top_slice = 56
+# window_figures = "decor/window-figures.svg"
+# sidebar = "decor/sidebar.svg"
+# card_top = "decor/card-top.svg"
 
 # Wallpaper of each mode, a file next to this one (the theme is then a folder: themes/<id>/theme.toml)
 [wallpaper]

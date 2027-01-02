@@ -97,4 +97,9 @@ run_lock fail "$tmp/fail"
 [ -f "$tmp/fail/swaylock" ] && ok "falls back to swaylock when fili-lock does not lock" || ko "no swaylock fallback"
 [ ! -f "$tmp/run/fili-lock.pid" ] && ok "no stale pid file after the fallback" || ko "pid file left after the fallback"
 
+# The log tells which locker ran: a sign that does not show after a sleep is either the fallback or the password rule
+log="$tmp/state/filigrane/logs/fili-lock.log"
+if sed -n 1p "$log" 2>/dev/null | grep -q 'manual: fili-lock in [0-9.]* s, password required: '; then ok "logs a lock by fili-lock"; else ko "no log line for fili-lock"; fi
+if sed -n 2p "$log" 2>/dev/null | grep -q 'not ready after 5 s, swaylock (no sign), password required: '; then ok "logs the swaylock fallback and its cause"; else ko "no log line for the fallback"; fi
+
 exit $fail

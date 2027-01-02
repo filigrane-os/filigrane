@@ -1,0 +1,114 @@
+#!/bin/sh
+# Keyboard layout of the session (niri): the Keyboard pane of Réglages, scripts and the assistant. Usage:
+# fili-keyboard get [--json]         the layout, variant and options of ~/.config/niri/keyboard.kdl
+#                                    (JSON {layout, variant, options}; "fr,us" is two layouts, switched with the keyboard)
+# fili-keyboard layouts              the layouts offered, as JSON [{id, name}] (the evdev rules of xkeyboard-config)
+# fili-keyboard variants LAYOUT      the variants of a layout, as JSON [{id, name}]
+# fili-keyboard set LAYOUT [VARIANT] change the layout (several: "fr,us" with "bepo," for the variants), keeping the options.
+#                                    keyboard.kdl is checked with `niri validate` (the old one is put back when niri refuses
+#                                    it), then niri reloads its config; XKB_LAYOUT and XKB_VARIANT are also written in the
+#                                    config.env of the personal layer, so that ./bootstrap.sh keeps the choice.
+#                                    The text console (KEYMAP, /etc/rc.conf) is not changed.
+# Tests: FILI_NIRI replaces niri, FILI_XKB_RULES the evdev.lst file, FILI_LAYER_ENV the config.env of the layer.
+# Messages in English, translated by lib/i18n/<language>.sh (see lib/i18n.sh)
+FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
+# shellcheck source=/dev/null disable=SC2059
+if [ -r "$FILI_LIB/i18n.sh" ]; then . "$FILI_LIB/i18n.sh"; else t() { _t=$1; shift; printf -- "$_t" "$@"; }; fi
+set -u
+NIRI="${FILI_NIRI:-niri}"
+rules="${FILI_XKB_RULES:-/usr/share/X11/xkb/rules/evdev.lst}"
+kdl="${XDG_CONFIG_HOME:-$HOME/.config}/niri/keyboard.kdl"
+
+usage() { t 'usage: fili-keyboard get [--json] | layouts | variants LAYOUT | set LAYOUT [VARIANT]\n' >&2; exit 2; }
+
+# A key of keyboard.kdl (layout, variant, options), "" when absent
+kdl_get() { sed -n "s/^[[:space:]]*$1[[:space:]]\{1,\}\"\([^\"]*\)\".*/\1/p" "$kdl" 2> /dev/null | head -n 1; }
+
+# The lines of a section of evdev.lst ("! layout", "! variant"): "id<TAB>description"
+section() {
+    awk -v s="! $1" '$0 == s { on = 1; next } /^!/ { on = 0 } on && NF {
+        id = $1; sub(/^[ \t]*[^ \t]+[ \t]+/, ""); print id "\t" $0 }' "$rules"
+}
+layouts_json() { section layout | jq -Rsc '[split("\n")[] | select(length > 0) | split("\t") | {id: .[0], name: .[1]}]'; }
+# Variants: "bepo<TAB>fr: French (BEPO)"
+variants_json() {
+    section variant | awk -F'\t' -v l="$1" 'index($2, l ": ") == 1 { print $1 "\t" substr($2, length(l) + 3) }' |
+        jq -Rsc '[split("\n")[] | select(length > 0) | split("\t") | {id: .[0], name: .[1]}]'
+}
+known_layout() { section layout | awk -F'\t' -v l="$1" '$1 == l { f = 1 } END { exit !f }'; }
+known_variant() { section variant | awk -F'\t' -v l="$1" -v v="$2" '$1 == v && index($2, l ": ") == 1 { f = 1 } END { exit !f }'; }
+
+# config.env of the personal layer (the repository is the one this script is linked from), "" without a layer
+layer_env() {
+    if [ -n "${FILI_LAYER_ENV+x}" ]; then printf '%s\n' "$FILI_LAYER_ENV"; return; fi
+    root="$(cd "$(dirname "$(readlink -f "$0")")/../../../.." 2> /dev/null && pwd)"
+    layer="$(cat "$root/.user-layer" 2> /dev/null)"
+    if [ -n "$layer" ] && [ "$layer" != none ]; then printf '%s\n' "$root/users/$layer/config.env"; fi
+}
+# layer_set VAR VALUE: in the config.env of the personal layer, keeping the form of the line (VAR="${VAR:-value}")
+layer_set() {
+    cfgenv="$(layer_env)"
+    [ -n "$cfgenv" ] && [ -f "$cfgenv" ] && [ -w "$cfgenv" ] || return 0
+    if grep -q "^$1=\"\${$1:-" "$cfgenv"; then
+        sed -i "s|^$1=\"\${$1:-[^}]*}\"|$1=\"\${$1:-$2}\"|" "$cfgenv"
+    elif grep -q "^$1=" "$cfgenv"; then
+        sed -i "s|^$1=.*|$1=\"$2\"|" "$cfgenv"
+    else
+        printf '%s="${%s:-%s}"\n' "$1" "$1" "$2" >> "$cfgenv"
+    fi
+}
+
+# write_kdl LAYOUT VARIANT OPTIONS FILE (the same text as bootstrap.sh)
+write_kdl() {
+    printf '%s\n' "// Generated from config.env (XKB_LAYOUT, XKB_VARIANT, XKB_OPTIONS) by bootstrap.sh or fili-keyboard, do not edit here" \
+        "input {" "    keyboard {" "        xkb {" "            layout \"$1\"" "            variant \"$2\"" \
+        "            options \"$3\"" "        }" "    }" "}" > "$4"
+}
+
+case "${1:-get}" in
+get)
+    if [ "${2:-}" = --json ]; then
+        jq -cn --arg l "$(kdl_get layout)" --arg v "$(kdl_get variant)" --arg o "$(kdl_get options)" '{layout: $l, variant: $v, options: $o}'
+    else
+        printf '%s %s\n' "$(kdl_get layout)" "$(kdl_get variant)"
+    fi
+    ;;
+layouts) [ -r "$rules" ] || { t 'no keyboard layouts: %s is missing\n' "$rules" >&2; exit 1; }; layouts_json ;;
+variants)
+    [ $# = 2 ] || usage
+    [ -r "$rules" ] || { t 'no keyboard layouts: %s is missing\n' "$rules" >&2; exit 1; }
+    variants_json "$2"
+    ;;
+set)
+    [ $# = 2 ] || [ $# = 3 ] || usage
+    layout="$2" variant="${3:-}"
+    case "$layout$variant" in *[!a-z0-9_,-]*) t 'not a keyboard layout: %s %s\n' "$layout" "$variant" >&2; exit 2 ;; esac
+    [ -n "$layout" ] || usage
+    [ -r "$rules" ] || { t 'no keyboard layouts: %s is missing\n' "$rules" >&2; exit 1; }
+    # Each layout of the list must exist, and its variant (same place in the variant list) with it
+    n=1
+    for l in $(printf '%s' "$layout" | tr ',' ' '); do
+        v="$(printf '%s' "$variant" | cut -d, -f"$n")"
+        known_layout "$l" || { t 'unknown keyboard layout: %s\n' "$l" >&2; exit 2; }
+        [ -z "$v" ] || known_variant "$l" "$v" || { t 'unknown variant %s of the layout %s\n' "$v" "$l" >&2; exit 2; }
+        n=$((n + 1))
+    done
+    [ "$(printf '%s' "$variant" | tr -cd , | wc -c)" -lt "$((n - 1))" ] || { t 'more variants than layouts: %s\n' "$variant" >&2; exit 2; }
+    options="$(kdl_get options)"
+    mkdir -p "$(dirname "$kdl")"
+    old="$kdl.old.$$"
+    if [ -f "$kdl" ]; then cp "$kdl" "$old"; fi
+    write_kdl "$layout" "$variant" "$options" "$kdl.new.$$" && mv "$kdl.new.$$" "$kdl"
+    if ! $NIRI validate > /dev/null 2>&1; then
+        if [ -f "$old" ]; then mv "$old" "$kdl"; else rm -f "$kdl"; fi
+        t 'niri refused the layout %s, the keyboard is unchanged\n' "$layout" >&2
+        exit 1
+    fi
+    rm -f "$old"
+    layer_set XKB_LAYOUT "$layout"
+    layer_set XKB_VARIANT "$variant"
+    # niri follows its files, this makes it at once (no niri session: nothing to reload)
+    $NIRI msg action load-config-file > /dev/null 2>&1 || true
+    ;;
+*) usage ;;
+esac

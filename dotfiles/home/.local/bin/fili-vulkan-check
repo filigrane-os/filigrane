@@ -1,0 +1,131 @@
+#!/bin/sh
+# fili-vulkan-check: exits 0 when Qt Quick can safely draw through Vulkan on this machine, 1 otherwise.
+# Run by ~/.zprofile before niri starts: QSG_RHI_BACKEND=vulkan is exported only on success.
+# Why a check and not a fixed setting: Qt does not fall back to OpenGL when QSG_RHI_BACKEND=vulkan fails
+# (no ICD: the window crashes; ICD without device, as in a VM with virtio-gpu: "Failed to initialize graphics
+# backend for Vulkan", abort). Every Qt Quick window would then fail to open, so the answer must be "no" whenever
+# in doubt (Qt then uses OpenGL, its default).
+# Steps: 1. a render node bound to a hardware GPU driver (VMs and simple framebuffers are left to OpenGL);
+#        2. a real probe (Vulkan instance with Wayland surface support, a hardware GPU, not lavapipe/llvmpipe,
+#           a graphics queue and a device with swapchain support), under a timeout so a stuck driver never
+#           holds the login.
+# Environment (tests): FILI_DRM_DIR (default /sys/class/drm), FILI_VULKAN_PROBE (command run instead of the
+# built-in probe), FILI_VULKAN_TIMEOUT (seconds, default 4).
+DRM="${FILI_DRM_DIR:-/sys/class/drm}"
+TIMEOUT="${FILI_VULKAN_TIMEOUT:-4}"
+
+say() { echo "fili-vulkan-check: $*" >&2; }
+
+hw=""
+for node in "$DRM"/renderD*; do
+    [ -e "$node/device/driver" ] || continue
+    drv="$(basename "$(readlink -f "$node/device/driver")")"
+    case "$drv" in
+        # Drivers with a hardware Vulkan driver (anv/hasvk, radv, NVIDIA, NVK)
+        i915|xe|amdgpu|nvidia|nouveau) hw="$hw $drv" ;;
+        # Anything else (virtio_gpu, vmwgfx, qxl, bochs, radeon, simpledrm...) is not trusted
+        *) say "render node $(basename "$node"): driver $drv not trusted for Vulkan" ;;
+    esac
+done
+if [ -z "$hw" ]; then
+    say "no render node of a hardware GPU: OpenGL"
+    exit 1
+fi
+
+if [ -n "$FILI_VULKAN_PROBE" ]; then
+    timeout "$TIMEOUT" sh -c "$FILI_VULKAN_PROBE"
+else
+    timeout "$TIMEOUT" python3 -I - <<'EOF'
+import ctypes, sys
+
+def fail(msg):
+    print("fili-vulkan-check: " + msg, file=sys.stderr)
+    sys.exit(1)
+
+try:
+    vk = ctypes.CDLL("libvulkan.so.1")
+except OSError:
+    fail("no Vulkan loader: OpenGL")
+
+c_p = ctypes.c_void_p
+u32 = ctypes.c_uint32
+
+class AppInfo(ctypes.Structure):
+    _fields_ = [("sType", ctypes.c_int), ("pNext", c_p), ("pApplicationName", ctypes.c_char_p),
+                ("applicationVersion", u32), ("pEngineName", ctypes.c_char_p), ("engineVersion", u32),
+                ("apiVersion", u32)]
+
+class InstanceInfo(ctypes.Structure):
+    _fields_ = [("sType", ctypes.c_int), ("pNext", c_p), ("flags", u32), ("pApplicationInfo", ctypes.POINTER(AppInfo)),
+                ("enabledLayerCount", u32), ("ppEnabledLayerNames", c_p),
+                ("enabledExtensionCount", u32), ("ppEnabledExtensionNames", ctypes.POINTER(ctypes.c_char_p))]
+
+class QueueInfo(ctypes.Structure):
+    _fields_ = [("sType", ctypes.c_int), ("pNext", c_p), ("flags", u32), ("queueFamilyIndex", u32),
+                ("queueCount", u32), ("pQueuePriorities", ctypes.POINTER(ctypes.c_float))]
+
+class DeviceInfo(ctypes.Structure):
+    _fields_ = [("sType", ctypes.c_int), ("pNext", c_p), ("flags", u32), ("queueCreateInfoCount", u32),
+                ("pQueueCreateInfos", ctypes.POINTER(QueueInfo)), ("enabledLayerCount", u32),
+                ("ppEnabledLayerNames", c_p), ("enabledExtensionCount", u32),
+                ("ppEnabledExtensionNames", ctypes.POINTER(ctypes.c_char_p)), ("pEnabledFeatures", c_p)]
+
+for name in ("vkCreateInstance", "vkEnumeratePhysicalDevices", "vkCreateDevice"):
+    getattr(vk, name).restype = ctypes.c_int
+vk.vkCreateInstance.argtypes = [c_p, c_p, ctypes.POINTER(c_p)]
+vk.vkEnumeratePhysicalDevices.argtypes = [c_p, ctypes.POINTER(u32), ctypes.POINTER(c_p)]
+vk.vkGetPhysicalDeviceProperties.argtypes = [c_p, c_p]
+vk.vkGetPhysicalDeviceQueueFamilyProperties.argtypes = [c_p, ctypes.POINTER(u32), c_p]
+vk.vkCreateDevice.argtypes = [c_p, c_p, c_p, ctypes.POINTER(c_p)]
+vk.vkDestroyDevice.argtypes = [c_p, c_p]
+vk.vkDestroyInstance.argtypes = [c_p, c_p]
+
+app = AppInfo(0, None, b"fili-vulkan-check", 1, None, 0, 1 << 22)  # Vulkan 1.0, what Qt asks for at least
+exts = (ctypes.c_char_p * 2)(b"VK_KHR_surface", b"VK_KHR_wayland_surface")
+inst = c_p()
+r = vk.vkCreateInstance(ctypes.byref(InstanceInfo(1, None, 0, ctypes.pointer(app), 0, None, 2, exts)), None,
+                        ctypes.byref(inst))
+if r != 0:
+    fail("no Vulkan instance with Wayland surfaces (VkResult %d): OpenGL" % r)
+
+count = u32(0)
+vk.vkEnumeratePhysicalDevices(inst, ctypes.byref(count), None)
+devs = (c_p * max(count.value, 1))()
+vk.vkEnumeratePhysicalDevices(inst, ctypes.byref(count), devs)
+ok = False
+for i in range(count.value):
+    props = ctypes.create_string_buffer(1024)  # VkPhysicalDeviceProperties: deviceType at 16, deviceName at 20
+    vk.vkGetPhysicalDeviceProperties(devs[i], props)
+    kind = int.from_bytes(props.raw[16:20], "little")
+    name = props.raw[20:276].split(b"\0")[0].decode(errors="replace")
+    if kind not in (1, 2):  # 1 integrated, 2 discrete; 3 virtual and 4 CPU (lavapipe) are left to OpenGL
+        print("fili-vulkan-check: %s is not a hardware GPU (type %d)" % (name, kind), file=sys.stderr)
+        continue
+    n = u32(0)
+    vk.vkGetPhysicalDeviceQueueFamilyProperties(devs[i], ctypes.byref(n), None)
+    fams = ctypes.create_string_buffer(24 * max(n.value, 1))  # VkQueueFamilyProperties: 24 bytes, queueFlags first
+    vk.vkGetPhysicalDeviceQueueFamilyProperties(devs[i], ctypes.byref(n), fams)
+    gfx = [f for f in range(n.value) if int.from_bytes(fams.raw[24 * f:24 * f + 4], "little") & 1]
+    if not gfx:
+        continue
+    prio = ctypes.c_float(1.0)
+    queue = QueueInfo(2, None, 0, gfx[0], 1, ctypes.pointer(prio))
+    dexts = (ctypes.c_char_p * 1)(b"VK_KHR_swapchain")
+    dev = c_p()
+    r = vk.vkCreateDevice(devs[i], ctypes.byref(DeviceInfo(3, None, 0, 1, ctypes.pointer(queue), 0, None, 1, dexts, None)),
+                          None, ctypes.byref(dev))
+    if r == 0:
+        vk.vkDestroyDevice(dev, None)
+        print("fili-vulkan-check: Vulkan on %s" % name, file=sys.stderr)
+        ok = True
+        break
+    print("fili-vulkan-check: %s: no device (VkResult %d)" % (name, r), file=sys.stderr)
+vk.vkDestroyInstance(inst, None)
+if not ok:
+    fail("no usable hardware Vulkan device: OpenGL")
+EOF
+fi
+r=$?
+[ "$r" -eq 124 ] && say "probe timed out after ${TIMEOUT}s: OpenGL"
+[ "$r" -eq 0 ] || exit 1
+exit 0

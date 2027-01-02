@@ -2,7 +2,7 @@
 // (Mod+Alt+Escape, `fili-force-quit`, `fili-shell forcequit`). Its own short-lived Quickshell instance
 // (quickshell -p ~/.config/fili-force-quit), started by ~/.local/bin/fili-force-quit at a high priority, apart from the
 // fili-shell: when the fili-shell or an application freezes the desktop, this one still opens, lists the applications
-// from niri and kills the one chosen. Software rendering (no GPU state shared with a frozen application), overlay layer
+// from niri (those that no longer respond first) and kills the one chosen. Software rendering (no GPU state shared with a frozen application), overlay layer
 // above everything but the lock screen, keyboard taken.
 // ↑ ↓ choose, Enter or "Force Quit" asks to confirm, Enter again kills the process (SIGKILL, like the Mac: unsaved
 // changes are lost); Escape cancels the confirmation, then closes. The process quits once the window closes.
@@ -131,7 +131,7 @@ ShellRoot {
                                         Layout.maximumWidth: 220
                                         text: row.modelData.detail
                                         visible: text !== ""
-                                        color: fq.brume2
+                                        color: row.modelData.hung ? fq.cendre : fq.brume2
                                         elide: Text.ElideRight
                                         font { family: fq.font; pixelSize: 12 }
                                     }
@@ -140,7 +140,7 @@ ShellRoot {
                                     id: rowArea
                                     anchors.fill: parent
                                     hoverEnabled: true
-                                    onClicked: if (fq.confirming === null) fq.current = row.index
+                                    onClicked: if (fq.confirming === null) fq.select(row.index)
                                     onDoubleClicked: if (fq.confirming === null) fq.ask(row.index)
                                 }
                             }

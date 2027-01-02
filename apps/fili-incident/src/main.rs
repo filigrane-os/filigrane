@@ -24,6 +24,7 @@
 // fili-incident ignore ID | clear  forgets an incident | removes the ignored and reported ones older than 30 days
 // An incident is ~/.local/state/filigrane/incidents/<id>.json, written by the application (apps/fili-music/src/logs.rs):
 // {id, app, repo, version, kind, signature, message, when, state, log: [lines]}; state: new | notified | ignored | reported.
+use std::fmt::Write as _;
 use std::{
     env, fs,
     io::Write,
@@ -100,7 +101,7 @@ fn incidents() -> Vec<(String, Value)> {
 
 // Stable across builds, unlike the standard hasher (FNV-1a, 64 bits)
 fn signature(s: &str) -> String {
-    format!("{:016x}", s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3)))
+    format!("{:016x}", s.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)))
 }
 
 // An application that uses too much, found by fili-stats in its history. Recorded and shown, never sent to GitHub: the
@@ -118,7 +119,7 @@ fn oom(app: &str, mib: &str) -> Result<(), String> {
 // A problem of the computer itself, not of a program (the sound stack, the Wi-Fi), found by fili-doctor. The same message
 // within the hour is the same problem: recorded once
 fn system(area: &str, message: &str) -> Result<(), String> {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
     let sig = signature(&format!("system {area} {message}"));
     let recent = incidents().iter().any(|(_, i)| text(i, "signature") == sig && now - i["when"].as_i64().unwrap_or(0) < 3600);
     if recent {
@@ -132,7 +133,7 @@ fn record(app: &str, kind: &str, message: &str) -> Result<(), String> {
 }
 
 fn record_with(app: &str, kind: &str, message: &str, sig: &str) -> Result<(), String> {
-    let when = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let when = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let id = format!("{}-{when}-{kind}", app.replace(['/', '\\', ' '], "_"));
     let kernel = fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
     let incident = json!({
@@ -303,53 +304,49 @@ fn submit(id: &str, yes: bool) -> Result<(), String> {
     if !reportable(&incident) {
         return Err("an incident about memory or usage is not reported".into());
     }
-    match find_existing(&incident)? {
-        Some(found) => {
-            let (number, url) = (found["number"].as_i64().unwrap_or(0), found["url"].as_str().unwrap_or("").to_string());
-            println!("Already reported: #{number} {} ({url})", found["title"].as_str().unwrap_or(""));
-            if yes && gh_ready() {
-                let api = format!("repos/{repo}/issues/{number}/reactions");
-                run("gh", &["api", "-X", "POST", &api, "-f", "content=+1"]).ok_or("gh could not add the +1")?;
-                println!("+1 added.");
-            } else {
-                println!(
-                    "Add a 👍 on the page (opened); {}.",
-                    if yes { "gh is missing or not logged in" } else { "nothing was sent: run again with --yes to +1 with gh" }
-                );
-                open(&url);
-            }
-            set_state(id, "reported", Some(("issue", &url)));
+    if let Some(found) = find_existing(&incident)? {
+        let (number, url) = (found["number"].as_i64().unwrap_or(0), found["url"].as_str().unwrap_or("").to_string());
+        println!("Already reported: #{number} {} ({url})", found["title"].as_str().unwrap_or(""));
+        if yes && gh_ready() {
+            let api = format!("repos/{repo}/issues/{number}/reactions");
+            run("gh", &["api", "-X", "POST", &api, "-f", "content=+1"]).ok_or("gh could not add the +1")?;
+            println!("+1 added.");
+        } else {
+            println!(
+                "Add a 👍 on the page (opened); {}.",
+                if yes { "gh is missing or not logged in" } else { "nothing was sent: run again with --yes to +1 with gh" }
+            );
+            open(&url);
         }
-        None => {
-            let (title, body) = issue(&incident);
-            if yes && gh_ready() {
-                let mut c = Command::new("gh")
-                    .args(["issue", "create", "--repo", &repo, "--title", &title, "--body-file", "-"])
-                    .stdin(Stdio::piped())
-                    .stdout(Stdio::piped())
-                    .stderr(Stdio::null())
-                    .spawn()
-                    .map_err(|e| e.to_string())?;
-                c.stdin.take().ok_or("no stdin")?.write_all(body.as_bytes()).map_err(|e| e.to_string())?;
-                let out = c.wait_with_output().map_err(|e| e.to_string())?;
-                if !out.status.success() {
-                    return Err("gh could not create the issue".into());
-                }
-                let url = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                println!("Issue created: {url}");
-                set_state(id, "reported", Some(("issue", &url)));
-            } else {
-                // No gh or no account: the form of GitHub, filled in; the whole report is in the clipboard (a URL is short)
-                copy(&body);
-                let short = shorten(&body, 3500);
-                let url =
-                    format!("https://github.com/{repo}/issues/new?title={}&body={}", url_encode(&title), url_encode(&short));
-                open(&url);
-                println!(
-                    "Not reported yet: the issue form is open, filled in (the full report is in the clipboard).\nSend it there with a GitHub account."
-                );
-                set_state(id, "reported", Some(("issue", "form opened")));
+        set_state(id, "reported", Some(("issue", &url)));
+    } else {
+        let (title, body) = issue(&incident);
+        if yes && gh_ready() {
+            let mut c = Command::new("gh")
+                .args(["issue", "create", "--repo", &repo, "--title", &title, "--body-file", "-"])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|e| e.to_string())?;
+            c.stdin.take().ok_or("no stdin")?.write_all(body.as_bytes()).map_err(|e| e.to_string())?;
+            let out = c.wait_with_output().map_err(|e| e.to_string())?;
+            if !out.status.success() {
+                return Err("gh could not create the issue".into());
             }
+            let url = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            println!("Issue created: {url}");
+            set_state(id, "reported", Some(("issue", &url)));
+        } else {
+            // No gh or no account: the form of GitHub, filled in; the whole report is in the clipboard (a URL is short)
+            copy(&body);
+            let short = shorten(&body, 3500);
+            let url = format!("https://github.com/{repo}/issues/new?title={}&body={}", url_encode(&title), url_encode(&short));
+            open(&url);
+            println!(
+                "Not reported yet: the issue form is open, filled in (the full report is in the clipboard).\nSend it there with a GitHub account."
+            );
+            set_state(id, "reported", Some(("issue", "form opened")));
         }
     }
     Ok(())
@@ -368,12 +365,13 @@ fn pr_text(incident: &Value, title: Option<&str>, summary: &str, issue_number: O
     let mut body = redact(summary.trim());
     body.push_str("\n\n");
     if let Some(n) = issue_number {
-        body.push_str(&format!("Fixes #{n}\n\n"));
+        let _ = write!(body, "Fixes #{n}\n\n");
     }
-    body.push_str(&format!(
+    let _ = write!(
+        body,
         "<!-- fili-incident:{} -->\n_Prepared on the reporter's machine by its assistant from a fili-incident report; the private details were removed. Not reviewed by a maintainer yet._\n",
         text(incident, "signature")
-    ));
+    );
     (title, body)
 }
 
@@ -517,7 +515,7 @@ fn parse_handler(name: &str, text: &str) -> Option<Handler> {
     })
 }
 
-/// Folders that hold handlers: the user's own first, then what the packages ship (FILI_SHELL_DIRS replaces the packages', for tests)
+/// Folders that hold handlers: the user's own first, then what the packages ship (`FILI_SHELL_DIRS` replaces the packages', for tests)
 fn handler_dirs() -> Vec<PathBuf> {
     let config = env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| format!("{}/.config", home()));
     let mut dirs = vec![PathBuf::from(config).join("filigrane/incident")];
@@ -649,7 +647,9 @@ fn notify(id: &str) -> Result<(), String> {
 
 fn clear() -> usize {
     let month = 30 * 24 * 3600;
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
     incidents()
         .into_iter()
         .filter(|(_, i)| matches!(text(i, "state"), "ignored" | "reported") && now - i["when"].as_i64().unwrap_or(now) > month)
@@ -716,7 +716,7 @@ fn main() {
             println!("{title}\n\n{body}");
         }),
         // --pr: the issue and the fix go together (the issue first, then the pull request that fixes it)
-        ["submit", id] if pr_flag => submit(id, yes).and_then(|_| pr(id, dir_opt.as_deref().unwrap_or("."), title_opt.as_deref(), body_opt.as_deref(), yes)),
+        ["submit", id] if pr_flag => submit(id, yes).and_then(|()| pr(id, dir_opt.as_deref().unwrap_or("."), title_opt.as_deref(), body_opt.as_deref(), yes)),
         ["submit", id] => submit(id, yes),
         ["pr", id] => pr(id, dir_opt.as_deref().unwrap_or("."), title_opt.as_deref(), body_opt.as_deref(), yes),
         ["ignore", id] => load(id).map(|_| set_state(id, "ignored", None)),

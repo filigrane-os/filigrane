@@ -43,6 +43,18 @@ bad "a required argument after an optional one" '.actions[0].args = "[A] B"' "af
 bad "actions without the verb action" '.commands |= map(select(.verb != "action"))' "needs the verb"
 bad "a malformed pattern" '.action_patterns = [{"pattern":"open","summary":"Open"}]' "name:<param>"
 check "the format accepts args and patterns" 'jq ".actions[0].args = \"[NAME] [MODE]\" | .action_patterns = [{\"pattern\":\"open:<id>\",\"summary\":\"Open one\"}]" "$T/shell/ctl/demo.json" > "$T/f/demo.json"; python3 -I "$LINT" "$T/f/demo.json" > /dev/null'
+# Views (Disposition, `Name:view`): a name, a label, commands of the catalog
+VIEWS='.views = [{"name":"home","label":"Home","ctl":["action go ~","state"]}]'
+check "the format accepts views" 'jq "$VIEWS" "$T/shell/ctl/demo.json" > "$T/f/demo.json"; python3 -I "$LINT" "$T/f/demo.json" > /dev/null'
+bad "a view without label" "$VIEWS | del(.views[0].label)" "missing label"
+bad "a view name with a capital" "$VIEWS | .views[0].name = \"Home\"" "views\[0\]: name"
+bad "a view twice" "$VIEWS | .views += [.views[0]]" "view home is listed twice"
+bad "a view command that is not a verb" "$VIEWS | .views[0].ctl = [\"open x\"]" "open is not a verb"
+bad "a view action the catalog lacks" "$VIEWS | .views[0].ctl = [\"action fly\"]" "no action fly"
+bad "a view without commands" "$VIEWS | .views[0].ctl = []" "a list of 1-4"
+check "a view may run a family of actions" 'jq "$VIEWS | .action_patterns = [{\"pattern\":\"open:<id>\",\"summary\":\"Open one\"}] | .views[0].ctl = [\"action open:3\"]" "$T/shell/ctl/demo.json" > "$T/f/demo.json"; python3 -I "$LINT" "$T/f/demo.json" > /dev/null'
+check "show lists the views" 'mkdir -p "$T/v/ctl"; jq "$VIEWS" "$T/shell/ctl/demo.json" > "$T/v/ctl/demo.json"; FILI_SHELL_DIRS="$T/v" fili-api show demo | grep -q "^  home  Home  (action go ~; state)"'
+check "a previous copy of the validator is listed by its sha256" 'grep -Eq "^[0-9a-f]{64} " "$ROOT/tests/fili-shell/fili-api-lint.previous"'
 check "a file is named after its app id" 'cp "$T/shell/ctl/demo.json" "$T/other.json"; python3 -I "$LINT" "$T/other.json" | grep -q "is named other.json"'
 check "fili-api check is the same validator" 'jq ".extra = 1" "$T/shell/ctl/demo.json" > "$T/f/demo.json"; out="$(fili-api check "$T/f/demo.json")"; [ $? -ne 0 ] && echo "$out" | grep -q "unknown key extra"'
 
@@ -102,7 +114,9 @@ for pin in "$ROOT"/apps/*/upstream; do
     # An application whose sources are in a workspace (fili-ai: crates/fili-ai-window) is checked from that crate
     root="$src"; [ -d "$src/src" ] || root="$(dirname "$(ls -d "$src"/crates/*/shell 2> /dev/null | head -1)")"
     check "$app: its catalog follows the format and its source" 'python3 -I "$src/scripts/fili-api-lint" --app "$root" > /dev/null'
-    check "$app: its fili-api-lint is the distribution one" 'cmp -s "$src/scripts/fili-api-lint" "$LINT"'
+    check "$app: its catalog follows the distribution's format" 'python3 -I "$LINT" "$src"/shell/ctl/*.json > /dev/null'
+    # The same copy, or a previous one listed in fili-api-lint.previous (the pin catches up at its next release)
+    check "$app: its fili-api-lint is the distribution one" 'cmp -s "$src/scripts/fili-api-lint" "$LINT" || grep -q "^$(sha256sum < "$src/scripts/fili-api-lint" | cut -d" " -f1) " "$ROOT/tests/fili-shell/fili-api-lint.previous"'
     for p in "$src"/shell/contacts/*.toml; do
         [ -f "$p" ] && check "$app: its contacts provider follows the format" 'python3 -I "$CL" provider "$p" > /dev/null'
     done

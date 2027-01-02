@@ -1,6 +1,6 @@
 #!/bin/sh
 # Programs started at login (the "Login" page of Settings). Usage:
-# fili-login list                     the items: id, state, name, command
+# fili-login list [--json]            the items: id, state, name, command (--json: [{id, name, command, enabled}])
 # fili-login add NAME COMMAND         add an item (enabled); prints its id
 # fili-login edit ID NAME COMMAND     change the name and the command of an item
 # fili-login remove ID                remove an item
@@ -45,7 +45,20 @@ commit() { cat "$1" > "$conf"; rm -f "$1"; }
 
 need_item() { valid_id "$1" || die "$(t 'Invalid id: %s' "$1")"; has "$1" || die "$(t 'No such item: %s (fili-login list)' "$1")"; }
 
+# A text as a JSON string: names and commands hold no double quote nor backslash (check_text), only tabs to escape
+json_str() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\t/\\t/g')"; }
+cmd_list_json() {
+    sep=''; printf '['
+    for i in $(ids); do
+        on=true; [ "$(val "$i" enabled)" = false ] && on=false
+        printf '%s{"id":"%s","name":%s,"command":%s,"enabled":%s}' "$sep" "$i" "$(json_str "$(val "$i" name)")" "$(json_str "$(val "$i" command)")" "$on"
+        sep=','
+    done
+    printf ']\n'
+}
+
 cmd_list() {
+    [ "${1:-}" = --json ] && { cmd_list_json; return; }
     printf '%-18s %-5s %-22s %s\n' ID STATE NAME COMMAND
     for i in $(ids); do
         state=on; [ "$(val "$i" enabled)" = false ] && state=off
@@ -143,7 +156,7 @@ cmd_start() {
 }
 
 case "${1:-list}" in
-    list) cmd_list ;;
+    list) cmd_list "${2:-}" ;;
     add) cmd_add "${2:-}" "${3:-}" ;;
     edit) cmd_edit "${2:-}" "${3:-}" "${4:-}" ;;
     remove) cmd_remove "${2:-}" ;;

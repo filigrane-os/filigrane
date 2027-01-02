@@ -13,6 +13,7 @@
 //! the theme (its neutrals, its hues, each hue also deeper and brighter): the icon uses the colours of the theme only.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -189,7 +190,7 @@ fn by_role(svg: &str, p: &Palette, light: bool) -> Option<String> {
     Some(out)
 }
 
-/// The colours of the theme an icon may use, with their OKLab coordinates
+/// The colours of the theme an icon may use, with their `OKLab` coordinates
 struct Swatches {
     colours: Vec<(Rgb, [f32; 3])>,
 }
@@ -215,9 +216,11 @@ const HUES: &[&str] = &[
     "magenta",
 ];
 
+// the names of the OKLab formula
+#[allow(clippy::many_single_char_names)]
 fn oklab([r, g, b]: Rgb) -> [f32; 3] {
     let lin = |v: u8| {
-        let c = v as f32 / 255.0;
+        let c = f32::from(v) / 255.0;
         if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
     };
     let (r, g, b) = (lin(r), lin(g), lin(b));
@@ -231,9 +234,11 @@ fn oklab([r, g, b]: Rgb) -> [f32; 3] {
     ]
 }
 
+// the value is between two u8 (t is clamped to 0..=1), so the cast neither truncates nor loses a sign
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
     let t = t.clamp(0.0, 1.0);
-    std::array::from_fn(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * t).round() as u8)
+    std::array::from_fn(|i| (f32::from(a[i]) + (f32::from(b[i]) - f32::from(a[i])) * t).round() as u8)
 }
 
 fn swatches(p: &Palette) -> Option<Swatches> {
@@ -349,7 +354,7 @@ fn generate(mode: &str, accent: &str) -> Result<(), String> {
         let Some(source) = source_of(name) else { continue };
         match draw(&source, &dir, n, &p, light, &ramp) {
             Ok(out) => {
-                index.push_str(&format!("{name}\t{}\n", out.display()));
+                let _ = writeln!(index, "{name}\t{}", out.display());
                 done += 1;
             }
             Err(e) => {

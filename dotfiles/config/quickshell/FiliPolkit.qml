@@ -63,6 +63,7 @@ Singleton {
                 color: FiliTheme.nuit
                 border { color: FiliTheme.border; width: FiliTheme.borderWidth }
                 radius: FiliTheme.radiusWindow
+                FiliCardDecor {}
 
                 ColumnLayout {
                     id: body

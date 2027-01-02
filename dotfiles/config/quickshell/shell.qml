@@ -15,6 +15,11 @@ ShellRoot {
         model: BarLayout.barScreens
         FiliBar {}
     }
+    // Ornaments of the theme in use, on every screen (bar/FiliDecor.qml, [decor] of the theme)
+    Variants {
+        model: Quickshell.screens
+        FiliDecor {}
+    }
     // Taskbar (Quai): one per screen, every window by workspace (bar/FiliTaskbar.qml, settings [taskbar] of fili-bar.toml)
     Variants {
         model: TaskbarLayout.screens
@@ -31,9 +36,10 @@ ShellRoot {
         FiliAudioSwitch.open;
         FiliPolkit.open;
         FiliSwitcher.open;
+        FiliArrange.open;
         FiliOsd.open;
         FiliShell.fifo;
-        FiliHotkeys.startup();
+        FiliGuide.startup();
     }
 
     Connections {
@@ -45,6 +51,8 @@ ShellRoot {
                 AppMenu.summon(action);
             else if (target === "hotkeys")
                 FiliHotkeys.toggle();
+            else if (target === "welcome" || target === "tips")
+                FiliGuide.show(target);
             else if (target === "about")
                 FiliAbout.toggle();
             else if (target === "settings")
@@ -55,6 +63,10 @@ ShellRoot {
                 else
                     TaskbarHint.type(action);
             }
+            else if (target === "arrange")
+                FiliArrange.toggle();
+            else if (target === "identify")
+                FiliIdentify.identify();
             else if (target === "switcher")
                 FiliSwitcher.step(action, args[0] === "app");
             else if (target === "osd")

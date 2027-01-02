@@ -4,6 +4,16 @@
 # In auto mode (inactivity, sleep): no lock if the current Wi-Fi is in
 # ~/.config/lock-trusted (one SSID per line, local file outside the repository). The manual lock always locks.
 run="${XDG_RUNTIME_DIR:-/tmp}"
+mode=${1:-manual}
+# Which locker locked, how fast, and whether the password is required (the sign grid is hidden then): one line per lock
+# in logs/fili-lock.log, the last 200 kept. Nothing typed or drawn is ever written there.
+note() {
+    log="${XDG_STATE_HOME:-$HOME/.local/state}/filigrane/logs/fili-lock.log"
+    mkdir -p "${log%/*}" 2>/dev/null || return 0
+    why=$(PATH="$HOME/.local/bin:$PATH" fili-lock-auth status 2>/dev/null | sed -n 's/.*"password":"\([a-z]*\)".*/\1/p')
+    echo "$(date '+%F %T') $mode: $1, password required: ${why:-no}" >> "$log"
+    if [ "$(wc -l < "$log")" -gt 250 ]; then tail -n 200 "$log" > "$log.tmp" && mv "$log.tmp" "$log"; fi
+}
 pgrep -x swaylock >/dev/null && exit 0
 [ -f "$run/fili-lock.pid" ] && kill -0 "$(cat "$run/fili-lock.pid")" 2>/dev/null && exit 0
 if [ "$1" = auto ] && [ -f "$HOME/.config/lock-trusted" ]; then
@@ -22,6 +32,7 @@ case "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/filigrane/accent" 2>/dev/null
     *) acc=dbe7f4 ;;
 esac
 pid=
+failed=
 if command -v quickshell >/dev/null && [ -f "$HOME/.config/fili-lock/shell.qml" ]; then
     ready="$run/fili-lock.ready"
     rm -f "$ready"
@@ -35,12 +46,16 @@ if command -v quickshell >/dev/null && [ -f "$HOME/.config/fili-lock/shell.qml" 
         [ -n "$pid" ] && kill "$pid" 2>/dev/null
         rm -f "$run/fili-lock.pid"
         pid=
+        failed="fili-lock not ready after 5 s, "
+    else
+        note "fili-lock in $((i / 10)).$((i % 10)) s"
     fi
     rm -f "$ready"
 fi
 if [ -z "$pid" ]; then
     set -- --ring-ver-color "$acc" --key-hl-color "$acc" --text-ver-color "$acc"
     if [ -f "$img" ]; then swaylock -f -i "$img" "$@"; else swaylock -f "$@"; fi || exit
+    note "${failed}swaylock (no sign)"
     pid=$(pgrep -nx swaylock) || exit 0
 fi
 # Locked and idle: screen off after one minute (the swayidle one, 10 min, counts from the last

@@ -111,6 +111,7 @@ Small native programs (Rust and Qt Quick), built on one shared kit, [`fili-ui`](
 | **Aiguillage** | [`fili-branch`](https://github.com/filigrane-os/fili-branch) | The git branches of the machine: conflicts, tests, merge with undo. |
 | **Douane** | [`fili-firewall`](https://github.com/filigrane-os/fili-firewall) | Outgoing firewall per program, enforced in the kernel (eBPF): all, chosen sites, local network only or nothing, and a refusal that says why. |
 | **Sismographe** | [`fili-stats`](https://github.com/filigrane-os/fili-stats) | What each application and service uses over time: processor, memory, network, disk, and what looks wrong. |
+| **Réglages** | [`fili-settings`](https://github.com/filigrane-os/fili-settings) | The settings of the computer in one window, like the System Preferences of Mac OS X; each pane changes a setting through the command that owns it. |
 | **Arrivage** | [`fili-update`](https://github.com/filigrane-os/fili-update) | The updates of the computer by source (packages, Filigrane), installed in one click. |
 | **PhotoCraft** | [`fili-photocraft`](https://github.com/filigrane-os/fili-photocraft) | Image editor on the PhotoCraft engine (young, not part of the distribution yet). |
 | **Lia** | [`fili-ai`](https://github.com/filigrane-os/fili-ai) | The optional AI assistant, [below](#the-ai). |
@@ -125,11 +126,11 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 
 | App | Measured at | Window RSS | PSS | Private | CPU idle | Conditions |
 |---|---|---|---|---|---|---|
-| Casier | 1.32.2 | ~91 MB | 47 MB | 43 MB | none measurable | offscreen, empty home folder; optional resident mode |
+| Casier | 1.35.0 | ~97 MB | 59 MB | 50 MB | none measurable | offscreen, empty home folder; optional resident mode |
 | Agenda | 0.7.1 | ~100 MB | 71 MB | 64 MB | < 0.1 % | offscreen, empty profile; the bar runs `fili-cal tick` once a minute |
-| Carnet | 0.9.0 | ~97 MB | 53 MB | 47 MB | none measurable | offscreen, one text note; media playback not measured |
+| Carnet | 0.16.1 | ~109 MB | 70 MB | 59 MB | none measurable | offscreen, one text note, one pane; a real window on the desktop adds the GPU and Wayland buffers (0.12.0: ~187 MB, PSS 86 MB); media playback not measured |
 | Épreuve | 1.9.2 | ~92 MB | 43 MB | 35 MB | none | offscreen, no document |
-| Facteur | 1.20.0 | ~231 MB | | 101 MB | 0.4 % | a message with two attachments open; plus its daemon |
+| Facteur | 1.25.0 | ~108 MB | 69 MB | 59 MB | 0.1 % | offscreen, no account; in use on the desktop it takes more (1.22.1: ~247 MB, 0.3 %), plus its daemon (1.22.1: ~77 MB) |
 | Aéroport | 3.18.1 | ~73 MB | 33 MB | 29 MB | < 0.1 % | offscreen, one tab; session daemon not included |
 | Conversations | 0.13.0 | ~211 MB | ~108 MB | 83 MB | close to none (under 1 s of CPU to open) | daemon and two connectors (~62 MB) stay resident for notifications |
 | Cassette | 0.10.0 | ~153 MB | 59 MB | 41 MB | ~0.2 % | on screen (OpenGL), not recording; 110 MB PSS and ~3 % while watching a 720p video |
@@ -139,7 +140,7 @@ Measured on the version given (not necessarily the one pinned today); nothing st
 | Lia | 0.6.0 | ~161 MB | ~68 MB | 50 MB | < 1 % | drawer open; its daemon ~1 MB |
 | Aiguillage | | | | | | not measured yet |
 | Sismographe | 0.2.1 | ~101 MB | 57 MB | 52 MB | none measurable | offscreen; its collector stays resident: ~4.5 MB (2 MB of its own), 0.06 % of a core |
-| Douane | 0.1.0 | ~85 MB | 42 MB | 34 MB | none measurable | offscreen, five rules; its watcher stays resident in the session: ~3 MB (1 MB of its own), no CPU between refusals; the filter itself runs in the kernel, no daemon |
+| Douane | 0.7.0 | ~108 MB | 56 MB | 47 MB | none measurable | real window on niri, 14 rules; its fili-bar module adds no process and no polling (inotify); its watcher stays resident in the session: ~2.5 MB (under 1 MB of its own), no CPU between refusals; the filter itself runs in the kernel, no daemon |
 
 ## The AI
 

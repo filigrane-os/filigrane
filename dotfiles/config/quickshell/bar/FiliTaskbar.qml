@@ -359,6 +359,112 @@ PanelWindow {
             onWheel: w => Niri.stepWorkspace(win.modelData.name, w.angleDelta.y > 0 ? "up" : "down")
         }
     }
+    // The room the windows leave: the most useful shortcuts, faint like a watermark, as many as fit whole. The windows
+    // come first: nothing while a title is shortened, icons are merged or a workspace is folded. Text only,
+    // clicks go through to the ground below. [taskbar] hints = false hides them
+    Item {
+        id: hints
+        objectName: "taskbar-hints"
+        // Sets of five: a set gives way to the next every few minutes, and two screens never show the same one
+        readonly property var sets: [
+            [
+                { key: "Super+Space", text: FiliI18n.tr("Menu") },
+                { key: "Super+Return", text: FiliI18n.tr("Terminal") },
+                { key: "Super+E", text: FiliI18n.tr("Files") },
+                { key: "Super+Tab", text: FiliI18n.tr("Windows") },
+                { key: "Super+K", text: FiliI18n.tr("All shortcuts") }
+            ],
+            [
+                { key: "Super+O", text: FiliI18n.tr("Overview") },
+                { key: "Super+F", text: FiliI18n.tr("Full width") },
+                { key: "Super+W", text: FiliI18n.tr("Tabs") },
+                { key: "Super+G", text: FiliI18n.tr("Lay out windows") },
+                { key: "Super+L", text: FiliI18n.tr("Lock") }
+            ],
+            [
+                { key: "Super+A", text: FiliI18n.tr("Bar panels") },
+                { key: "Shift+Print", text: FiliI18n.tr("Screenshot") },
+                { key: "Super+B", text: FiliI18n.tr("Do not disturb") },
+                { key: "Super+Shift+N", text: FiliI18n.tr("Capture a thought") },
+                { key: "Super+Shift+J", text: FiliI18n.tr("Join the meeting") }
+            ],
+            [
+                { key: "Super+Alt+B", text: FiliI18n.tr("Open a notification") },
+                { key: "Super+Shift+M", text: FiliI18n.tr("Minimize") },
+                { key: "Super+Ctrl+M", text: FiliI18n.tr("Restore") },
+                { key: "Super+P", text: FiliI18n.tr("Displays") },
+                { key: "Super+Ctrl+A", text: FiliI18n.tr("Sound") }
+            ]
+        ]
+        property int place: Math.max(0, TaskbarLayout.screens.indexOf(win.screen))
+        readonly property var list: sets[(TaskbarLayout.hintTurn + place) % sets.length]
+        // Length of the bar (the tests set it: their window is never mapped)
+        property real span: win.width
+        // Free width after the last window, a margin on each side
+        readonly property real room: span - rowItem.x - rowItem.width - 2 * FiliTheme.space3
+        // Width of the hints that fit whole
+        readonly property real used: {
+            let w = 0;
+            for (let i = 0; i < hintRep.count; i++) {
+                const h = hintRep.itemAt(i);
+                if (h && h.x + h.width <= room)
+                    w = h.x + h.width;
+            }
+            return w;
+        }
+        // Apart from `visible`, which also follows the bar itself (the tests read this)
+        readonly property bool wanted: !win.vertical && TaskbarLayout.hints && !FiliShell.identify && !TaskbarHint.active
+            && win.level === 0 && win.titleCap === win.titleMax && used > 0
+        visible: win.shown && wanted
+        // Against the right end of the bar
+        x: span - FiliTheme.space3 - used
+        width: used
+        height: parent.height
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: FiliTheme.space5
+            Repeater {
+                id: hintRep
+                // A count, not the list: the items stay when the set changes, so their width is followed
+                model: 5
+                Row {
+                    id: hint
+                    required property int index
+                    readonly property var modelData: hints.list[index]
+                    spacing: FiliTheme.space2
+                    opacity: x + width <= hints.room ? 1 : 0
+                    // The keys, each in its cap, then what they do
+                    Row {
+                        spacing: FiliTheme.space1
+                        Repeater {
+                            model: hint.modelData.key.split("+")
+                            Rectangle {
+                                required property string modelData
+                                width: cap.implicitWidth + FiliTheme.space3
+                                height: cap.implicitHeight + FiliTheme.space1
+                                radius: FiliTheme.radiusControl
+                                color: "transparent"
+                                border { color: FiliTheme.toned(FiliTheme.taskbarTone, "hover"); width: FiliTheme.borderWidth }
+                                Text {
+                                    id: cap
+                                    anchors.centerIn: parent
+                                    text: FiliHotkeys.caps[parent.modelData] ?? parent.modelData
+                                    color: FiliTheme.toned(FiliTheme.taskbarTone, "muted")
+                                    font { family: FiliTheme.font; pixelSize: FiliTheme.tbList }
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: hint.modelData.text
+                        color: FiliTheme.toned(FiliTheme.taskbarTone, "muted")
+                        font { family: FiliTheme.font; pixelSize: FiliTheme.tbList }
+                    }
+                }
+            }
+        }
+    }
     // Thin line on the inner edge of the bar (none when the background is transparent)
     Rectangle {
         z: -1
@@ -411,8 +517,8 @@ PanelWindow {
                         color: FiliTheme.toned(FiliTheme.taskbarTone, "hover")
                     }
                 }
-                // Its number, before its windows, shown while Mod is held (or on hover): its place stays reserved so that the row
-                // does not move, and it leaves with Mod+Shift so that only one series of digits shows. Click goes there, wheel goes to the previous / next, right click opens the
+                // Its number, before its windows, always shown, except while Mod+Shift is held or a window number is typed, so that
+                // only one series of digits shows (its place stays reserved: the row does not move). Click goes there, wheel goes to the previous / next, right click opens the
                 // menu of the workspace
                 Item {
                     id: btn
@@ -431,7 +537,7 @@ PanelWindow {
                     Text {
                         id: btnText
                         objectName: "taskbar-ws-num"
-                        opacity: btnHover.containsMouse || (TaskbarHint.held === "mod" && !TaskbarHint.active) ? 1 : 0
+                        opacity: btnHover.containsMouse || (TaskbarHint.held !== "numbers" && !TaskbarHint.active) ? 1 : 0
                         anchors.centerIn: parent
                         width: win.vertical ? Math.min(implicitWidth, btn.width - 4) : implicitWidth
                         elide: Text.ElideRight

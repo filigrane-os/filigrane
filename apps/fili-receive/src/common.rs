@@ -56,6 +56,8 @@ pub fn parse_settings(text: &str) -> Settings {
 }
 
 // 811 -> « 811 o », 12 Mo, 1,5 Go
+// a size shown to one decimal
+#[allow(clippy::cast_precision_loss)]
 pub fn human(bytes: u64) -> String {
     let units = ["B", "kB", "MB", "GB", "TB"];
     let mut v = bytes as f64;
@@ -147,7 +149,7 @@ pub fn journal(proto: &str, sender: &str, path: &str, size: u64) {
         let _ = fs::create_dir_all(d);
     }
     let clean = |s: &str| s.replace(['\t', '\n'], " ");
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(&p) {
         let _ = writeln!(f, "{now}\t{proto}\t{}\t{}\t{size}", clean(sender), clean(path));
     }

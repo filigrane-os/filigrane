@@ -1,0 +1,65 @@
+# Passerelle (the fili-bar) in Réglages (fili-settings): where it sits, its background and its modules. Every change is
+# made by the fili-bar command, which writes ~/.config/filigrane/fili-bar.toml; the bar re-reads it at once. Format:
+# "Settings" in docs/api.md.
+v = 1
+name = "Passerelle"
+icon = "menu"
+category = "personal"
+keywords = ["bar", "menu bar", "modules", "clock", "edge", "top"]
+keywords_fr = ["barre", "barre de menus", "modules", "horloge", "bord", "haut"]
+program = "fili-bar"
+
+[[row]]
+kind = "note"
+note = "Passerelle is the bar of the screen: the menu of the active application, the clock, the battery, the network... each one a module. Which screens get it: right click on the bar."
+note_fr = "Passerelle est la barre de l'écran : le menu de l'application active, l'horloge, la batterie, le réseau... chacun un module. Les écrans qui l'affichent : clic droit sur la barre."
+
+[[row]]
+id = "edge"
+kind = "select"
+section = "Placement"
+section_fr = "Emplacement"
+label = "Edge of the screen"
+label_fr = "Bord de l'écran"
+get = "fili-bar edge"
+set = "fili-bar edge %v"
+values = [
+    { value = "top", label = "Top", label_fr = "En haut" },
+    { value = "bottom", label = "Bottom", label_fr = "En bas" },
+    { value = "left", label = "Left", label_fr = "À gauche" },
+    { value = "right", label = "Right", label_fr = "À droite" },
+]
+
+[[row]]
+id = "background"
+kind = "select"
+section = "Placement"
+section_fr = "Emplacement"
+label = "Background"
+label_fr = "Fond"
+get = "fili-bar background"
+set = "fili-bar background %v"
+values = [
+    { value = "solid", label = "Solid", label_fr = "Plein" },
+    { value = "translucent", label = "Translucent", label_fr = "Translucide" },
+    { value = "transparent", label = "Transparent", label_fr = "Transparent" },
+]
+
+[[row]]
+id = "modules"
+kind = "list"
+section = "Modules"
+section_fr = "Modules"
+label = "Show, hide and order the modules of the bar"
+label_fr = "Afficher, masquer et ordonner les modules de la barre"
+note = "An explicit left or right list in fili-bar.toml wins over the order set here."
+note_fr = "Une liste left ou right écrite dans fili-bar.toml l'emporte sur l'ordre choisi ici."
+items = "fili-bar list --json"
+set = "fili-bar %v %id"
+on = "enable"
+off = "disable"
+actions = [
+    { id = "up", label = "↑", run = "fili-bar step %id -1" },
+    { id = "down", label = "↓", run = "fili-bar step %id 1" },
+    { id = "side", label = "⇄", run = "fili-bar flip %id" },
+]

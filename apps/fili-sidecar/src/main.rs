@@ -11,9 +11,15 @@ mod niri;
 mod receive;
 mod rtc;
 mod screencast;
+// The libc calls, behind safe functions
+#[allow(unsafe_code)]
+mod sys;
 mod video;
+// Hands raw Wayland handles to GStreamer and maps a memfd: unsafe by nature, each block says why it holds
+#[allow(unsafe_code)]
 mod window;
 
+use std::fmt::Write as _;
 use std::io::Read;
 use std::net::{TcpListener, UdpSocket};
 use std::path::PathBuf;
@@ -51,7 +57,7 @@ fn main() -> ExitCode {
         Some("receive") => receive::run(&args[1..]),
         Some("status") => cmd_status(args.get(1).is_some_and(|a| a == "--json")),
         Some("serve") => serve(&args[1..]),
-        Some("-h") | Some("--help") | Some("help") => {
+        Some("-h" | "--help" | "help") => {
             println!("{USAGE}");
             Ok(())
         }
@@ -109,7 +115,7 @@ fn write_state(state: &State) {
 }
 
 fn alive(pid: u32) -> bool {
-    pid > 0 && unsafe { libc::kill(pid as i32, 0) } == 0
+    pid > 0 && sys::signal(pid, 0)
 }
 
 fn log_path() -> PathBuf {
@@ -267,7 +273,7 @@ fn cmd_on(args: &[String]) -> Result<(), String> {
 }
 
 fn print_qr(url: &str) {
-    if unsafe { libc::isatty(1) } == 1 {
+    if sys::stdout_is_tty() {
         let _ = Command::new("qrencode").args(["-t", "ansiutf8", "-m", "2", url]).status();
     }
 }
@@ -277,23 +283,25 @@ fn cmd_off() -> Result<(), String> {
 }
 
 /// `keep_adb`: the display starts again at once, the cable forward stays.
+// every command returns Result, dispatched the same way
+#[allow(clippy::unnecessary_wraps)]
 fn stop(keep_adb: bool) -> Result<(), String> {
     let output = match read_state() {
         Some(state) => {
-            unsafe { libc::kill(state.pid as i32, libc::SIGTERM) };
+            sys::signal(state.pid, libc::SIGTERM);
             let deadline = Instant::now() + Duration::from_secs(5);
             while alive(state.pid) && Instant::now() < deadline {
                 std::thread::sleep(Duration::from_millis(50));
             }
             if alive(state.pid) {
-                unsafe { libc::kill(state.pid as i32, libc::SIGKILL) };
+                sys::signal(state.pid, libc::SIGKILL);
             }
             if !keep_adb {
                 adb_cleanup();
             }
             state.output
         }
-        None => Config::load().map(|c| c.output).unwrap_or_else(|_| Config::default().output),
+        None => Config::load().map_or_else(|_| Config::default().output, |c| c.output),
     };
     // A daemon that died without cleaning leaves its output behind.
     if niri::has_output(&output) {
@@ -305,10 +313,12 @@ fn stop(keep_adb: bool) -> Result<(), String> {
 
 fn cmd_disconnect() -> Result<(), String> {
     let state = read_state().ok_or("fili-sidecar is off")?;
-    unsafe { libc::kill(state.pid as i32, libc::SIGUSR1) };
+    sys::signal(state.pid, libc::SIGUSR1);
     Ok(())
 }
 
+// every command returns Result, dispatched the same way
+#[allow(clippy::unnecessary_wraps)]
 fn cmd_status(json: bool) -> Result<(), String> {
     let state = read_state();
     if json {
@@ -360,7 +370,10 @@ fn new_token() -> String {
     if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
         let _ = f.read_exact(&mut bytes);
     }
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    bytes.iter().fold(String::with_capacity(2 * bytes.len()), |mut s, b| {
+        let _ = write!(s, "{b:02x}");
+        s
+    })
 }
 
 /// Writes the QR code of `url` next to the state (a new name per pairing code, so the panel never shows a cached one).
@@ -388,21 +401,10 @@ fn notify_bar() {
         .map(|mut c| std::thread::spawn(move || c.wait()));
 }
 
-/// Blocks the termination signals in every thread; a dedicated thread waits for them.
-fn block_signals() -> libc::sigset_t {
-    unsafe {
-        let mut set: libc::sigset_t = std::mem::zeroed();
-        libc::sigemptyset(&mut set);
-        for sig in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP, libc::SIGUSR1] {
-            libc::sigaddset(&mut set, sig);
-        }
-        libc::pthread_sigmask(libc::SIG_BLOCK, &set, std::ptr::null_mut());
-        set
-    }
-}
-
+// one linear sequence of steps; splitting it would scatter the flow
+#[allow(clippy::too_many_lines)]
 fn serve(args: &[String]) -> Result<(), String> {
-    let signals = block_signals();
+    let signals = sys::block_signals(&[libc::SIGTERM, libc::SIGINT, libc::SIGHUP, libc::SIGUSR1]);
     let mut cfg = Config::load()?;
     cfg.apply_args(args)?;
 
@@ -476,8 +478,7 @@ fn serve(args: &[String]) -> Result<(), String> {
             let (stop, kick, waker, token, state) = (stop.clone(), kick.clone(), waker.clone(), token.clone(), state.clone());
             std::thread::spawn(move || {
                 loop {
-                    let mut sig = 0;
-                    unsafe { libc::sigwait(&signals, &mut sig) };
+                    let sig = signals.wait();
                     if sig != libc::SIGUSR1 {
                         stop.store(true, Ordering::Relaxed);
                         waker.wake();
@@ -486,7 +487,7 @@ fn serve(args: &[String]) -> Result<(), String> {
                     // disconnect: new pairing code first, so the page that reconnects at once is refused.
                     let fresh = new_token();
                     let (url, urls) = urls_of(&fresh);
-                    *token.lock().unwrap() = fresh.clone();
+                    (*token.lock().unwrap()).clone_from(&fresh);
                     {
                         let mut st = state.lock().unwrap();
                         st.qr = write_qr(&url, &fresh);

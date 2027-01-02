@@ -11,6 +11,13 @@ _t_lookup() {
     'usage: fili-audio-guard [run|status]\n') _t_fmt='usage: fili-audio-guard [run|status]\n' ;;
     'Sound: %s keeps stopping') _t_fmt='Son: %s s'\''arrête sans cesse' ;;
     'Restarted %s times in 2 minutes; trying again every 5 minutes. Log: %s') _t_fmt='Relancé %s fois en 2 minutes; nouvel essai toutes les 5 minutes. Journal: %s' ;;
+    'usage: fili-keyboard get [--json] | layouts | variants LAYOUT | set LAYOUT [VARIANT]\n') _t_fmt='usage: fili-keyboard get [--json] | layouts | variants DISPOSITION | set DISPOSITION [VARIANTE]\n' ;;
+    'no keyboard layouts: %s is missing\n') _t_fmt='aucune disposition de clavier: %s manque\n' ;;
+    'not a keyboard layout: %s %s\n') _t_fmt='pas une disposition de clavier: %s %s\n' ;;
+    'unknown keyboard layout: %s\n') _t_fmt='disposition de clavier inconnue: %s\n' ;;
+    'unknown variant %s of the layout %s\n') _t_fmt='variante %s inconnue pour la disposition %s\n' ;;
+    'more variants than layouts: %s\n') _t_fmt='plus de variantes que de dispositions: %s\n' ;;
+    'niri refused the layout %s, the keyboard is unchanged\n') _t_fmt='niri a refusé la disposition %s, le clavier reste le même\n' ;;
     'local models') _t_fmt='modèles locaux' ;;
     'No assistant') _t_fmt='Aucun assistant' ;;
     'usage: fili-assistant set agent|model|agent-model VALUE') _t_fmt='usage: fili-assistant set agent|model|agent-model VALEUR' ;;
@@ -281,6 +288,8 @@ _t_lookup() {
     'AI: Open agent') _t_fmt='IA: Ouvrir l'\''agent' ;;
     'AI: Update agents') _t_fmt='IA: Mettre à jour les agents' ;;
     'About') _t_fmt='À propos' ;;
+    'Welcome tour') _t_fmt='Visite guidée' ;;
+    'Tips') _t_fmt='Astuces' ;;
     'Settings') _t_fmt='Réglages' ;;
     'Add an entry') _t_fmt='Ajouter une entrée' ;;
     'Addresses › ') _t_fmt='Adresses › ' ;;
@@ -386,6 +395,8 @@ _t_lookup() {
     'System ›') _t_fmt='Système ›' ;;
     'System › ') _t_fmt='Système › ' ;;
     'System: About') _t_fmt='Système: À propos' ;;
+    'System: Welcome tour') _t_fmt='Système: Visite guidée' ;;
+    'System: Tips') _t_fmt='Système: Astuces' ;;
     'System: Lock') _t_fmt='Système: Verrouiller' ;;
     'System: Log out') _t_fmt='Système: Quitter la session' ;;
     'System: Power off') _t_fmt='Système: Éteindre' ;;
@@ -569,6 +580,10 @@ _t_lookup() {
     '%s: in the row but in no bar') _t_fmt='%s: dans la rangée mais dans aucune barre' ;;
     'Usage: fili-bar install URL [--commit REV] [--yes]') _t_fmt='Usage: fili-bar install URL [--commit REV] [--yes]' ;;
     'Usage: fili-bar move NAME left|right [ORDER]') _t_fmt='Usage: fili-bar move NOM left|right [ORDRE]' ;;
+    'Usage: fili-bar step NAME -1|1') _t_fmt='Usage: fili-bar step NOM -1|1' ;;
+    'position %s') _t_fmt='position %s' ;;
+    'Left') _t_fmt='Gauche' ;;
+    'Right') _t_fmt='Droite' ;;
     'Usage: fili-bar screens all|NAME...') _t_fmt='Usage: fili-bar screens all|NOM...' ;;
     'Usage: fili-bar edge top|bottom|left|right') _t_fmt='Usage: fili-bar edge top|bottom|left|right' ;;
     'Usage: fili-bar background solid|translucent|transparent') _t_fmt='Usage: fili-bar background solid|translucent|transparent' ;;
@@ -606,11 +621,12 @@ _t_lookup() {
     'The scope is lan or any.') _t_fmt='La portée est lan ou any.' ;;
     'This port is not open: %s') _t_fmt='Ce port n'\''est pas ouvert: %s' ;;
     'Unknown preset: %s (ping, mdns, localsend)') _t_fmt='Préréglage inconnu: %s (ping, mdns, localsend)' ;;
-    'Usage: fili-bar taskbar enabled|autohide true|false, edge top|bottom|left|right, scale 80-160, background solid|translucent|transparent, screens all|NAME...') _t_fmt='Usage: fili-bar taskbar enabled|autohide true|false, edge top|bottom|left|right, scale 80-160, background solid|translucent|transparent, screens all|NAME...' ;;
+    'Usage: fili-bar taskbar enabled|autohide|hints true|false, edge top|bottom|left|right, scale 80-160, background solid|translucent|transparent, screens all|NAME...') _t_fmt='Usage: fili-bar taskbar enabled|autohide|hints true|false, edge top|bottom|left|right, scale 80-160, background solid|translucent|transparent, screens all|NAME...' ;;
     'Usage: fili-internal-panel [apply|watch]') _t_fmt='Usage: fili-internal-panel [apply|watch]' ;;
     'Usage: fili-login add NAME COMMAND') _t_fmt='Usage: fili-login add NAME COMMAND' ;;
     'Usage: fili-login edit ID NAME COMMAND') _t_fmt='Usage: fili-login edit ID NAME COMMAND' ;;
     'Windows: go to by number (hold Mod+Shift, type it)') _t_fmt='Fenêtres: aller à une fenêtre par son numéro (maintenir Mod+Maj, le taper)' ;;
+    'Windows: lay out by typing (Disposition)') _t_fmt='Fenêtres: disposer en tapant (Disposition)' ;;
     'Power: panel') _t_fmt='Alimentation: panneau' ;;
     'Power button: system panel on a press, power off on a long press') _t_fmt='Bouton d’alimentation: panneau système à l’appui, extinction à l’appui long' ;;
     'elogind not reloaded: effective at the next boot') _t_fmt='elogind non rechargé: effectif au prochain démarrage' ;;
@@ -624,5 +640,17 @@ _t_lookup() {
     'Restart failed') _t_fmt='Redémarrage échoué' ;;
     'Wi-Fi') _t_fmt='Wi-Fi' ;;
     'Bluetooth') _t_fmt='Bluetooth' ;;
+    'usage: fili-sound status [--json] | default ID | volume ID|output|input PERCENT | mute ID|output|input on|off|toggle\n') _t_fmt='usage: fili-sound status [--json] | default ID | volume ID|output|input POURCENT | mute ID|output|input on|off|toggle\n' ;;
+    'not a sound device: %s\n') _t_fmt='pas un appareil de son: %s\n' ;;
+    'could not make %s the default device\n') _t_fmt='impossible de faire de %s l'\''appareil par défaut\n' ;;
+    'not a volume: %s (0 to 150)\n') _t_fmt='volume invalide: %s (0 à 150)\n' ;;
+    'could not change the volume\n') _t_fmt='impossible de changer le volume\n' ;;
+    'usage: fili-bt list [--json] | power on|off | connect|disconnect|forget|pair ADDRESS | scan [SECONDS]\n') _t_fmt='usage: fili-bt list [--json] | power on|off | connect|disconnect|forget|pair ADRESSE | scan [SECONDES]\n' ;;
+    'not a Bluetooth address: %s\n') _t_fmt='pas une adresse Bluetooth: %s\n' ;;
+    'could not turn Bluetooth on\n') _t_fmt='impossible d'\''allumer le Bluetooth\n' ;;
+    'could not turn Bluetooth off\n') _t_fmt='impossible d'\''éteindre le Bluetooth\n' ;;
+    'could not connect %s\n') _t_fmt='impossible de connecter %s\n' ;;
+    'could not disconnect %s\n') _t_fmt='impossible de déconnecter %s\n' ;;
+    'could not forget %s\n') _t_fmt='impossible d'\''oublier %s\n' ;;
     esac
 }

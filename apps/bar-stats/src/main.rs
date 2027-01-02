@@ -1,5 +1,5 @@
-// Single process of the fili-shell (Quickshell), started by FiliShell.qml: `bar-stats PIPE`. A single thread that sleeps
-// in poll() between two deadlines; reads /proc and /sys directly, without running top, ps, awk or udevadm. One line per
+// Single process of the fili-shell (Quickshell), started by FiliShell.qml: `bar-stats PIPE`. A main thread that sleeps
+// in poll() between two deadlines, and one for the network (net_thread), whose reads can hang; reads /proc and /sys directly, without running top, ps, awk or udevadm. One line per
 // update on the standard output:
 // stat cpu|mem|temp|disk|net|remote|air|vpn|backup JSON   fili-bar modules (protocol of the custom Waybar modules)
 // stat display JSON                                       brightness (at start and on `bar refresh 23`), screen and kbd fields in %
@@ -14,23 +14,25 @@ mod i18n;
 mod info;
 mod mods;
 mod oom;
+// The libc calls, behind safe functions: the only module allowed unsafe code
+#[allow(unsafe_code)]
+mod sys;
 mod traffic;
 
 use i18n::{num, tr, trf, unit};
 use info::js;
+use sys::{ipv4, local_time, nonblock, uevent_socket};
 
 use std::{
     collections::HashMap,
-    env,
-    ffi::CStr,
-    fs,
-    io::{Read, Write},
-    net::Ipv4Addr,
+    env, fs,
+    io::Write,
     os::{
         fd::AsRawFd,
         unix::fs::{MetadataExt, OpenOptionsExt},
     },
     process,
+    sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc},
     time::{Duration, Instant},
 };
 
@@ -73,7 +75,7 @@ fn clean(s: &str) -> String {
 
 fn emit(line: &str) {
     let mut out = std::io::stdout().lock();
-    if writeln!(out, "{line}").and_then(|_| out.flush()).is_err() {
+    if writeln!(out, "{line}").and_then(|()| out.flush()).is_err() {
         process::exit(0);
     }
 }
@@ -99,6 +101,8 @@ impl Usage {
     }
 
     // % of a CPU used by the process since the previous reading (same pid and same name)
+    // display figures: f64 is exact up to 2^53, far above any counter shown here
+    #[allow(clippy::cast_precision_loss)]
     fn pct(&self, pid: u32, p: &Proc, secs: f64) -> f64 {
         let d = p.ticks.saturating_sub(self.prev.get(&pid).filter(|q| q.name == p.name).map_or(p.ticks, |q| q.ticks));
         d as f64 / self.hz / secs * 100.0
@@ -113,6 +117,8 @@ impl Usage {
         self.top = top.iter().take(5).map(|(pct, p)| (clean(&p.name), *pct)).collect();
     }
 
+    // display figures: f64 is exact up to 2^53, far above any counter shown here
+    #[allow(clippy::cast_precision_loss)]
     fn step(&mut self) {
         let now = procs(self.page_kb);
         let cur_cpu = cpu_times();
@@ -237,7 +243,7 @@ fn human(b: f64) -> String {
         v /= 1024.0;
         i += 1;
     }
-    format!("{} {}", num(v, if i == 0 { 0 } else { 1 }), units[i])
+    format!("{} {}", num(v, usize::from(i != 0)), units[i])
 }
 
 // Mounts watched for free space: the system disk and /tmp (a tmpfs is its own filesystem, in RAM, and fills up
@@ -252,13 +258,11 @@ struct DiskWatch {
 }
 
 // (used, total, avail, percent) of a mount, like df
+// display figures: f64 is exact up to 2^53, far above any counter shown here
+#[allow(clippy::cast_precision_loss)]
 fn mount_usage(path: &str) -> Option<(f64, f64, f64, f64)> {
     let c = std::ffi::CString::new(path).ok()?;
-    // SAFETY: statvfs fills a zero-initialised structure, valid C path
-    let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
-    if unsafe { libc::statvfs(c.as_ptr(), &mut s) } != 0 {
-        return None;
-    }
+    let s = sys::statvfs(&c)?;
     let f = s.f_frsize as f64;
     let (total, free, avail) = (s.f_blocks as f64 * f, s.f_bfree as f64 * f, s.f_bavail as f64 * f);
     let used = total - free;
@@ -298,8 +302,8 @@ fn warn_disk_full(mount: &'static str, pct: f64) {
 // from 95 % the bar item turns critical and one notification names the biggest entry
 fn disk(w: &mut DiskWatch) {
     use std::os::unix::fs::MetadataExt;
-    let root_dev = fs::metadata("/").map(|m| m.dev()).ok();
     type Usage = (f64, f64, f64, f64);
+    let root_dev = fs::metadata("/").map(|m| m.dev()).ok();
     let mut worst: Option<(&'static str, Usage)> = None;
     for (i, mount) in DISK_MOUNTS.iter().enumerate() {
         if i > 0 && fs::metadata(mount).map(|m| m.dev()).ok() == root_dev {
@@ -335,44 +339,35 @@ fn disk(w: &mut DiskWatch) {
     );
 }
 
-// Interface of the default route (/proc/net/route, destination 0)
+// Interface of the default route: IPv4 (/proc/net/route, destination 0), else IPv6 (/proc/net/ipv6_route). A network
+// that only has IPv6 for a while (DHCPv4 not done yet, router advertisements already in) still reaches the internet: it
+// is not "offline".
 fn default_iface() -> Option<String> {
-    fs::read_to_string("/proc/net/route").ok()?.lines().skip(1).find_map(|l| {
+    let read = |p| fs::read_to_string(p).unwrap_or_default();
+    default_route_v4(&read("/proc/net/route")).or_else(|| default_route_v6(&read("/proc/net/ipv6_route")))
+}
+
+fn default_route_v4(table: &str) -> Option<String> {
+    table.lines().skip(1).find_map(|l| {
         let f: Vec<&str> = l.split_whitespace().collect();
         (f.len() > 1 && f[1] == "00000000").then(|| f[0].to_string())
     })
 }
 
-// First IPv4 address of the interface and the length of its prefix (getifaddrs)
-fn ipv4(iface: &str) -> Option<(Ipv4Addr, u32)> {
-    let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
-    // SAFETY: list allocated by getifaddrs, walked read-only then freed by freeifaddrs
-    unsafe {
-        if libc::getifaddrs(&mut list) != 0 {
-            return None;
-        }
-        let mut cur = list;
-        let mut found = None;
-        while !cur.is_null() {
-            let a = &*cur;
-            if !a.ifa_addr.is_null()
-                && i32::from((*a.ifa_addr).sa_family) == libc::AF_INET
-                && CStr::from_ptr(a.ifa_name).to_str() == Ok(iface)
-            {
-                let sin = &*(a.ifa_addr as *const libc::sockaddr_in);
-                let mask = if a.ifa_netmask.is_null() {
-                    0
-                } else {
-                    (*(a.ifa_netmask as *const libc::sockaddr_in)).sin_addr.s_addr.count_ones()
-                };
-                found = Some((Ipv4Addr::from(u32::from_be(sin.sin_addr.s_addr)), mask));
-                break;
-            }
-            cur = a.ifa_next;
-        }
-        libc::freeifaddrs(list);
-        found
-    }
+// ::/0 on an interface other than lo, up (RTF_UP 0x1) and not a reject route (RTF_REJECT 0x200: the kernel's own
+// "unreachable" default on lo)
+fn default_route_v6(table: &str) -> Option<String> {
+    table.lines().find_map(|l| {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        let flags = u32::from_str_radix(f.get(8)?, 16).ok()?;
+        (f.len() == 10
+            && f[0].bytes().all(|b| b == b'0')
+            && f[1] == "00"
+            && f[9] != "lo"
+            && flags & 0x1 != 0
+            && flags & 0x200 == 0)
+            .then(|| f[9].to_string())
+    })
 }
 
 fn counter(iface: &str, name: &str) -> u64 {
@@ -393,7 +388,9 @@ struct Net {
 }
 
 impl Net {
-    fn step(&mut self) {
+    // display figures: f64 is exact up to 2^53, far above any counter shown here; saturates, NaN becomes 0, intended clamp
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    fn step(&mut self) -> Option<String> {
         let iface = default_iface();
         let ip = iface.as_deref().and_then(ipv4).map(|(a, _)| a);
         let key = format!("{iface:?} {ip:?}");
@@ -421,10 +418,8 @@ impl Net {
             3
         } else if q >= 45 {
             2
-        } else if q >= 20 {
-            1
         } else {
-            0
+            i64::from(q >= 20)
         };
         if changed && wifi {
             let out = process::Command::new("iw").args(["dev", iface.as_deref().unwrap_or(""), "link"]).output();
@@ -435,7 +430,7 @@ impl Net {
             self.freq = field("freq:").split('.').next().unwrap_or("").to_string();
         }
         if !(changed || level != self.last_level || self.since.is_none_or(|t| t.elapsed() >= Duration::from_secs(30))) {
-            return;
+            return None;
         }
         if let Some(i) = iface.as_deref() {
             let (rx, tx, now) = (counter(i, "rx_bytes"), counter(i, "tx_bytes"), Instant::now());
@@ -450,9 +445,9 @@ impl Net {
         self.since = Some(Instant::now());
         self.last_key = key;
         self.last_level = level;
-        let ipt = ip.map(|a| a.to_string()).unwrap_or_else(|| tr("no IPv4").into());
+        let ipt = ip.map_or_else(|| tr("no IPv4").into(), |a| a.to_string());
         let bw = format!("↓ {}/s  ↑ {}/s", human(self.rates.0), human(self.rates.1));
-        let line = match iface.as_deref() {
+        Some(match iface.as_deref() {
             None => format!(
                 r#"{{"text":{},"class":"disconnected","tooltip":{}}}"#,
                 js(&format!(" {}", tr("offline"))),
@@ -460,7 +455,7 @@ impl Net {
             ),
             Some(_) if wifi => {
                 // Icon by quality (codes md-wifi_strength_1..4, Fili Icons font): solid stroke = good signal
-                let glyph = ['\u{F091F}', '\u{F0922}', '\u{F0925}', '\u{F0928}'][level as usize];
+                let glyph = ['\u{F091F}', '\u{F0922}', '\u{F0925}', '\u{F0928}'][usize::try_from(level).unwrap_or(0)];
                 let ghz = self.freq.parse::<f64>().map(|f| num(f / 1000.0, 1)).unwrap_or_default();
                 let full = clean(&self.ssid);
                 let name = if full.chars().count() > 16 {
@@ -471,8 +466,90 @@ impl Net {
                 format!(r#"{{"text":"{glyph} {name}","class":"wifi","tooltip":"{full} ({q}%)  {ghz} GHz\n{ipt}\n{bw}"}}"#)
             }
             Some(i) => format!(r#"{{"text":" {i}","class":"ethernet","tooltip":"{i}: {ipt}\n{bw}"}}"#),
-        };
-        stat("net", &line);
+        })
+    }
+}
+
+// A driver whose firmware hangs (brcmfmac: 5 to 11 s per read, seen on 2026-12-28) keeps the kernel's network lock, and
+// every reader of the network state waits for it. Those reads therefore have their own thread; this is what the main
+// loop knows of it
+const NET_LIMIT: Duration = Duration::from_secs(5);
+
+#[derive(Default)]
+struct NetHealth {
+    since: Option<Instant>, // start of the read in progress
+    stuck: bool,            // reported in the bar, until a read is quick again
+    ssid: String,
+}
+
+impl NetHealth {
+    // A read in progress for too long, not reported yet
+    fn overdue(&mut self, now: Instant) -> bool {
+        let late = self.since.is_some_and(|t| now.duration_since(t) >= NET_LIMIT);
+        late && !std::mem::replace(&mut self.stuck, true)
+    }
+
+    // End of a read; true: too long, and not reported yet
+    fn end(&mut self, now: Instant) -> bool {
+        let new = self.overdue(now);
+        self.stuck &= self.since.take().is_some_and(|t| now.duration_since(t) >= NET_LIMIT);
+        new
+    }
+}
+
+type SharedHealth = Arc<Mutex<NetHealth>>;
+
+fn locked_health(h: &SharedHealth) -> MutexGuard<'_, NetHealth> {
+    h.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn stat_net_stuck() {
+    let tip = js(tr("The network driver is not responding: the state of the connection is unknown"));
+    stat("net", &format!(r#"{{"text":"{}","class":"stuck","tooltip":{tip}}}"#, '\u{f071}'));
+}
+
+// One read of the network state, timed
+fn timed<T>(health: &SharedHealth, read: impl FnOnce() -> T) -> T {
+    locked_health(health).since = Some(Instant::now());
+    let out = read();
+    if locked_health(health).end(Instant::now()) {
+        stat_net_stuck();
+    }
+    out
+}
+
+// Bar module every 5 s; each message asks for the network card (sent at once, then again with the gateway ping)
+fn net_thread(health: &SharedHealth, cards: &mpsc::Receiver<()>) {
+    let mut net = Net::default();
+    let mut due = Instant::now();
+    loop {
+        match cards.recv_timeout(due.saturating_duration_since(Instant::now())) {
+            Ok(()) => {
+                let (card, gw) = timed(health, || (info::network(""), default_iface().and_then(|i| info::gateway(&i))));
+                emit(&format!("info network {card}"));
+                if let Some(out) = gw.and_then(|g| info::ping_cmd(g).output().ok()) {
+                    let ping = info::ping_time(&String::from_utf8_lossy(&out.stdout));
+                    emit(&format!("info network {}", timed(health, || info::network(&ping))));
+                }
+                // Asked again meanwhile: these cards answer it
+                while cards.try_recv().is_ok() {}
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                // Reported as stuck: the module is written again as soon as a read is quick
+                if locked_health(health).stuck {
+                    net.since = None;
+                }
+                let line = timed(health, || net.step());
+                let mut h = locked_health(health);
+                h.ssid.clone_from(&net.ssid);
+                if let Some(l) = line.filter(|_| !h.stuck) {
+                    stat("net", &l);
+                }
+                drop(h);
+                due = Instant::now() + Duration::from_secs(5);
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => return,
+        }
     }
 }
 
@@ -542,18 +619,6 @@ fn ac_online() -> Option<bool> {
     found
 }
 
-// Date locale d'un instant (strftime)
-fn local_time(t: i64, fmt: &CStr) -> String {
-    // SAFETY: zero-initialised local structures, buffer of the given size, valid C format
-    unsafe {
-        let mut tm: libc::tm = std::mem::zeroed();
-        libc::localtime_r(&t, &mut tm);
-        let mut buf = [0u8; 64];
-        let n = libc::strftime(buf.as_mut_ptr().cast(), buf.len(), fmt.as_ptr(), &tm);
-        String::from_utf8_lossy(&buf[..n]).into_owned()
-    }
-}
-
 // restic backup (watch-backup): hidden without configuration (distribution without a NAS), active during the backup
 // (lock held), failed if the last attempt failed, idle otherwise; the drawer (BarState.qml) hides it at rest
 fn backup(dir: &str, env: &str) -> String {
@@ -596,7 +661,7 @@ impl WeakCharger {
             return self.warned.take().map(|_| Charger::Unplugged);
         }
         self.samples = ((self.samples << 1) | u32::from(discharging)) & 0xff_ffff;
-        let due = self.warned.is_none_or(|t| now.duration_since(t) >= Duration::from_secs(1800));
+        let due = self.warned.is_none_or(|t| now.duration_since(t) >= Duration::from_mins(30));
         (self.samples.count_ones() >= 6 && due).then(|| {
             self.warned = Some(now);
             Charger::Warn
@@ -710,40 +775,16 @@ impl Watch {
     }
 }
 
-// Kernel events (like `udevadm monitor --kernel`): netlink socket, group 1
-fn uevent_socket() -> Option<i32> {
-    // SAFETY: system calls on a zero-initialised structure; the descriptor stays open until the end
-    unsafe {
-        let fd = libc::socket(
-            libc::AF_NETLINK,
-            libc::SOCK_DGRAM | libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK,
-            libc::NETLINK_KOBJECT_UEVENT,
-        );
-        if fd < 0 {
-            return None;
-        }
-        let mut sa: libc::sockaddr_nl = std::mem::zeroed();
-        sa.nl_family = libc::AF_NETLINK as u16;
-        sa.nl_groups = 1;
-        if libc::bind(fd, &sa as *const _ as *const libc::sockaddr, size_of::<libc::sockaddr_nl>() as u32) != 0 {
-            libc::close(fd);
-            return None;
-        }
-        Some(fd)
-    }
-}
-
 // Subsystems of the pending events (SUBSYSTEM=...), without blocking
 fn uevents(fd: i32) -> Vec<String> {
     let mut out = Vec::new();
     let mut buf = [0u8; 8192];
     loop {
-        // SAFETY: read into a local buffer of the given size
-        let n = unsafe { libc::recv(fd, buf.as_mut_ptr().cast(), buf.len(), 0) };
+        let n = sys::recv(fd, &mut buf);
         if n <= 0 {
             return out;
         }
-        for kv in buf[..n as usize].split(|&b| b == 0) {
+        for kv in buf[..n.unsigned_abs()].split(|&b| b == 0) {
             if let Some(s) = kv.strip_prefix(b"SUBSYSTEM=") {
                 out.push(String::from_utf8_lossy(s).into_owned());
             }
@@ -755,15 +796,14 @@ fn uevents(fd: i32) -> Vec<String> {
 fn lines(fd: i32, buf: &mut Vec<u8>) -> Option<Vec<String>> {
     let mut chunk = [0u8; 4096];
     loop {
-        // SAFETY: read into a local buffer of the given size
-        let n = unsafe { libc::read(fd, chunk.as_mut_ptr().cast(), chunk.len()) };
+        let n = sys::read(fd, &mut chunk);
         if n == 0 {
             return None;
         }
         if n < 0 {
             break;
         }
-        buf.extend_from_slice(&chunk[..n as usize]);
+        buf.extend_from_slice(&chunk[..n.unsigned_abs()]);
     }
     let mut out = Vec::new();
     while let Some(i) = buf.iter().position(|&b| b == b'\n') {
@@ -773,23 +813,20 @@ fn lines(fd: i32, buf: &mut Vec<u8>) -> Option<Vec<String>> {
     Some(out)
 }
 
-fn nonblock(fd: i32) {
-    // SAFETY: flags of a descriptor opened by this process
-    unsafe { libc::fcntl(fd, libc::F_SETFL, libc::fcntl(fd, libc::F_GETFL) | libc::O_NONBLOCK) };
-}
-
-// Title of the throughput card: the Wi-Fi network (SSID known to Net, else asked to iw), else the interface
+// Title of the throughput card: the Wi-Fi network (SSID known to Net), else the interface
 fn traffic_title(ssid: &str) -> String {
     let Some(i) = default_iface() else { return String::new() };
     if fs::metadata(format!("/sys/class/net/{i}/wireless")).is_err() {
         return format!("Ethernet {i}");
     }
-    if !ssid.is_empty() {
-        return clean(ssid);
-    }
-    let out = process::Command::new("iw").args(["dev", &i, "link"]).output();
+    if ssid.is_empty() { i } else { clean(ssid) }
+}
+
+// SSID of the current network, asked to iw (one-off command only: iw can hang, see NetHealth)
+fn ssid() -> String {
+    let out = process::Command::new("iw").args(["dev", &default_iface().unwrap_or_default(), "link"]).output();
     let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
-    text.lines().find_map(|l| l.trim().strip_prefix("SSID:").map(|v| clean(v.trim()))).unwrap_or(i)
+    text.lines().find_map(|l| l.trim().strip_prefix("SSID:").map(|v| v.trim().to_string())).unwrap_or_default()
 }
 
 // `bar-stats info TOPIC`: a card on the standard output (network with the ping, monitor over 1 s)
@@ -806,7 +843,7 @@ fn info_cli(topic: &str, page_kb: u64, hz: f64) {
         "traffic" => {
             let first = traffic::sample();
             std::thread::sleep(Duration::from_secs(2));
-            traffic::traffic(&traffic_title(""), Some(&first), &traffic::sample()).unwrap_or_default()
+            traffic::traffic(&traffic_title(&ssid()), Some(&first), &traffic::sample()).unwrap_or_default()
         }
         "power" => info::power(),
         "display" => info::display(),
@@ -826,9 +863,10 @@ fn info_cli(topic: &str, page_kb: u64, hz: f64) {
     println!("{json}");
 }
 
+// the deadline names follow the modules they pace; the main loop, one linear sequence of steps; splitting it would scatter the flow
+#[allow(clippy::similar_names, clippy::too_many_lines)]
 fn main() {
-    // SAFETY: sysconf n'a pas d'effet de bord
-    let (page_kb, hz) = unsafe { (libc::sysconf(libc::_SC_PAGESIZE) as u64 / 1024, libc::sysconf(libc::_SC_CLK_TCK) as f64) };
+    let (page_kb, hz) = (sys::page_size() / 1024, sys::clock_ticks());
     let args: Vec<String> = env::args().collect();
     if args.get(1).map(String::as_str) == Some("info") {
         return info_cli(args.get(2).map_or("", String::as_str), page_kb, hz);
@@ -838,8 +876,7 @@ fn main() {
         process::exit(2);
     };
     // Started by `exec` from the bar: stops with it
-    // SAFETY: prctl only touches the attributes of this process
-    unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) };
+    sys::term_with_parent();
     // Read-write: never an end of file when a client closes the pipe (like `cat 0<>pipe`)
     let pipe = fs::OpenOptions::new().read(true).write(true).custom_flags(libc::O_NONBLOCK).open(fifo).unwrap_or_else(|e| {
         eprintln!("bar-stats: {fifo}: {e}");
@@ -853,19 +890,20 @@ fn main() {
     let mut usage = Usage::new(page_kb, hz);
     let mut temp = Temp { path: temp_path(), shown: false };
     let mut disk_watch = DiskWatch::default();
-    let mut net = Net::default();
+    let health = SharedHealth::default();
+    let (ask_card, cards) = mpsc::channel();
+    let shared = Arc::clone(&health);
+    std::thread::spawn(move || net_thread(&shared, &cards));
     let mut watch = Watch::new();
     let mut memory_kills = oom::Watch::new();
     watch.ac();
     watch.indicators(true);
     stat("display", &info::display());
-    // Gateway ping in progress for the network card (sent a second time with its result)
-    let mut ping: Option<process::Child> = None;
     // Throughput card: last sample (rates since then on the next request) and the second sample of a first hover
     let mut traffic_prev: Option<traffic::Sample> = None;
     let mut traffic_due: Option<Instant> = None;
 
-    // Deadlines: CPU and memory 10 s (quick first display), temperature 15 s, disk 1 min, network and indicators 5 s
+    // Deadlines: CPU and memory 10 s (quick first display), temperature 15 s, disk 1 min, network thread check and indicators 5 s
     let t0 = Instant::now();
     let mut next = [t0 + Duration::from_millis(500), t0, t0, t0, t0 + Duration::from_secs(5)];
     let every = [10, 15, 60, 5, 5].map(Duration::from_secs);
@@ -880,7 +918,11 @@ fn main() {
                 0 => usage.step(),
                 1 => temp.step(),
                 2 => disk(&mut disk_watch),
-                3 => net.step(),
+                3 => {
+                    if locked_health(&health).overdue(Instant::now()) {
+                        stat_net_stuck();
+                    }
+                }
                 _ => {
                     watch.step();
                     memory_kills.step();
@@ -891,7 +933,7 @@ fn main() {
         if traffic_due.is_some_and(|d| d <= Instant::now()) {
             traffic_due = None;
             let cur = traffic::sample();
-            if let Some(c) = traffic::traffic(&traffic_title(&net.ssid), traffic_prev.as_ref(), &cur) {
+            if let Some(c) = traffic::traffic(&traffic_title(&locked_health(&health).ssid), traffic_prev.as_ref(), &cur) {
                 emit(&format!("info traffic {c}"));
             }
             traffic_prev = Some(cur);
@@ -899,16 +941,12 @@ fn main() {
         let wait =
             next.iter().chain(traffic_due.iter()).min().map_or(Duration::ZERO, |d| d.saturating_duration_since(Instant::now()));
 
-        let ping_fd = ping.as_ref().and_then(|c| c.stdout.as_ref()).map_or(-1, |o| o.as_raw_fd());
         let mut fds = [
             libc::pollfd { fd: pipe.as_raw_fd(), events: libc::POLLIN, revents: 0 },
             libc::pollfd { fd: uev.unwrap_or(-1), events: libc::POLLIN, revents: 0 },
             libc::pollfd { fd: stdin_fd, events: libc::POLLIN, revents: 0 },
-            libc::pollfd { fd: ping_fd, events: libc::POLLIN, revents: 0 },
         ];
-        // SAFETY: local array of valid pollfd (negative fd ignored by poll)
-        let r =
-            unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, wait.as_millis().min(i32::MAX as u128) as i32 + 1) };
+        let r = sys::poll(&mut fds, i32::try_from(wait.as_millis()).unwrap_or(i32::MAX).saturating_add(1));
         if r <= 0 {
             continue;
         }
@@ -942,27 +980,14 @@ fn main() {
                     for topic in reqs.iter().filter_map(|l| l.strip_prefix("info ")) {
                         let json = match topic.trim() {
                             "network" => {
-                                // Card at once, then again with the gateway ping
-                                if ping.is_none() {
-                                    let gw = default_iface().and_then(|i| info::gateway(&i));
-                                    ping = gw.and_then(|g| {
-                                        info::ping_cmd(g)
-                                            .stdout(process::Stdio::piped())
-                                            .stderr(process::Stdio::null())
-                                            .spawn()
-                                            .ok()
-                                    });
-                                    if let Some(o) = ping.as_ref().and_then(|c| c.stdout.as_ref()) {
-                                        nonblock(o.as_raw_fd());
-                                    }
-                                }
-                                info::network("")
+                                let _ = ask_card.send(());
+                                continue;
                             }
                             "traffic" => {
                                 // Rates since the previous request of this hover (re-asked every 5 s), else "measuring"
                                 // now and the card 2 s later
                                 let cur = traffic::sample();
-                                let title = traffic_title(&net.ssid);
+                                let title = traffic_title(&locked_health(&health).ssid);
                                 let recent = traffic_prev.take().filter(|p| cur.since(p) < Duration::from_secs(12));
                                 let card = traffic::traffic(&title, recent.as_ref(), &cur);
                                 if card.is_none() {
@@ -981,22 +1006,29 @@ fn main() {
                 }
             }
         }
-        if fds[3].revents & (libc::POLLIN | libc::POLLHUP) != 0
-            && let Some(mut child) = ping.take()
-        {
-            let mut out = String::new();
-            if let Some(o) = child.stdout.as_mut() {
-                let _ = o.read_to_string(&mut out);
-            }
-            let _ = child.wait();
-            emit(&format!("info network {}", info::network(&info::ping_time(&out))));
-        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_route_ipv6_only_network_is_not_offline() {
+        let v4_empty = "Iface\tDestination\tGateway \tFlags\n";
+        let v4 = "Iface\tDestination\tGateway \tFlags\nwlp1\t0001A8C0\t00000000\t0001\nwlp1\t00000000\t0101A8C0\t0003\n";
+        let v6 = "\
+fe800000000000000000000000000000 40 00000000000000000000000000000000 00 00000000000000000000000000000000 00000100 00000009 00000000 00000001 wlp1
+00000000000000000000000000000000 00 00000000000000000000000000000000 00 fe80000000000000f6f91efffe853b70 0000012f 00000005 00000000 08400003 wlp1
+00000000000000000000000000000000 00 00000000000000000000000000000000 00 00000000000000000000000000000000 ffffffff 00000001 00000000 00200200       lo
+";
+        let unreachable_only = v6.lines().filter(|l| l.ends_with(" lo")).collect::<Vec<_>>().join("\n");
+        assert_eq!(default_route_v4(v4).as_deref(), Some("wlp1"));
+        assert_eq!(default_route_v4(v4_empty), None);
+        assert_eq!(default_route_v6(v6).as_deref(), Some("wlp1"));
+        assert_eq!(default_route_v6(&unreachable_only), None, "the kernel's unreachable default on lo is offline");
+        assert_eq!(default_route_v6(""), None);
+    }
 
     #[test]
     fn watched_mounts_report_a_percentage_and_a_missing_one_nothing() {
@@ -1032,8 +1064,24 @@ mod tests {
         // Flipping status
         let events: Vec<_> = (0..40).filter_map(|i| w.sample(true, i % 3 != 0, t)).collect();
         assert_eq!(events, [Charger::Warn]);
-        assert_eq!(w.sample(true, true, t + Duration::from_secs(1800)), Some(Charger::Warn));
+        assert_eq!(w.sample(true, true, t + Duration::from_mins(30)), Some(Charger::Warn));
         assert_eq!(w.sample(false, false, t), Some(Charger::Unplugged));
         assert_eq!(w.sample(false, false, t), None);
+    }
+
+    #[test]
+    fn a_hung_network_read_is_reported_once_until_a_quick_one() {
+        let (mut h, t) = (NetHealth::default(), Instant::now());
+        let at = |s| t + Duration::from_secs(s);
+        assert!(!h.overdue(at(60)), "no read in progress");
+        h.since = Some(t);
+        assert!(!h.overdue(at(4)));
+        assert!(h.overdue(at(5)), "reported while the read still hangs");
+        assert!(!h.overdue(at(10)), "once");
+        assert!(!h.end(at(11)) && h.stuck, "a slow end does not clear it");
+        h.since = Some(at(20));
+        assert!(!h.end(at(21)) && !h.stuck, "a quick read clears it");
+        h.since = Some(at(30));
+        assert!(h.end(at(36)) && h.stuck, "slow read ended between two checks of the main loop");
     }
 }

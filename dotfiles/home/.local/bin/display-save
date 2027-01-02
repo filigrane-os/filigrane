@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Saves the current screen layout as a kanshi profile.
 
-Usage: display-save [update | status | remove FILE]
+Usage: display-save [update | status | remove FILE | reset]
 Reads `niri msg --json outputs` and writes ~/.config/kanshi/profiles.d/<screens>.conf.
 Saving the same set of screens again replaces the profile. Workflow: adjust with
 the displays panel (Mod+P), then display-save (Mod+Ctrl+P).
@@ -11,6 +11,7 @@ status       JSON for the settings page: {"state": "saved" | "changed" | "unsave
              "profiles": [{"file", "screens", "current", "manual", "layouts": [{"name", "screens": [{"label",
              "serial", "x", "y", "w", "h"}]}]}]} (layouts: where each profile puts its screens, to draw it)
 remove FILE  move a profile written by this tool to the trash
+reset        put the screens that are on side by side, the built-in one first, tops aligned (not saved)
 
 A file of profiles.d written by hand is never changed or removed. kanshi takes the first profile that matches, in the
 order of the file names: when such a file comes first, status says "manual" and names it.
@@ -179,6 +180,18 @@ def remove(name):
     reload_kanshi()
 
 
+def reset():
+    """Side by side from the left, the built-in screen (eDP) first, then by name: what Settings > Display > Reset does."""
+    raw = subprocess.run(["niri", "msg", "--json", "outputs"], capture_output=True, text=True)
+    if raw.returncode != 0:
+        sys.exit(t('niri msg failed: %s', raw.stderr.strip()))
+    on = [o for o in json.loads(raw.stdout).values() if o.get("logical")]
+    x = 0
+    for o in sorted(on, key=lambda o: (not o["name"].startswith("eDP"), o["name"])):
+        subprocess.run(["niri", "msg", "output", o["name"], "position", "set", str(x), "0"], check=False)
+        x += o["logical"]["width"]
+
+
 def main():
     args = sys.argv[1:]
     if args == ["status"]:
@@ -189,12 +202,14 @@ def main():
             write(path, body)
     elif len(args) == 2 and args[0] == "remove":
         remove(args[1])
+    elif args == ["reset"]:
+        reset()
     elif not args:
         path, body, outputs = current()
         write(path, body)
         notify(t('Profile saved: %s display(s)', len(outputs)))
     else:
-        sys.exit("usage: display-save [update | status | remove FILE]")
+        sys.exit("usage: display-save [update | status | remove FILE | reset]")
 
 
 main()

@@ -6,7 +6,7 @@
 use crate::i18n::{num, tr, trf, unit};
 use crate::info::card;
 use crate::{counter, default_iface};
-use std::{collections::HashMap, fs, mem, time::Instant};
+use std::{collections::HashMap, fs, time::Instant};
 
 const SOCK_DIAG_BY_FAMILY: u16 = 20;
 const INET_DIAG_INFO: u16 = 2;
@@ -38,6 +38,8 @@ fn u64_at(b: &[u8], o: usize) -> u64 {
 }
 
 // Remote address of a socket (inet_diag_sockid.idiag_dst) inside the machine: 127.0.0.0/8, ::1, ::ffff:127.x
+// libc constants fit the C field types they fill
+#[allow(clippy::cast_possible_truncation)]
 pub fn loopback(family: u8, dst: &[u8]) -> bool {
     if family == libc::AF_INET as u8 {
         return dst[0] == 127;
@@ -47,6 +49,8 @@ pub fn loopback(family: u8, dst: &[u8]) -> bool {
 }
 
 // Sockets of one netlink reply buffer; None at the end of the dump (NLMSG_DONE or NLMSG_ERROR)
+// libc constants fit the C field types they fill
+#[allow(clippy::cast_possible_truncation)]
 pub fn parse(buf: &[u8], out: &mut Vec<Sock>) -> Option<()> {
     let mut o = 0;
     while o + 16 <= buf.len() {
@@ -86,14 +90,11 @@ pub fn parse(buf: &[u8], out: &mut Vec<Sock>) -> Option<()> {
 }
 
 // All TCP sockets (IPv4 and IPv6) but the listening ones
+// libc constants fit the C field types they fill
+#[allow(clippy::cast_possible_truncation)]
 pub fn sockets() -> Vec<Sock> {
     let mut out = Vec::new();
     for family in [libc::AF_INET as u8, libc::AF_INET6 as u8] {
-        // SAFETY: socket(2), the descriptor is closed below
-        let fd = unsafe { libc::socket(libc::AF_NETLINK, libc::SOCK_DGRAM | libc::SOCK_CLOEXEC, libc::NETLINK_SOCK_DIAG) };
-        if fd < 0 {
-            return out;
-        }
         // nlmsghdr (16) + inet_diag_req_v2 (56): family, protocol, ext, pad, states, then a zero inet_diag_sockid
         let mut req = [0u8; 72];
         req[0..4].copy_from_slice(&72u32.to_ne_bytes());
@@ -103,28 +104,8 @@ pub fn sockets() -> Vec<Sock> {
         req[17] = libc::IPPROTO_TCP as u8;
         req[18] = 1 << (INET_DIAG_INFO - 1);
         req[20..24].copy_from_slice(&(!(1u32 << TCP_LISTEN)).to_ne_bytes());
-        // SAFETY: a zeroed sockaddr_nl (kernel as destination), buffers owned by this function
-        unsafe {
-            let mut sa: libc::sockaddr_nl = mem::zeroed();
-            sa.nl_family = libc::AF_NETLINK as u16;
-            let sent = libc::sendto(
-                fd,
-                req.as_ptr().cast(),
-                req.len(),
-                0,
-                (&sa as *const libc::sockaddr_nl).cast(),
-                mem::size_of::<libc::sockaddr_nl>() as u32,
-            );
-            let mut buf = vec![0u8; 32768];
-            if sent > 0 {
-                loop {
-                    let n = libc::recv(fd, buf.as_mut_ptr().cast(), buf.len(), 0);
-                    if n <= 0 || parse(&buf[..n as usize], &mut out).is_none() {
-                        break;
-                    }
-                }
-            }
-            libc::close(fd);
+        if !crate::sys::sock_diag(&req, |reply| parse(reply, &mut out).is_some()) {
+            return out;
         }
     }
     out
@@ -205,6 +186,8 @@ fn rate(rx: f64, tx: f64, (div, u): (f64, &str)) -> String {
 }
 
 // Rows of the card: the busiest applications first (at most 6), then what TCP does not show, then the total
+// display figures: f64 is exact up to 2^53, far above any counter shown here; saturates, NaN becomes 0, intended clamp
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub fn rows(per: &[(String, u64, u64)], secs: f64, total: (u64, u64)) -> Vec<(String, String)> {
     let mut groups: HashMap<&str, (u64, u64)> = HashMap::new();
     for (n, rx, tx) in per {
@@ -278,6 +261,8 @@ mod tests {
     fn msg(inode: u32, uid: u32, rx: u64, tx: u64) -> Vec<u8> {
         msg_to(inode, uid, rx, tx, [93, 184, 216, 34])
     }
+    // libc constants fit the C field types they fill
+    #[allow(clippy::cast_possible_truncation)]
     fn msg_to(inode: u32, uid: u32, rx: u64, tx: u64, dst: [u8; 4]) -> Vec<u8> {
         let mut info = vec![0u8; 232];
         info[120..128].copy_from_slice(&tx.to_ne_bytes());
@@ -287,17 +272,19 @@ mod tests {
         m[24..28].copy_from_slice(&dst);
         m[64..68].copy_from_slice(&uid.to_ne_bytes());
         m[68..72].copy_from_slice(&inode.to_ne_bytes());
-        m.extend(((4 + info.len()) as u16).to_ne_bytes());
+        m.extend(u16::try_from(4 + info.len()).unwrap().to_ne_bytes());
         m.extend(INET_DIAG_INFO.to_ne_bytes());
         m.extend(info);
         let mut h = vec![0u8; 16];
-        h[0..4].copy_from_slice(&((16 + m.len()) as u32).to_ne_bytes());
+        h[0..4].copy_from_slice(&u32::try_from(16 + m.len()).unwrap().to_ne_bytes());
         h[4..6].copy_from_slice(&SOCK_DIAG_BY_FAMILY.to_ne_bytes());
         h.extend(m);
         h
     }
 
     #[test]
+    // libc constants fit the C field types they fill
+    #[allow(clippy::cast_possible_truncation)]
     fn parses_tcp_info_bytes() {
         let mut buf = msg(7, 1000, 500, 20);
         buf.extend(msg(8, 0, 1, 2));

@@ -1,9 +1,10 @@
 pragma Singleton
-// Display identification (Settings > Display > Identify): the name and make/model of each output in large letters
+// Display identification (Settings > Display > Identify, `fili-shell identify` for Réglages): the name and make/model of each output in large letters
 // on that very screen for a few seconds, to tell which rectangle of the canvas is which screen. Windows exist only
 // while shown.
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 
 Singleton {
@@ -16,6 +17,25 @@ Singleton {
         ident.labels = labels;
         shown = true;
         hide.restart();
+    }
+    // Without the labels of a settings page: reads them from niri (`fili-shell identify`)
+    function identify() {
+        outputs.running = true;
+    }
+    Process {
+        id: outputs
+        command: ["niri", "msg", "-j", "outputs"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const l = {};
+                try {
+                    const o = JSON.parse(text);
+                    for (const name in o)
+                        l[name] = ((o[name].make ?? "") + " " + (o[name].model ?? "")).trim();
+                } catch (e) {}
+                ident.show(l);
+            }
+        }
     }
     Timer {
         id: hide

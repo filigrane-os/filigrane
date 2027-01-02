@@ -1,6 +1,6 @@
-//! Capture and encoding: PipeWire node of niri's screen cast -> H.264 access units (Annex B).
+//! Capture and encoding: `PipeWire` node of niri's screen cast -> H.264 access units (Annex B).
 //!
-//! VA path (zero copy): niri offers only BGRx dmabufs (DRM `XR24`), and the Intel VA driver does not list `XR24`
+//! VA path (zero copy): niri offers only `BGRx` dmabufs (DRM `XR24`), and the Intel VA driver does not list `XR24`
 //! for `vapostproc`. The same bytes are `AR24` with the alpha ignored, so a probe on `vapostproc`'s sink pad
 //! answers the caps queries with the `XR24` twins of what it accepts, and relabels the caps event as `AR24`.
 
@@ -58,6 +58,8 @@ pub fn encoder_name() -> Result<&'static str, String> {
 
 impl Video {
     /// `notify` is called after each event is queued (wakes the WebRTC loop).
+    // one linear sequence of steps; splitting it would scatter the flow
+    #[allow(clippy::too_many_lines)]
     pub fn start(
         node_id: u32,
         cfg: &Config,
@@ -157,7 +159,7 @@ impl Video {
                     let frame = Frame {
                         encode,
                         data: map.as_slice().to_vec(),
-                        rtp_time: (at.duration_since(t0).as_micros() * 9 / 100) as u64,
+                        rtp_time: u64::try_from(at.duration_since(t0).as_micros() * 9 / 100).unwrap_or(u64::MAX),
                         at,
                     };
                     if frame_tx.send(VideoEvent::Frame(frame)).is_err() {

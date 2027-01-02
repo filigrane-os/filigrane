@@ -9,7 +9,8 @@
 //! Without exported accessibility from the application (Chrome, foot, Electron without a flag...), `menu` returns `null`: the widget
 //! then shows its fallback menu (dotfiles/config/filigrane/appmenu/).
 //! Principle and tree walk taken from noctalia-appmenu (yolo-labz, Apache-2.0,
-//! https://github.com/yolo-labz/noctalia-appmenu), rewritten synchronously without tokio or serde.
+//! <https://github.com/yolo-labz/noctalia-appmenu>), rewritten synchronously without tokio or serde.
+use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 use std::{env, process, thread};
 
@@ -309,7 +310,9 @@ fn json_str(s: &str, out: &mut String) {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c if u32::from(c) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", u32::from(c));
+            }
             c => out.push(c),
         }
     }
@@ -324,10 +327,11 @@ fn json_items(items: &[Item], out: &mut String) {
         }
         out.push_str("{\"label\":");
         json_str(&it.label, out);
-        out.push_str(&format!(
+        let _ = write!(
+            out,
             ",\"kind\":\"{}\",\"enabled\":{},\"check\":{},\"lazy\":{},\"keys\":",
             it.kind, it.enabled, it.check, it.lazy
-        ));
+        );
         json_str(&it.keys, out);
         out.push_str(",\"svc\":");
         json_str(&it.svc, out);

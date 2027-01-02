@@ -5,6 +5,11 @@ if [[ -z "$WAYLAND_DISPLAY" && -z "$SSH_CONNECTION" && "$(tty)" == /dev/tty1 && 
     mkdir -p ~/.local/state
     # Internal panel off from the start when a dock brings three displays (frees its graphics pipe), see fili-internal-panel
     ~/.local/bin/fili-internal-panel
+    # Qt Quick draws through Vulkan only where a hardware Vulkan device really works (Mesa's OpenGL loads Gallium and
+    # LLVM, about 60 MB more per window); elsewhere (VMs, old GPUs, no driver) Qt keeps OpenGL, see fili-vulkan-check
+    if [[ -z "$QSG_RHI_BACKEND" ]] && ~/.local/bin/fili-vulkan-check 2>~/.local/state/fili-vulkan-check.log; then
+        export QSG_RHI_BACKEND=vulkan
+    fi
     dbus-run-session niri >~/.local/state/niri.log 2>&1
     # What niri started (pipewire, wa-daemon...) outlives it without systemd: it is stopped here, before any new session
     # (at login, stopping an old pipewire would delete the socket of the new one)

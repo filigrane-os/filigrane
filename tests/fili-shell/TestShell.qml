@@ -664,6 +664,28 @@ ShellRoot {
                 } catch (e) {}
                 ok(h.length === 1 && h[0].summary === "Résumé test", "fili-shell notification history (JSON)", t.shellOut.out);
             },
+            // Settings of the notifications, for Réglages: read as JSON, changed one key at a time, a bad value refused
+            wait(() => t.shell(t.bin + "/fili-shell notification settings"), () => t.shellOut !== null),
+            () => {
+                let st = {};
+                try {
+                    st = JSON.parse(t.shellOut.out);
+                } catch (e) {}
+                ok(st.dnd === false && st.sound === true && typeof st.default_sound === "string" && st.apps.some(a => a.name === "test" && a.enabled), "fili-shell notification settings (JSON)", t.shellOut.out);
+            },
+            wait(() => t.shell(t.bin + "/fili-shell notification set app-enabled off test"), () => t.shellOut !== null),
+            () => ok(t.shellOut.code === 0 && !FiliSound.enabledFor("test"), "fili-shell notification set app-enabled off APP", JSON.stringify(t.shellOut)),
+            wait(() => t.shell(t.bin + "/fili-shell notification set app-enabled on test"), () => t.shellOut !== null),
+            () => { FiliTheme.ran = []; },
+            wait(() => t.shell(t.bin + "/fili-shell notification set default-sound bell"), () => t.shellOut !== null),
+            wait(() => t.shell(t.bin + "/fili-shell notification set app-sound glass test"), () => t.shellOut !== null),
+            wait(() => t.shell(t.bin + "/fili-shell notification set app-sound default test"), () => t.shellOut !== null),
+            wait(() => t.shell(t.bin + "/fili-shell notification set app-sound none test"), () => t.shellOut !== null),
+            () => ok(FiliTheme.ran.filter(c => c.indexOf("sound ") === 0).join() === "sound bell,sound glass,sound bell", "fili-shell notification set: a sound chosen is heard", JSON.stringify(FiliTheme.ran)),
+            wait(() => t.shell(t.bin + "/fili-shell notification set default-sound notification"), () => t.shellOut !== null),
+            wait(() => t.shell(t.bin + "/fili-shell notification set app-sound default test"), () => t.shellOut !== null),
+            wait(() => t.shell(t.bin + "/fili-shell notification set fullscreen maybe"), () => t.shellOut !== null),
+            () => ok(t.shellOut.code === 1 && FiliNotification.quietFullscreen && FiliSound.enabledFor("test"), "fili-shell notification set: bad value refused, code 1", JSON.stringify(t.shellOut)),
             wait(() => t.shell("notify-send -a test 'Deux' 'b'; notify-send -a test 'Trois' 'c'"), () => FiliNotification.popups.length === 2),
             wait(() => t.shell(t.bin + "/fili-shell notification dismiss-all"), () => FiliNotification.popups.length === 0),
             // Fullscreen: no bubble except critical ones, the others go to the history
@@ -832,244 +854,9 @@ ShellRoot {
                     ok(FiliPanel.loaded === null, "fili-panel " + v + ": view released on close");
                 }
             },
-            // fili-settings display: fixture of two outputs, snapping, niri commands, confirmation and rollback
-            () => {
-                FiliSettings.show("display");
-                const d = FiliSettings.loaded;
-                const mode = (w, h, r) => ({ width: w, height: h, refresh_rate: r, is_preferred: false });
-                const out = (name, x, scale, modes) => ({ name, make: "T", model: name, logical: { x, y: 0, width: Math.round(modes[0].width / scale), height: Math.round(modes[0].height / scale), scale, transform: "Normal" }, modes, current_mode: 0, vrr_supported: true, vrr_enabled: false });
-                d.outputs = [out("A-1", 0, 2, [mode(2560, 1600, 60001), mode(1920, 1200, 60000), mode(1920, 1200, 120000)]), out("B-1", 1280, 1, [mode(1920, 1080, 60000)])];
-                d.sel = "A-1";
-                ok(d.active.length === 2 && d.resolutions.length === 2, "fili-settings display: outputs and resolutions", d.resolutions.length);
-                ok(d.refreshes.length === 1, "fili-settings display: a single refresh rate, no choice", d.refreshes.length);
-                const b = d.outputs[1];
-                const p = d.snapPos(b, 1300, 30);
-                ok(p.x === 1280 && p.y === 0, "fili-settings display: snapping to the neighbouring edge", JSON.stringify(p));
-                const g = d.snapPos(b, 1400, 900);
-                ok(g.x === 1400 && g.y === 800 || g.x === 1280, "fili-settings display: never a gap between two outputs (edge to edge)", JSON.stringify(g));
-                FiliTheme.ran = [];
-                d.setResolution(d.outputs[0], d.resolutions[1]);
-                ok(FiliTheme.ran[0] === "niri msg output 'A-1' mode 1920x1200@120.000", "fili-settings display: resolution -> highest refresh rate", JSON.stringify(FiliTheme.ran));
-                ok(d.snap !== null && d.secs === 15, "fili-settings display: change to confirm", d.secs);
-                d.setTransform(d.outputs[0], "90");
-                ok(d.snap.name === "A-1" && d.snap.current_mode === 0, "fili-settings display: the previous state stays the first one", d.snap.current_mode);
-                FiliTheme.ran = [];
-                d.revert();
-                ok(d.snap === null && FiliTheme.ran[0].indexOf("mode 2560x1600@60.001") > 0 && FiliTheme.ran[0].indexOf("position set 0 0") > 0 && FiliTheme.ran[0].indexOf("scale 2") > 0, "fili-settings display: cancel -> previous state", JSON.stringify(FiliTheme.ran));
-                FiliTheme.ran = [];
-                d.move(b, 1290, 5);
-                ok(FiliTheme.ran.length === 0 && !d.dirty, "fili-settings display: position already in place, nothing pending", JSON.stringify(FiliTheme.ran));
-                d.move(b, 1500, 400);
-                ok(FiliTheme.ran.length === 0 && d.dirty, "fili-settings display: the move is only pending", JSON.stringify(d.pending));
-                d.applyLayout();
-                ok(FiliTheme.ran[0] === "niri msg output 'A-1' position set 0 0; niri msg output 'B-1' position set 1280 400", "fili-settings display: Apply pins the position of every output (niri re-places the others)", JSON.stringify(FiliTheme.ran));
-                ok(!d.dirty && d.snap === null, "fili-settings display: nothing pending after Apply");
-                // Two outputs 67 px apart: Apply closes the gap
-                d.outputs = [out("A-1", 0, 2, [mode(2560, 1600, 60001)]), out("B-1", 1347, 1, [mode(1920, 1080, 60000)])];
-                ok(d.dirty && d.gapped.length === 2, "fili-settings display: gap detected, Apply enabled", JSON.stringify(d.gapped));
-                FiliTheme.ran = [];
-                d.applyLayout();
-                ok(FiliTheme.ran[0] === "niri msg output 'A-1' position set 67 0; niri msg output 'B-1' position set 1347 0", "fili-settings display: Apply closes the gap (A-1 snaps back to B-1)", JSON.stringify(FiliTheme.ran));
-                d.outputs = [out("A-1", 0, 2, [mode(2560, 1600, 60001), mode(1920, 1200, 60000), mode(1920, 1200, 120000)]), out("B-1", 1280, 1, [mode(1920, 1080, 60000)])];
-                FiliTheme.ran = [];
-                d.resetLayout();
-                ok(FiliTheme.ran[0] === "niri msg output 'A-1' position set 0 0; niri msg output 'B-1' position set 1280 0", "fili-settings display: Reset aligns the outputs", JSON.stringify(FiliTheme.ran));
-                FiliTheme.ran = [];
-                d.setScale(d.outputs[0], 1.5);
-                ok(FiliTheme.ran[0] === "niri msg output 'A-1' scale 1.5" && d.snap === null, "fili-settings display: scale without confirmation", JSON.stringify(FiliTheme.ran));
-                d.keep();
-                ok(d.snap === null, "fili-settings display: keep");
-                // Profiles: state of the connected screens, update after an applied change, removal
-                d.readProfiles('{"state":"changed","profiles":[{"file":"a.conf","screens":["T A-1","T B-1"],"current":true}]}');
-                ok(d.profileState === "changed" && d.profiles.length === 1, "fili-settings display: profile state read", d.profileState);
-                const mm = d.miniature([{ x: -1000, y: 0, w: 1000, h: 500 }, { x: 0, y: 0, w: 1000, h: 500 }], 400, 50);
-                ok(mm.w === 200 && mm.h === 50 && mm.rects[0].x === 0 && mm.rects[1].x === 100 && mm.rects[1].w === 100, "fili-settings display: saved layout scaled to its box", JSON.stringify(mm));
-                FiliTheme.ran = [];
-                d.updateProfile();
-                ok(FiliTheme.ran[0] === d.saveTool + " update", "fili-settings display: an applied change updates the profile", JSON.stringify(FiliTheme.ran));
-                d.setTransform(d.outputs[0], "90");
-                FiliTheme.ran = [];
-                d.updateProfile();
-                ok(FiliTheme.ran.length === 0, "fili-settings display: nothing saved while a change waits to be confirmed", JSON.stringify(FiliTheme.ran));
-                d.revert();
-                FiliTheme.ran = [];
-                d.removeProfile("a.conf");
-                ok(FiliTheme.ran[0] === d.saveTool + " remove 'a.conf'", "fili-settings display: remove a profile", JSON.stringify(FiliTheme.ran));
-                d.readProfiles("");
-                ok(d.profileState === "" && d.profiles.length === 0, "fili-settings display: no status, no list");
-                d.setTablet("mirror");
-                const mirrored = FiliTheme.ran.indexOf("fili-sidecar on --mirror") >= 0 && d.tablet.on && d.tablet.mirror;
-                d.setTablet("off");
-                ok(mirrored && FiliTheme.ran.indexOf("fili-sidecar off") >= 0 && !d.tablet.on, "fili-settings display: tablet mirrored, then off", JSON.stringify(FiliTheme.ran));
-                // Map: screens named by their model, moved from the keyboard to a side of the others
-                ok(d.screenName({ name: "A-1", make: "Maker", model: "Panel" }) === "Panel" && d.screenName({ name: "A-1", make: "Maker", model: "Unknown" }) === "Maker" && d.screenName({ name: "A-1", make: "Unknown", model: null }) === "A-1", "fili-settings display: screen named by model, maker or connector");
-                d.pending = ({});
-                d.placeSide(d.outputs[1], "left");
-                ok(d.pending["B-1"] && d.pending["B-1"].x === -1920 && d.pending["B-1"].y === 0, "fili-settings display: arrow left -> left of the others", JSON.stringify(d.pending));
-                d.placeSide(d.outputs[1], "down");
-                ok(d.pending["B-1"].x === 0 && d.pending["B-1"].y === d.outputs[0].logical.height, "fili-settings display: arrow down -> below", JSON.stringify(d.pending));
-                d.placeSide(d.outputs[1], "right");
-                ok(!d.pending["B-1"], "fili-settings display: back in place, nothing pending", JSON.stringify(d.pending));
-                // Connected without a niri output (no graphics pipe left): listed, and it can be turned on
-                d.undetected = ["A-1", "C-9"];
-                d.sel = "C-9";
-                ok(d.undetectedNames.length === 1 && d.undetectedNames[0] === "C-9" && d.cur === null, "fili-settings display: a connected output without niri output is listed", JSON.stringify(d.undetectedNames));
-                FiliTheme.ran = [];
-                d.turnOnUndetected("C-9");
-                ok(FiliTheme.ran[0] === "niri msg output 'C-9' on" && d.enabling === "C-9", "fili-settings display: an output without niri output can be turned on", JSON.stringify(FiliTheme.ran));
-                d.undetected = [];
-                d.enabling = "";
-                FiliSettings.close();
-            },
-            // The workspaces module is on by default: its numbers are always in sight
+            // The workspaces module is off by default (the taskbar shows the numbers): the tests of the module turn it on
+            () => { BarLayout.parsed = FiliTheme.parseToml('[modules.workspaces]\nenabled = true\n'); },
             wait(() => {}, () => BarLayout.left.indexOf("workspaces") >= 0, 5000),
-            // fili-settings workspaces: numbering across the displays (left to right), open workspaces, applications
-            () => {
-                FiliSettings.show("workspaces");
-                const d = FiliSettings.loaded;
-                const out = (name, x, serial) => ({ name, make: "T", model: "M", serial, logical: { x, y: 0, width: 1920, height: 1080, scale: 1, transform: "Normal" } });
-                // B-1 is on the left: it comes first
-                d.outputs = [out("A-1", 1920, "a"), out("B-1", 0, "b"), Object.assign(out("C-1", 0, "c"), { logical: null })];
-                ok(d.active.map(o => o.name).join() === "B-1,A-1", "fili-settings workspaces: displays that are on, left to right", d.active.map(o => o.name).join());
-                FiliTheme.ran = [];
-                d.setNumbering(true);
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-app-output numbered 3 'T M b' 3 'T M a'", "fili-settings workspaces: numbering on, 3 per display from the left", JSON.stringify(FiliTheme.ran));
-                d.conf = { apps: [], workspaces: [1, 2, 3].map(n => ({ name: String(n), output: "T M b" })).concat([4, 5, 6].map(n => ({ name: String(n), output: "T M a" }))) };
-                ok(d.numberedOn && d.countOf(d.active[1]) === 3 && d.rangeOf(d.active[1]) === "4–6", "fili-settings workspaces: counts and range of a display", d.rangeOf(d.active[1]));
-                FiliTheme.ran = [];
-                d.setCount(d.active[0], 2);
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-app-output numbered 2 'T M b' 3 'T M a'", "fili-settings workspaces: count of one display", JSON.stringify(FiliTheme.ran));
-                FiliTheme.ran = [];
-                d.setNumbering(false);
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-app-output numbered", "fili-settings workspaces: numbering off", JSON.stringify(FiliTheme.ran));
-                // Applications: targets, change, removal, picker of the open windows
-                d.conf = { apps: [{ app: "foot", output: "T M z" }, { app: "it's", workspace: "4" }], workspaces: [{ name: "4", output: "T M a" }] };
-                const tg = d.targets(d.conf.apps[0]).map(x => x.value);
-                ok(tg.join() === "w:4,o:T M z" && d.targetOf(d.conf.apps[1]) === "w:4", "fili-settings workspaces: displays, named workspaces first, then the display already chosen (numbering on)", tg.join());
-                // Numbering on: workspaces only (a display stays listed for an application still set on it); labels are models
-                const conf0 = d.conf;
-                d.conf = { apps: [{ app: "foot", output: "T M z" }, { app: "mpv", output: "T M a" }], workspaces: [{ name: "1", output: "T M b" }, { name: "2", output: "T M a" }] };
-                ok(d.targets(d.conf.apps[0]).map(x => x.value).join() === "w:1,w:2,o:T M z" && d.targets(d.conf.apps[1]).map(x => x.value).join() === "w:1,w:2,o:T M a" && d.targets({ app: "x" }).map(x => x.label).join() === "Workspace 1,Workspace 2", "fili-settings workspaces: numbering on lists workspaces, not displays", d.targets({ app: "x" }).map(x => x.label).join());
-                ok(d.modelLabel(d.active[0]) === "T M", "fili-settings workspaces: display labelled by its model, not the connector", d.modelLabel(d.active[0]));
-                d.conf = conf0;
-                // Target of an application: drop-down (PanelSelect), the current one shown, a choice applied
-                const sel = t.find(d, "target-foot");
-                ok(sel && sel.text === d.displayLabel("T M z") && !sel.opened, "fili-settings workspaces: target as a drop-down showing the current choice", sel ? sel.text : "none");
-                sel.open();
-                ok(sel.opened && sel.cursor === 1, "fili-settings workspaces: drop-down opens on the current choice", sel.cursor);
-                FiliTheme.ran = [];
-                sel.move(-1);
-                sel.pick(sel.cursor);
-                ok(!sel.opened && FiliTheme.ran[0] === FiliTheme.bin + "/fili-app-output set-workspace 'foot' '4'", "fili-settings workspaces: choice in the drop-down applied", JSON.stringify(FiliTheme.ran));
-                // Placement buttons next to the drop-down; a second click on the chosen one goes back to tiled
-                FiliTheme.ran = [];
-                t.find(d, "layout-foot-left").click();
-                d.conf = { apps: [{ app: "foot", output: "T M z", layout: "left" }, { app: "mpv", layout: "float" }], workspaces: [] };
-                const lf = t.find(d, "layout-foot-left");
-                lf.click();
-                ok(FiliTheme.ran.join("|") === FiliTheme.bin + "/fili-app-output layout 'foot' left|" + FiliTheme.bin + "/fili-app-output layout 'foot' none" && lf.on, "fili-settings workspaces: placement buttons (left, then back to tiled)", JSON.stringify(FiliTheme.ran));
-                ok(t.find(d, "target-mpv").current === "" && t.find(d, "target-mpv").text === FiliI18n.tr("Display that has the focus") && t.find(d, "layout-mpv-float").on, "fili-settings workspaces: an application with only a placement", t.find(d, "target-mpv").text);
-                FiliTheme.ran = [];
-                d.setTarget("it's", "o:T M a");
-                d.setTarget("foot", "w:4");
-                d.forget("foot");
-                ok(FiliTheme.ran.join("|") === FiliTheme.bin + "/fili-app-output set 'it'\\''s' 'T M a'|" + FiliTheme.bin + "/fili-app-output set-workspace 'foot' '4'|" + FiliTheme.bin + "/fili-app-output forget 'foot'", "fili-settings workspaces: set, set-workspace, forget (quoted)", JSON.stringify(FiliTheme.ran));
-                Niri.workspaces = [{ id: 1, idx: 1, name: "1", output: "B-1", is_active: true }, { id: 2, idx: 1, output: "A-1", is_active: true }];
-                Niri.setWindows({ 11: { id: 11, pid: 0, app_id: "foot", title: "x", workspace_id: 2 }, 12: { id: 12, pid: 0, app_id: "zed", title: "y", workspace_id: 2 } });
-                ok(d.candidates.length === 1 && d.candidates[0].app === "zed" && d.candidates[0].output === "A-1", "fili-settings workspaces: picker lists the open windows not saved yet", JSON.stringify(d.candidates));
-                FiliTheme.ran = [];
-                d.adding = true;
-                d.add("zed", "A-1");
-                ok(!d.adding && FiliTheme.ran[0] === FiliTheme.bin + "/fili-app-output set 'zed' 'T M a'", "fili-settings workspaces: added on the display of its window", JSON.stringify(FiliTheme.ran));
-                // Left / right: the shell moves the column of a new focused window to the first or last place
-                FiliPlacement.columns = FiliPlacement.parse("zed\tleft\nfoot\tright\nmpv\tfloat\n");
-                FiliTheme.ran = [];
-                FiliPlacement.place({ id: 50, app_id: "zed", is_focused: true, is_floating: false });
-                FiliPlacement.place({ id: 51, app_id: "foot", is_focused: true, is_floating: false });
-                FiliPlacement.place({ id: 52, app_id: "zed", is_focused: false, is_floating: false });
-                FiliPlacement.place({ id: 53, app_id: "mpv", is_focused: true, is_floating: true });
-                ok(FiliTheme.ran.join("|") === "niri msg action move-column-to-first|niri msg action move-column-to-last", "fili-placement: new window to the first or last column (focused, tiled only)", JSON.stringify(FiliTheme.ran));
-                FiliPlacement.columns = {};
-                // Add dialog: open windows first, then installed applications (hidden and saved ones left out), typed app-id last
-                d.conf = { apps: [{ app: "foot", output: "T M a" }], workspaces: [] };
-                const ents = [{ id: "org.gnome.Calculator", name: "Calculator", startupClass: "", noDisplay: false }, { id: "zed", name: "Zed", noDisplay: false },
-                    { id: "hidden", name: "Hidden", noDisplay: true }, { id: "foot", name: "Foot", noDisplay: false }];
-                ok(d.pickList("", ents).map(x => x.app).join() === "zed,org.gnome.Calculator", "fili-settings workspaces: dialog lists open windows then installed applications", JSON.stringify(d.pickList("", ents)));
-                const pk = d.pickList("calc", ents);
-                ok(pk.map(x => x.app).join() === "org.gnome.Calculator,calc" && pk[1].typed, "fili-settings workspaces: search by name, typed app-id offered last", JSON.stringify(pk));
-                ok(d.pickList("zed", ents).length === 1, "fili-settings workspaces: no typed entry when the app-id exists");
-                // Bar: numbered workspaces show their name; the empty unnamed one niri adds on each display is hidden
-                // (its local index "2" clashed with workspace "2" of another display) unless active or holding a window;
-                // a click acts on the display of the bar
-                const so = t.bar.screen.name, wm = t.bar.contentItem;
-                Niri.setWindows({ 13: { id: 13, pid: 0, app_id: "foot", title: "x", workspace_id: 92 } });
-                Niri.workspaces = [{ id: 90, idx: 1, name: "2", output: so, is_active: true }, { id: 91, idx: 2, output: so, is_active: false },
-                    { id: 92, idx: 3, output: so, is_active: false }, { id: 93, idx: 1, name: "1", output: "Z-9", is_active: true }];
-                ok(t.find(wm, "ws-90").text === "2" && t.find(wm, "ws-91") === null && t.find(wm, "ws-92").text === "\u2022" && t.find(wm, "ws-93") === null,
-                    "workspaces: numbered -> names, empty unnamed hidden, unnamed with a window = dot", JSON.stringify(Niri.workspaces));
-                Niri.pinnedMax = 2;
-                Niri.tempNumbering();
-                // Temporary number: the unnamed workspace with a window gets the lowest free number (3), sent once
-                ok(FiliTheme.ran.filter(r => r.indexOf('"SetWorkspaceName":{"name":"3","workspace":{"Id":92}}') >= 0).length === 1,
-                    "workspaces: numbered -> unnamed workspace with a window gets a temporary number above the pinned ones", JSON.stringify(FiliTheme.ran));
-                FiliTheme.ran = [];
-                Niri.workspaces = Niri.workspaces.map(w => w.id === 92 ? Object.assign({}, w, { name: "3" }) : w);
-                ok(FiliTheme.ran.length === 0, "workspaces: temporary number confirmed by niri -> nothing more sent", JSON.stringify(FiliTheme.ran));
-                Niri.setWindows({});
-                ok(FiliTheme.ran.length === 1 && FiliTheme.ran[0].indexOf('"UnsetWorkspaceName":{"reference":{"Id":92}}') >= 0,
-                    "workspaces: temporary number removed when the workspace empties", JSON.stringify(FiliTheme.ran));
-                FiliTheme.ran = [];
-                t.find(wm, "ws-90").hover.press(Qt.LeftButton);
-                ok(FiliTheme.ran[0] === "niri msg action focus-monitor '" + so + "' && niri msg action focus-workspace 1", "workspaces: click -> focus the display of the bar, then its workspace", JSON.stringify(FiliTheme.ran));
-                Niri.workspaces = [{ id: 94, idx: 1, output: so, is_active: true }, { id: 95, idx: 2, output: so, is_active: false }];
-                ok(t.find(wm, "ws-94").text === "1" && t.find(wm, "ws-95").text === "2", "workspaces: without numbering -> index of the display, empty one shown");
-                Niri.workspaces = [{ id: 94, idx: 1, output: so, is_active: true }, { id: 96, idx: 2, name: "minimized", output: so, is_active: false }];
-                ok(t.find(wm, "ws-94") !== null && t.find(wm, "ws-96") === null, "workspaces: the workspace of minimized windows is never shown");
-                // One screen: the empty workspaces that are not shown go, the pinned ones too
-                const one = (id, idx, name, active) => ({ id: id, idx: idx, name: name, output: so, is_active: active });
-                const sent = (kind, id) => FiliTheme.ran.some(r => r.indexOf(kind) >= 0 && r.indexOf('"Id":' + id + "}") >= 0);
-                Niri.seeded = false;
-                Niri.pinnedMax = 3;
-                Niri.setWindows({ 1: { id: 1, workspace_id: 97, app_id: "foot", layout: {} }, 2: { id: 2, workspace_id: 99, app_id: "foot", layout: {} } });
-                FiliTheme.ran = [];
-                Niri.workspaces = [one(96, 1, "1", false), one(97, 2, "2", true), one(98, 3, "3", false), one(99, 4, null, false)];
-                ok(!sent("UnsetWorkspaceName", 96), "workspaces: one screen -> nothing removed before the windows are known", JSON.stringify(FiliTheme.ran));
-                FiliTheme.ran = [];
-                Niri.tempSent = ({});
-                Niri.seeded = true;
-                Niri.tempNumbering();
-                ok(sent("UnsetWorkspaceName", 96) && sent("UnsetWorkspaceName", 98) && !sent("UnsetWorkspaceName", 97),
-                    "workspaces: one screen -> the empty pinned ones are removed", JSON.stringify(FiliTheme.ran));
-                ok(FiliTheme.ran.some(r => r.indexOf('"SetWorkspaceName":{"name":"3","workspace":{"Id":99}}') >= 0),
-                    "workspaces: one screen -> a new one takes the next number after those in use", JSON.stringify(FiliTheme.ran));
-                FiliTheme.ran = [];
-                Niri.tempSent = ({});
-                Niri.minimizedFrom = [96];
-                ok(!sent("UnsetWorkspaceName", 96), "workspaces: one screen -> kept while a minimized window came from it", JSON.stringify(FiliTheme.ran));
-                Niri.minimizedFrom = [];
-                // No empty workspace stays on screen
-                const went = id => FiliTheme.ran.some(r => r.indexOf('"FocusWorkspace":{"reference":{"Id":' + id + "}") >= 0);
-                Niri.workspaces = [one(95, 1, "minimized", false), one(97, 2, "2", false), one(99, 3, "3", false), one(101, 4, null, true)];
-                FiliTheme.ran = [];
-                Niri.leaveEmpty();
-                ok(went(99), "workspaces: arriving on the empty one at the bottom -> back to the nearest in use", JSON.stringify(FiliTheme.ran));
-                Niri.workspaces = Niri.workspaces.map(w => Object.assign({}, w, { is_active: w.id === 95 }));
-                FiliTheme.ran = [];
-                Niri.leaveEmpty();
-                ok(went(97), "workspaces: the hidden minimized workspace is not left on screen", JSON.stringify(FiliTheme.ran));
-                Niri.workspaces = Niri.workspaces.map(w => Object.assign({}, w, { is_active: w.id === 97 }));
-                FiliTheme.ran = [];
-                Niri.leaveEmpty();
-                ok(FiliTheme.ran.length === 0, "workspaces: a workspace in use stays", JSON.stringify(FiliTheme.ran));
-                FiliTheme.ran = [];
-                Niri.workspaces = [one(97, 1, "2", true), { id: 100, idx: 1, name: "9", output: "Z-9", is_active: true }];
-                ok(FiliTheme.ran.indexOf("niri msg action load-config-file") >= 0, "workspaces: a second screen -> the pinned workspaces come back", JSON.stringify(FiliTheme.ran));
-                Niri.setWindows({});
-                Niri.workspaces = [];
-                Niri.pinnedMax = 0;
-                BarLayout.parsed = ({});
-                FiliSettings.close();
-            },
             // fili-window: the "minimized" workspace comes last in the taskbar groups, flagged, even when its name sorts first
             () => {
                 const w = (id, ws) => ({ id: id, app_id: "foot", title: "t" + id, workspace_id: ws, layout: {} });
@@ -1127,7 +914,24 @@ ShellRoot {
                 FiliTheme.ran = [];
                 t.find(tr, "task-w2").hover.press(Qt.MiddleButton);
                 ok(FiliTheme.ran[0] === "niri msg action close-window --id 2", "taskbar: middle click -> close the window", JSON.stringify(FiliTheme.ran));
+                const hints = t.find(tr, "taskbar-hints");
+                hints.span = 3000;
+                ok(hints.wanted && hints.x + hints.width === 3000 - FiliTheme.space3, "taskbar: shortcuts at the right end, in the room the windows leave", JSON.stringify([hints.room, hints.used]));
+                const first = hints.list[0].key;
+                hints.place = 1;
+                ok(hints.list[0].key !== first, "taskbar: two screens show different shortcuts");
+                hints.place = 0;
+                TaskbarLayout.hintTurn++;
+                ok(hints.list[0].key !== first && hints.used > 0, "taskbar: the next turn shows other shortcuts", JSON.stringify([hints.list[0], hints.used]));
+                TaskbarLayout.hintTurn = 0;
+                hints.span = 40;
+                ok(!hints.wanted, "taskbar: no room -> no shortcuts");
+                hints.span = 3000;
+                tb.titleCap = tb.titleMax - 1;
+                ok(!hints.wanted, "taskbar: a shortened title -> no shortcuts, the windows come first");
+                tb.titleCap = tb.titleMax;
                 tb.level = 1;
+                ok(!hints.wanted, "taskbar: merged icons -> no shortcuts");
                 const merged = t.find(tr, "task-a71/foot");
                 ok(merged !== null && t.find(tr, "task-w1") === null && t.find(tr, "task-a71/firefox") !== null, "taskbar: level 1 -> one icon for the windows of an application, the lone ones keep theirs");
                 FiliTheme.ran = [];
@@ -1219,9 +1023,9 @@ ShellRoot {
                 ok(t.find(tr, "task-num-w13").visible && t.find(tr, "task-num-w15").visible, "taskbar: the hint mode shows the numbers");
                 TaskbarHint.cancel();
                 const wsNum = id => t.find(t.find(tr, "taskbar-group-" + id), "taskbar-ws-num").opacity;
-                ok(wsNum(71) === 0 && wsNum(72) === 0, "taskbar: no workspace number at rest");
+                ok(wsNum(71) === 1 && wsNum(72) === 1, "taskbar: the workspace numbers show at rest");
                 TaskbarHint.held = "mod";
-                ok(wsNum(71) === 1 && wsNum(72) === 1 && !t.find(tr, "task-num-w13").visible, "taskbar: holding Mod shows the workspace numbers, not the window ones");
+                ok(wsNum(71) === 1 && wsNum(72) === 1 && !t.find(tr, "task-num-w13").visible, "taskbar: holding Mod keeps the workspace numbers, without the window ones");
                 TaskbarHint.held = "numbers";
                 ok(wsNum(71) === 0 && t.find(tr, "task-num-w13").visible, "taskbar: holding Mod+Shift shows the window numbers alone");
                 TaskbarHint.held = "";
@@ -1269,156 +1073,6 @@ ShellRoot {
                 Niri.workspaces = [];
                 Niri.focusedId = null;
             },
-            // fili-settings language: the choices of fili-lang list, a choice runs fili-lang set
-            () => {
-                FiliSettings.show("language");
-                const d = FiliSettings.loaded;
-                d.languages = [{ code: "en", name: "English", available: true }, { code: "fr", name: "Français", available: false }];
-                ok(t.find(d, "language").model.length === 2, "fili-settings language: choices", t.find(d, "language").model.length);
-                FiliTheme.ran = [];
-                d.pick("fr");
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-lang set fr", "fili-settings language: fili-lang set", JSON.stringify(FiliTheme.ran));
-                FiliSettings.close();
-            },
-            // fili-settings assistant: the agents, a choice runs fili-assistant set, install and sign in open a terminal
-            () => {
-                FiliSettings.show("assistant");
-                const d = FiliSettings.loaded;
-                d.status = { agent: "claude", model: "", agent_model: "sonnet", models: [], agents: [
-                    { id: "claude", desc: "Claude Code (Anthropic)", installed: true, signed_in: false },
-                    { id: "ollama", desc: "Ollama", installed: false, signed_in: true },
-                    { id: "none", desc: "No assistant", installed: true, signed_in: true }] };
-                ok(t.find(d, "agent").model.length === 3 && t.find(d, "agent").model[0].label === "Claude", "fili-settings assistant: the agents", JSON.stringify(t.find(d, "agent").model));
-                ok(t.find(d, "agent-state").text === "Installed · Not signed in", "fili-settings assistant: the state is said in words", t.find(d, "agent-state").text);
-                ok(t.find(d, "agent-login").visible && !t.find(d, "agent-install").visible, "fili-settings assistant: Sign in is offered, not Install");
-                ok(d.modelChoices.length === 4 && d.modelChoices[1].value === "sonnet", "fili-settings assistant: the models of claude");
-                FiliTheme.ran = [];
-                d.set("agent", "ollama");
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-assistant set agent ollama" && d.status.agent === "ollama", "fili-settings assistant: set agent", JSON.stringify(FiliTheme.ran));
-                ok(t.find(d, "agent-install").visible && !t.find(d, "agent-login").visible, "fili-settings assistant: Install is offered for an agent that is not installed");
-                FiliTheme.ran = [];
-                d.set("model", "");
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-assistant set model ''", "fili-settings assistant: an empty model is quoted", JSON.stringify(FiliTheme.ran));
-                // All the agents, side by side: each one with its state and its own options
-                d.status = { agent: "claude", model: "", agent_model: "", models: [], agents: [
-                    { id: "claude", desc: "Claude Code (Anthropic)", installed: true, signed_in: true, args: "--add-dir ~" },
-                    { id: "codex", desc: "Codex CLI (OpenAI)", installed: false, signed_in: false, args: "" },
-                    { id: "ollama", desc: "Ollama", installed: false, signed_in: true, args: "" },
-                    { id: "none", desc: "No assistant", installed: true, signed_in: true, args: "" }] };
-                ok(t.find(d, "args-claude") && t.find(d, "args-claude").text === "--add-dir ~", "fili-settings assistant: the options of each agent", t.find(d, "args-claude") ? t.find(d, "args-claude").text : "missing");
-                ok(!t.find(d, "args-none") && t.find(d, "row-state-codex").text === "Not installed: downloaded when it first starts", "fili-settings assistant: every agent but none, its state in words", t.find(d, "row-state-codex").text);
-                ok(t.find(d, "row-install-codex").visible && !t.find(d, "row-install-claude").visible, "fili-settings assistant: Install on the row of an agent that is not installed");
-                FiliTheme.ran = [];
-                ok(d.setArgs("codex", "--sandbox read-only") && FiliTheme.ran[0] === FiliTheme.bin + "/fili-assistant set args codex '--sandbox read-only'", "fili-settings assistant: set args of one agent", JSON.stringify(FiliTheme.ran));
-                ok(d.status.agents[2].args === "--sandbox read-only" && d.status.agents[0].args === "--add-dir ~", "fili-settings assistant: codex and ollama share their options, the others keep theirs");
-                FiliTheme.ran = [];
-                ok(!d.setArgs("claude", "$(id)") && !d.setArgs("claude", "a; b") && FiliTheme.ran.length === 0, "fili-settings assistant: options with shell characters are refused", JSON.stringify(FiliTheme.ran));
-                FiliSettings.close();
-            },
-            // fili-settings region: the choices (the language first), a choice runs fili-region set, the example follows the region
-            () => {
-                FiliSettings.show("region");
-                const d = FiliSettings.loaded;
-                d.regions = [{ locale: "fr_CH.UTF-8", code: "fr_CH", current: false }, { locale: "en_GB.UTF-8", code: "en_GB", current: false }];
-                const sel = t.find(d, "region");
-                ok(sel.model.length === 3 && sel.model[0].value === "language" && sel.model[1].value === "fr_CH", "fili-settings region: choices", JSON.stringify(sel.model));
-                ok(sel.current === "language", "fili-settings region: follows the language by default", String(sel.current));
-                FiliTheme.ran = [];
-                d.pick("fr_CH");
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-region set fr_CH", "fili-settings region: fili-region set", JSON.stringify(FiliTheme.ran));
-                ok(t.find(d, "region-sample").text.indexOf("Example") === 0, "fili-settings region: example line", t.find(d, "region-sample").text);
-                FiliTheme.ran = [];
-                d.choosingZone = true;
-                d.setZone("Asia/Tokyo");
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-region zone-set Asia/Tokyo" && d.zone === "Asia/Tokyo" && !d.choosingZone, "fili-settings region: the time zone is changed", JSON.stringify(FiliTheme.ran));
-                // Date and time: automatic time zone hides the manual choice, network time off shows the date and time fields
-                FiliTheme.ran = [];
-                t.find(d, "auto-zone").press();
-                ok(FiliTheme.ran[0] === "auto on" && d.autoZone && !t.find(d, "zone-change").visible, "fili-settings region: automatic time zone", JSON.stringify(FiliTheme.ran));
-                d.autoZone = false;
-                d.ntp = true;
-                ok(!t.find(d, "manual-date").visible, "fili-settings region: no date fields while network time is on");
-                FiliTheme.ran = [];
-                t.find(d, "ntp").press();
-                ok(FiliTheme.ran[0] === "ntp off", "fili-settings region: network time switched off", JSON.stringify(FiliTheme.ran));
-                d.ntp = false;
-                ok(t.find(d, "manual-date").visible && /^\d{4}-\d{2}-\d{2}$/.test(t.find(d, "manual-date").text), "fili-settings region: date fields filled with now", t.find(d, "manual-date").text);
-                t.find(d, "manual-date").text = "2026-12-24";
-                t.find(d, "manual-time").text = "9:05";
-                FiliTheme.ran = [];
-                d.setManual();
-                ok(FiliTheme.ran[0] === "time-set 2026-12-24 09:05", "fili-settings region: time-set with the typed date", JSON.stringify(FiliTheme.ran));
-                t.find(d, "manual-time").text = "later";
-                FiliTheme.ran = [];
-                d.setManual();
-                ok(FiliTheme.ran.length === 0, "fili-settings region: a wrong time is not sent", JSON.stringify(FiliTheme.ran));
-                d.ntp = true;
-                FiliSettings.close();
-            },
-            // fili-settings default applications: a choice runs fili-defaults set and the page shows it at once
-            () => {
-                FiliSettings.show("defaults");
-                const d = FiliSettings.loaded;
-                d.categories = [{ id: "mail", name: "Mail", current: "a.desktop" }, { id: "files", name: "Folders", current: "" }];
-                FiliTheme.ran = [];
-                d.pick("mail", "facteur.desktop");
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-defaults set mail facteur.desktop", "fili-settings defaults: fili-defaults set", JSON.stringify(FiliTheme.ran));
-                ok(d.categories[0].current === "facteur.desktop" && d.categories[1].current === "", "fili-settings defaults: the page follows the choice");
-                FiliTheme.ran = [];
-                d.pick("files", "__command__");
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-defaults ask files", "fili-settings defaults: Command… asks for a program", JSON.stringify(FiliTheme.ran));
-                d.pick("files", "__other__");
-                ok(d.pickerFor === "files", "fili-settings defaults: Other… opens the picker of every application");
-                FiliTheme.ran = [];
-                d.pickAny("files", "gimp.desktop");
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-defaults set files gimp.desktop --any" && d.pickerFor === "" && d.categories[1].current === "gimp.desktop", "fili-settings defaults: an application picked among all is set with --any", JSON.stringify(FiliTheme.ran));
-                // Edit with: editors are registered once, from the picker of every application or from a command
-                d.editors = [];
-                FiliTheme.ran = [];
-                d.pickerFor = d.editorKey;
-                d.addEditor("gimp.desktop");
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-defaults editor-add gimp.desktop" && d.editors.length === 1 && d.pickerFor === "", "fili-settings defaults: an editor is added once", JSON.stringify(FiliTheme.ran));
-                d.addEditor("gimp.desktop");
-                ok(d.editors.length === 1, "fili-settings defaults: the same editor is not listed twice");
-                FiliTheme.ran = [];
-                d.removeEditor("gimp.desktop");
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-defaults editor-rm gimp.desktop" && d.editors.length === 0, "fili-settings defaults: an editor is removed", JSON.stringify(FiliTheme.ran));
-                FiliSettings.close();
-            },
-            // fili-settings wallpaper: a click on an image runs `wallpaper IMAGE`
-            () => {
-                FiliSettings.show("wallpaper");
-                const d = FiliSettings.loaded;
-                d.images = ["/w/a.png", "/w/it's.jpg"];
-                ok(t.find(d, "wallpapers") !== null, "fili-settings wallpaper: grid", "");
-                FiliTheme.ran = [];
-                d.pick("/w/it's.jpg");
-                ok(FiliTheme.ran[0] === "'" + FiliTheme.bin + "/wallpaper' '/w/it'\\''s.jpg'" && d.current === "/w/it's.jpg", "fili-settings wallpaper: runs wallpaper", JSON.stringify(FiliTheme.ran));
-                FiliSettings.close();
-            },
-            // fili-settings Aéroport: the keyboard preset runs fili-term keymap NAME
-            () => {
-                FiliSettings.show("term");
-                const d = FiliSettings.loaded;
-                ok(d !== null && d.keymap === "default" && t.find(d, "keymap") !== null && t.find(d, "keys-file") !== null, "fili-settings aeroport: presets, default", d ? d.keymap : "null");
-                FiliTheme.ran = [];
-                d.setKeymap("tmux");
-                ok(FiliTheme.ran[0] === "/usr/bin/fili-term keymap tmux" && d.keymap === "tmux", "fili-settings aeroport: keymap runs fili-term keymap", JSON.stringify(FiliTheme.ran));
-                FiliSettings.close();
-            },
-            // fili-settings Casier: the resident mode switch runs fili-file spare on / off
-            () => {
-                FiliSettings.show("files");
-                const d = FiliSettings.loaded;
-                ok(d !== null && d.resident === false && t.find(d, "resident") !== null, "fili-settings casier: switch, off by default", d ? d.resident : "null");
-                FiliTheme.ran = [];
-                d.setResident(true);
-                ok(FiliTheme.ran[0] === "/usr/bin/fili-file spare on" && d.resident, "fili-settings casier: spare on", JSON.stringify(FiliTheme.ran));
-                d.setResident(false);
-                ok(FiliTheme.ran[1] === "/usr/bin/fili-file spare off" && !d.resident, "fili-settings casier: spare off", JSON.stringify(FiliTheme.ran));
-                FiliSettings.close();
-            },
-            // fili-settings Bar: modules of the manifests, switch, move up / down and to the other side by fili-bar
             // Settings > Notifications: per application, shown or not and which sound
             () => {
                 FiliSound.read('[sound]\ndefault = "bell"\n[apps."Facteur"]\nsound = "drop"\n[apps."Bavard"]\nenabled = false\n');
@@ -1440,39 +1094,9 @@ ShellRoot {
                 FiliSound.listed("bell.wav\ndrop.wav\n@\nmine.ogg\nnotes.txt\n");
                 ok(FiliSound.seen.join() === "Bavard,Facteur" && FiliSound.sounds.map(s => s.value).join() === "notification,bell,drop,mine.ogg",
                     "notifications: applications remembered, sounds of the distribution and of the user", JSON.stringify(FiliSound.sounds));
-                ok(FiliSettings.pages.length * FiliSettings.rowHeight <= 560 - 2 * FiliTheme.space3, "fili-settings: every page fits in the list", FiliSettings.pages.length);
-                FiliSettings.show("notifications");
-            },
-            () => {
-                const d = FiliSettings.loaded;
-                const pick = t.find(d, "sound-of-Facteur"), sw = t.find(d, "enable-Bavard");
-                ok(pick !== null && sw !== null && pick.current === "drop" && !sw.checked, "fili-settings notifications: one line per application", pick ? pick.current : "null");
-                FiliTheme.ran = [];
-                pick.pick(pick.model.findIndex(m => m.value === "mine.ogg"));
-                sw.press();
-                ok(FiliSound.soundOf("Facteur") === "mine.ogg" && FiliSound.enabledFor("Bavard") && FiliTheme.ran.join() === "sound mine.ogg",
-                    "fili-settings notifications: choosing a sound plays it, the switch turns the application on", JSON.stringify(FiliTheme.ran));
                 FiliSound.read("");
                 FiliSound.seen = [];
                 FiliSound.declare("");
-                FiliSettings.close();
-            },
-            () => {
-                FiliSettings.show("bar");
-                const d = FiliSettings.loaded;
-                ok(d !== null && d.entries("left").map(e => e.name).join() === "logo,workspaces,appmenu" && t.find(d, "show-logo") !== null, "fili-settings bar: left modules, in order", d ? d.entries("left").map(e => e.name).join() : "null");
-                FiliTheme.ran = [];
-                d.toggle("logo");
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-bar disable logo", "fili-settings bar: switch = fili-bar disable", JSON.stringify(FiliTheme.ran));
-                FiliTheme.ran = [];
-                d.shift("left", "workspaces", -1);
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-bar move workspaces left 10 && " + FiliTheme.bin + "/fili-bar move logo left 20", "fili-settings bar: moving up renumbers the row", JSON.stringify(FiliTheme.ran));
-                FiliTheme.ran = [];
-                d.shift("left", "logo", -1);
-                ok(FiliTheme.ran.length === 0, "fili-settings bar: first module, moving up does nothing");
-                d.flip("left", "appmenu");
-                ok(FiliTheme.ran[0].indexOf("fili-bar move appmenu right ") > 0, "fili-settings bar: switch sides", JSON.stringify(FiliTheme.ran));
-                FiliSettings.close();
             },
             // Quai (taskbar) and fili-bar settings: automatic hiding, background, the page that writes them through fili-bar
             () => {
@@ -1522,7 +1146,7 @@ ShellRoot {
                 Niri.setWindows({ 1: { id: 1, pid: 0, app_id: "foot", title: "a", workspace_id: 71 } });
                 ok(t.find(t.taskbar.contentItem, "task-w1") !== null && t.find(t.taskbar.contentItem, "task-w1").height === FiliTheme.taskbarWidth && t.find(t.taskbar.contentItem, "task-w1").width === FiliTheme.taskbarWidth,
                     "quai: a column shows one square icon per window");
-                ok(!t.find(t.taskbar.contentItem, "task-num-w1").visible && t.find(t.find(t.taskbar.contentItem, "taskbar-ws-71"), "taskbar-ws-num").opacity === 0, "quai: no number at rest on a column either");
+                ok(!t.find(t.taskbar.contentItem, "task-num-w1").visible && t.find(t.find(t.taskbar.contentItem, "taskbar-ws-71"), "taskbar-ws-num").opacity === 1, "quai: the workspace number shows at rest on a column too");
                 // Right click on the Quai: the same panel as on the fili-bar (edge, background, hiding, screens), hanging from the Quai
                 FiliPanel.openBarMenu(t.taskbar, 5, 5, "taskbar");
                 ok(FiliPanel.view === "barmenu" && FiliPanel.hang === "left" && FiliPanel.hangEdge === "left" && t.find(FiliPanel.loaded, "quai-edge") !== null && t.find(FiliPanel.loaded, "quai-background") !== null
@@ -1537,47 +1161,6 @@ ShellRoot {
                 Niri.setWindows({});
                 Niri.workspaces = [];
                 BarLayout.parsed = ({});
-                FiliSettings.show("bar");
-                FiliTheme.ran = [];
-                t.find(FiliSettings.loaded, "bar-background").picked("transparent");
-                FiliSettings.show("quai");
-                const d = FiliSettings.loaded;
-                ok(d !== null && FiliSettings.current.id === "quai" && t.find(d, "bar-background") === null && t.find(FiliSettings.loaded, "quai-edge") !== null, "fili-settings: the Quai has its own page");
-                t.find(d, "quai-background").picked("translucent");
-                t.find(d, "quai-edge").picked("top");
-                t.find(d, "quai-screens").picked("all");
-                t.find(d, "quai-autohide").toggled();
-                t.find(d, "quai-enabled").toggled();
-                const b = FiliTheme.bin + "/fili-bar";
-                ok(FiliTheme.ran.join("|") === [b + " background transparent", b + " taskbar background translucent", b + " taskbar edge top", b + " taskbar screens all", b + " taskbar autohide true", b + " taskbar enabled false"].join("|"),
-                    "fili-settings bar: background, Quai edge, background, screens, autohide and switch go through fili-bar", JSON.stringify(FiliTheme.ran));
-                FiliSettings.close();
-            },
-            // fili-settings About: named in the language of the session, aka fili-settings
-            () => {
-                FiliSettings.show("about");
-                const d = FiliSettings.loaded;
-                ok(d !== null && d.name === "Settings" && d.aka === "fili-settings", "fili-settings about: name Settings in English, aka fili-settings", d ? d.name : "null");
-                ok(d.rows[0][0] === "Also known as" && d.rows.every(r => r[1] !== ""), "fili-settings about: aka row and no empty value");
-                FiliSettings.close();
-            },
-            // fili-settings power: idle delays, a choice writes the three delays with bar-toggle idle set
-            () => {
-                FiliSettings.show("power");
-                const d = FiliSettings.loaded;
-                ok(d !== null && d.lock === 300 && d.screenOff === 600 && d.sleep === 0, "fili-settings power: default delays", d ? [d.lock, d.screenOff, d.sleep].join(" ") : "null");
-                ok(d.lockChoices.some(c => c.value === 0) && d.sleepChoices[0].value === 900, "fili-settings power: never and minutes", JSON.stringify(d.sleepChoices));
-                FiliTheme.ran = [];
-                d.apply(d.lock, 120, 1800);
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/bar-toggle idle set ac 300 120 1800" && d.screenOff === 120 && d.sleep === 1800, "fili-settings power: bar-toggle idle set ac", JSON.stringify(FiliTheme.ran));
-                // Two sets of delays: without a battery the source choice is hidden; on battery a choice writes the battery set
-                ok(d.source === "ac" && !d.hasBattery && d.sourceChoices.length === 2, "fili-settings power: plugged in by default, no battery: no source choice");
-                d.hasBattery = true;
-                d.source = "battery";
-                FiliTheme.ran = [];
-                d.apply(60, 120, 0);
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/bar-toggle idle set battery 60 120 0", "fili-settings power: bar-toggle idle set battery", JSON.stringify(FiliTheme.ran));
-                FiliSettings.close();
             },
             // fili-settings lock: a sign drawn twice is stored by fili-lock-auth (never in the command line), two different
             // drawings start over, the switches go through fili-lock-auth enable|disable
@@ -1607,68 +1190,6 @@ ShellRoot {
                 ok(d.hasFprintd && !d.hasReader, "fili-settings lock: no reader");
                 d.loadFingers("-\nFingerprints for user t on Goodix (press):\n - #0: right-index-finger\n");
                 ok(d.hasReader && d.fingers.length === 1 && d.nextFinger === "left-index-finger", "fili-settings lock: one finger enrolled", JSON.stringify(d.fingers));
-                FiliSettings.close();
-            },
-            // fili-settings firewall: settings read from firewall.toml, every change goes through fili-firewall
-            () => {
-                FiliSettings.show("firewall");
-                const d = FiliSettings.loaded;
-                d.load("");
-                ok(d.enabled && d.presets.ping && d.presets.mdns && d.presets.localsend && d.ports.length === 0, "fili-settings firewall: defaults without a file", JSON.stringify(d.presets));
-                d.load('enabled = true\nping = false\nmdns = true\nlocalsend = true\nports = ["tcp:8080:lan", "udp:5000:any"]\n');
-                ok(d.enabled && d.presets.ping === false && d.presets.mdns && d.ports.length === 2 && d.ports[0].port === "8080" && d.ports[1].scope === "any", "fili-settings firewall: settings read from the file", JSON.stringify(d.ports));
-                FiliTheme.ran = [];
-                d.setEnabled(false);
-                d.setPreset("ping", true);
-                d.setPreset("mdns", false);
-                ok(FiliTheme.ran.join("|") === [FiliTheme.bin + "/fili-firewall off", FiliTheme.bin + "/fili-firewall allow ping", FiliTheme.bin + "/fili-firewall block mdns"].join("|"), "fili-settings firewall: switch and presets run fili-firewall", JSON.stringify(FiliTheme.ran));
-                d.newPort = "abc";
-                ok(!d.canAdd, "fili-settings firewall: a port must be a number");
-                d.newPort = "70000";
-                ok(!d.canAdd, "fili-settings firewall: a port above 65535 is refused");
-                d.newPort = "5000";
-                d.newProto = "udp";
-                d.newScope = "any";
-                FiliTheme.ran = [];
-                d.add();
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-firewall open udp 5000 any" && d.newPort === "", "fili-settings firewall: open runs fili-firewall, form cleared", JSON.stringify(FiliTheme.ran));
-                FiliTheme.ran = [];
-                d.remove(d.ports[0]);
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-firewall close tcp 8080", "fili-settings firewall: remove closes the port", JSON.stringify(FiliTheme.ran));
-                ok(d.scopeLabel("lan") === "Local network" && d.scopeLabel("any") === "Anywhere", "fili-settings firewall: scope in words");
-                // A name says why a port is open: read from the file, shown, quoted for the shell, refused when it breaks the file
-                d.load('ports = ["tcp:3000:lan:Dev server: API", "udp:5000:any"]\n');
-                ok(d.ports[0].name === "Dev server: API" && d.ports[1].name === "" && d.portLabel(d.ports[0]) === "TCP 3000", "fili-settings firewall: the name of a port is read from the file", JSON.stringify(d.ports));
-                d.newPort = "3000";
-                d.newName = "It's mine";
-                FiliTheme.ran = [];
-                d.add();
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-firewall open udp 3000 any 'It'\\''s mine'" && d.newName === "", "fili-settings firewall: open passes the name, quoted", JSON.stringify(FiliTheme.ran));
-                d.newPort = "3000";
-                for (const bad of ["a,b", "a#b", 'a"b', "a\\b", "a[b", "x".repeat(61)]) {
-                    d.newName = bad;
-                    ok(d.nameBad && !d.canAdd, "fili-settings firewall: name refused: " + bad.slice(0, 8));
-                }
-                d.newName = "";
-                // Douane (outgoing): hidden when not installed; rules read from the engine, every change goes through fili-firewall
-                d.loadStatus("");
-                ok(d.douane === null && !t.find(d, "douane-state").visible, "fili-settings firewall: no outgoing section without Douane");
-                d.loadStatus('{"loaded":false,"mode":"light","rules":1,"missing":[]}');
-                ok(t.find(d, "douane-state").visible && t.find(d, "douane-state").color === FiliTheme.cendre, "fili-settings firewall: Douane not running is shown as an alert");
-                d.loadRules('{"mode":"light","rules":[{"program":"/usr/bin/epreuve","name":"Épreuve","allow":"none","note":"no reason","origin":"written","date":"2026-12-15","found":true},{"program":"/opt/gone","name":"gone","allow":"lan","note":"","origin":"written","date":"2026-12-15","found":false}]}');
-                ok(d.outRules.length === 2 && d.outMode === "light" && d.ruleDetail(d.outRules[0]) === "/usr/bin/epreuve · no reason" && d.ruleDetail(d.outRules[1]).indexOf("/opt/gone") > 0, "fili-settings firewall: Douane rules read from the engine", JSON.stringify(d.outRules));
-                FiliTheme.ran = [];
-                d.setRule(d.outRules[0], "none");
-                d.setRule(d.outRules[0], "lan");
-                d.removeRule(d.outRules[1]);
-                d.addRule({ id: "org.example.App", name: "App" });
-                d.setMode("light");
-                d.setMode("medium");
-                ok(FiliTheme.ran.join("|") === [FiliTheme.bin + "/fili-firewall rule set '/usr/bin/epreuve' lan", FiliTheme.bin + "/fili-firewall rule rm '/opt/gone'", FiliTheme.bin + "/fili-firewall rule add 'org.example.App' none", FiliTheme.bin + "/fili-firewall mode medium"].join("|") && !d.addingRule, "fili-settings firewall: Douane changes run fili-firewall, unchanged values do not", JSON.stringify(FiliTheme.ran));
-                ok(d.ruleApps.every(a => a.name !== "Épreuve"), "fili-settings firewall: an application with a rule is not offered again");
-                d.loadRules("not json");
-                ok(d.outRules.length === 0, "fili-settings firewall: a broken answer empties the rules");
-                d.loadStatus("");
                 FiliSettings.close();
             },
             // fili-polkit: the authentication window follows the request of polkit (a fake request stands in for the agent)
@@ -1702,75 +1223,22 @@ ShellRoot {
                 ok(!p.eye.revealed && p.input.echoMode === TextInput.Password, "password eye: hidden again when the field closes");
                 p.destroy();
             },
-            // fili-settings login: items read from login.toml, switch, remove and add go through fili-login
-            () => {
-                FiliSettings.show("login");
-                const d = FiliSettings.loaded;
-                d.load('[items.proton-bridge]\nname = "Proton Bridge"\ncommand = "protonmail-bridge --noninteractive"\nenabled = true\n\n[items.sync]\nname = "Sync"\ncommand = "rclone mount x y"\nenabled = false\n');
-                ok(d.items.length === 2 && d.items[0].id === "proton-bridge" && d.items[0].enabled && !d.items[1].enabled, "fili-settings login: items read from login.toml", JSON.stringify(d.items));
-                FiliTheme.ran = [];
-                d.toggle(d.items[0]);
-                d.toggle(d.items[1]);
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-login disable proton-bridge" && FiliTheme.ran[1] === FiliTheme.bin + "/fili-login enable sync", "fili-settings login: the switch enables or disables", JSON.stringify(FiliTheme.ran));
-                FiliTheme.ran = [];
-                d.remove(d.items[1]);
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-login remove sync", "fili-settings login: remove", JSON.stringify(FiliTheme.ran));
-                FiliTheme.ran = [];
-                d.newName = "It's mine";
-                d.newCommand = "";
-                d.add();
-                ok(FiliTheme.ran.length === 0 && !d.canAdd, "fili-settings login: no add without a command", JSON.stringify(FiliTheme.ran));
-                d.newCommand = "echo 'a b'";
-                d.add();
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-login add 'It'\\''s mine' 'echo '\\''a b'\\'''" && d.newName === "" && d.newCommand === "", "fili-settings login: add quotes the name and the command, form cleared", JSON.stringify(FiliTheme.ran));
-                d.newName = "x";
-                d.newCommand = 'echo "hi"';
-                ok(d.badChars && !d.canAdd, "fili-settings login: a double quote is refused", String(d.badChars));
-                // Edit: the form takes the item, Save runs fili-login edit with the quoted name and command, then closes
-                d.load('[items.sync]\nname = "Sync"\ncommand = "rclone mount x y"\nenabled = true\n');
-                d.startEdit(d.items[0]);
-                ok(d.editId === "sync" && d.editName === "Sync" && d.editCommand === "rclone mount x y" && d.canSave, "fili-settings login: edit starts from the item", d.editId);
-                d.editCommand = "rclone mount 'a b' y";
-                FiliTheme.ran = [];
-                d.save();
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-login edit sync 'Sync' 'rclone mount '\\''a b'\\'' y'" && d.editId === "", "fili-settings login: save runs fili-login edit", JSON.stringify(FiliTheme.ran));
-                d.startEdit(d.items[0]);
-                d.editCommand = 'echo "x"';
-                FiliTheme.ran = [];
-                d.save();
-                ok(FiliTheme.ran.length === 0 && d.editBad && !d.canSave && d.editId === "sync", "fili-settings login: a double quote cannot be saved", JSON.stringify(FiliTheme.ran));
-                d.load("");
-                ok(d.editId === "", "fili-settings login: the item edited is gone, form closed", d.editId);
-                // Applications: command of a desktop entry, entries that cannot start by themselves, already added ones left out
-                const app = (id, name, command, extra) => Object.assign({ id, name, command, icon: "", noDisplay: false, runInTerminal: false }, extra || {});
-                ok(d.appCommand(app("a", "A", ["mpv", "--player-operation-mode=pseudo-gui"])) === "mpv --player-operation-mode=pseudo-gui", "fili-settings login: command of an application", d.appCommand(app("a", "A", ["mpv", "--player-operation-mode=pseudo-gui"])));
-                ok(d.appCommand(app("b", "B", ["sh", "-c", "run it"])) === "sh -c 'run it'", "fili-settings login: an argument with a space is quoted", d.appCommand(app("b", "B", ["sh", "-c", "run it"])));
-                ok(d.appCommand(app("c", "C", ["htop"], { runInTerminal: true })) === "" && d.appCommand(app("d", "D", ["x"], { noDisplay: true })) === "" && d.appCommand(app("e", "E", [])) === "", "fili-settings login: no command for a terminal, hidden or empty entry");
-                ok(d.appCommand(app("f", "F", ["sh", "-c", 'echo "q"'])) === "", "fili-settings login: no command with a double quote");
-                d.load('[items.mpv]\nname = "mpv"\ncommand = "mpv"\nenabled = true\n');
-                const list = d.appList([app("z", "Zed", ["zed"]), app("m", "mpv", ["mpv"]), app("a", "Alpha", ["/usr/bin/alpha", "--x"])], d.items);
-                ok(list.map(e => e.name).join() === "Alpha,Zed" && list[0].detail === "alpha", "fili-settings login: applications by name, the ones already added left out", JSON.stringify(list.map(e => e.name)));
-                FiliTheme.ran = [];
-                d.addApp(list[1]);
-                ok(FiliTheme.ran[0] === FiliTheme.bin + "/fili-login add 'Zed' 'zed'" && !d.adding, "fili-settings login: picking an application adds it", JSON.stringify(FiliTheme.ran));
-                d.load("");
-                ok(d.items.length === 0, "fili-settings login: empty file, no item", JSON.stringify(d.items));
-                FiliSettings.close();
-            },
-            // fili-settings: page list, page loaded on opening and freed on closing, foot of the display panel
+            // The gear of a panel opens Réglages through fili-shell settings; the one window of settings left in the shell is the
+            // lock screen setup (sign, finger): loaded on opening, freed on closing, toggled by `fili-shell lock-setup`
             () => {
                 FiliPanel.view = "display";
+                FiliTheme.ran = [];
                 FiliPanel.gearButton.press(Qt.LeftButton);
-                ok(FiliSettings.open && !FiliPanel.open && FiliSettings.page === "display", "fili-settings: the gear of the display panel opens the Display page, panel closed", FiliSettings.page);
-                ok(FiliSettings.loaded !== null && FiliSettings.pages.length > 0 && FiliSettings.pages.every(p => p.label !== ""), "fili-settings: page loaded, pages named");
-                FiliSettings.show("inconnue");
-                ok(FiliSettings.page === "display", "fili-settings: unknown page ignored", FiliSettings.page);
+                ok(FiliTheme.ran[0] === '"' + FiliTheme.bin + '/fili-shell" settings display' && !FiliPanel.open, "fili-settings: the gear of the display panel goes through fili-shell settings display", JSON.stringify(FiliTheme.ran));
+                FiliSettings.show("display");
+                ok(FiliSettings.open && FiliSettings.page === "lock" && FiliSettings.pages.length === 1, "lock setup: any page opens the lock screen setup", FiliSettings.page);
+                ok(FiliSettings.loaded !== null && FiliSettings.current.label !== "", "lock setup: page loaded, named");
                 FiliShell.popupOpened("about");
-                ok(!FiliSettings.open && FiliSettings.loaded === null, "fili-settings: closed by another window, page released");
-                FiliSettings.toggle("display");
-                ok(FiliSettings.open, "fili-settings: toggle opens");
+                ok(!FiliSettings.open && FiliSettings.loaded === null, "lock setup: closed by another window, page released");
+                FiliSettings.toggle("lock");
+                ok(FiliSettings.open, "lock setup: toggle opens");
                 FiliSettings.toggle();
-                ok(!FiliSettings.open, "fili-settings: toggle closes");
+                ok(!FiliSettings.open, "lock setup: toggle closes");
             },
             // Restart button of a panel: the panel stays open and the button says where the restart is
             () => {
@@ -1958,6 +1426,14 @@ ShellRoot {
                 const n = t.find(t.bar.contentItem, "network");
                 ok(n.cls !== "portal" && n.tipInfo === "traffic", "fili-bar network: back to normal after the sign-in", n.cls);
             },
+            // Hung network driver (bar-stats): a warning with its own card, then back to normal
+            () => {
+                const n = t.find(t.bar.contentItem, "network"), before = n.last;
+                n.apply({ text: "\uf071", "class": "stuck", tooltip: "x" });
+                ok(n.tipInfo === "" && n.tip === "x" && String(n.colors[n.cls]) === String(FiliTheme.barWarn), "fili-bar network: a hung driver shown as a warning", n.cls);
+                n.apply(before);
+                ok(n.tipInfo === "traffic", "fili-bar network: back to normal when the driver answers", n.cls);
+            },
             // fili-panel displays, appearance: dark by default, "Light" turns the shell to paper and runs fili-theme
             () => {
                 FiliPanel.view = "display";
@@ -2048,91 +1524,6 @@ ShellRoot {
                 FiliPanel.screensChanged();
                 ok(FiliPanel.view === "" && FiliPanel.screen === null && FiliPanel.modules["SIDECAR-GONE"] === undefined,
                    "fili-panel: a panel on a removed screen closes", FiliPanel.view);
-            },
-            // fili-settings appearance, accent colour: sable by default, the choice changes the accent of the shell and runs fili-theme accent
-            () => {
-                FiliSettings.show("appearance");
-                const acc = t.find(FiliSettings.loaded, "accent");
-                ok(acc && FiliTheme.accent === "default" && Qt.colorEqual(FiliTheme.voile, "#d2bf92"), "fili-settings appearance: default accent: sand in dark mode", acc ? FiliTheme.accent : "not found");
-                ok(acc.names.indexOf("default") < 0 && FiliTheme.accentName === "sable" && acc.names[acc.cursor] === "sable", "fili-settings appearance: no Default entry, sand is the colour chosen by default", FiliTheme.accentName);
-                FiliTheme.ran = [];
-                acc.pick("sable");
-                ok(Qt.colorEqual(FiliTheme.voile, "#d2bf92") && Qt.colorEqual(FiliTheme.voileVif, "#e0d1ab"), "fili-settings appearance: sand accent in the shell", String(FiliTheme.voile));
-                ok(FiliTheme.ran.length === 1 && /\/fili-theme accent sable$/.test(FiliTheme.ran[0]), "fili-settings appearance: fili-theme accent sable run", JSON.stringify(FiliTheme.ran));
-                FiliTheme.mode = "light";
-                ok(Qt.colorEqual(FiliTheme.voile, "#80662b"), "accent sable en mode clair", String(FiliTheme.voile));
-                FiliTheme.mode = "dark";
-                FiliTheme.mode = "light";
-                FiliTheme.accent = "default";
-                ok(Qt.colorEqual(FiliTheme.voile, "#4f6884"), "default accent in light mode: slate", String(FiliTheme.voile));
-                ok(FiliTheme.accentName === "ardoise", "default accent in light mode: slate is the chosen swatch", FiliTheme.accentName);
-                FiliTheme.mode = "dark";
-                FiliTheme.accent = "inconnu";
-                ok(Qt.colorEqual(FiliTheme.voile, "#d2bf92"), "unknown accent: fall back to the default", String(FiliTheme.voile));
-                FiliTheme.accent = "default";
-                // Theme picker: a card per theme of `fili-theme list --json` (the distribution's and the user's), drawn in its
-                // own colours; the one in use is outlined; a click runs fili-theme use
-                const grid = t.find(FiliSettings.loaded, "themes");
-                ok(grid, "fili-settings appearance: theme picker present");
-                const sw = { background: "#1e1f22", surface: "#26272b", text: "#e6e7ea", accent: "#8ab4f8", border: "#3d3f45" };
-                grid.parent.themes = [
-                    { id: "filigrane", name: "Filigrane", description: "", modes: ["dark", "light"], user: false, current: true, dark: sw, light: sw },
-                    { id: "mine", name: "Mine", description: "", modes: ["dark"], user: true, current: false, dark: sw, light: sw }
-                ];
-                const cards = grid.children.filter(c => c.modelData !== undefined);
-                ok(cards.length === 2 && cards[0].on && !cards[1].on && Qt.colorEqual(cards[1].sw.background, "#1e1f22"),
-                   "fili-settings appearance: one card per theme, the one in use outlined", cards.length);
-                FiliTheme.ran = [];
-                grid.parent.pickTheme("mine");
-                ok(FiliTheme.ran.length === 1 && /\/fili-theme use 'mine'$/.test(FiliTheme.ran[0]), "fili-settings appearance: picking a theme runs fili-theme use", JSON.stringify(FiliTheme.ran));
-                ok(!t.find(FiliSettings.loaded, "theme-missing").visible, "fili-settings appearance: no missing-theme notice for Filigrane");
-                // Application icons: original by default; the themed ones come from the index fili-app-icons writes
-                const appIcons = t.find(FiliSettings.loaded, "app-icons");
-                ok(appIcons && appIcons.current === "original", "fili-settings appearance: original application icons by default", appIcons ? appIcons.current : "not found");
-                FiliTheme.ran = [];
-                appIcons.picked("theme");
-                ok(FiliTheme.ran.length === 1 && /\/fili-theme icons theme$/.test(FiliTheme.ran[0]), "fili-settings appearance: themed icons run fili-theme icons theme", JSON.stringify(FiliTheme.ran));
-                FiliTheme.themedIcons = FiliTheme.parseIcons("firefox\t/tmp/i/1.png\n/opt/app.png\t/tmp/i/2.png\n\n");
-                ok(FiliTheme.icon("firefox") === "file:///tmp/i/1.png" && FiliTheme.icon("/opt/app.png") === "file:///tmp/i/2.png" && FiliTheme.icon("/opt/other.png") === "file:///opt/other.png" && FiliTheme.icon("") === "",
-                   "application icons: the themed picture, else the original", FiliTheme.icon("firefox"));
-                FiliTheme.themedIcons = ({});
-                // Accents belong to the theme: its own ones only, a foreign one falls back to the theme's
-                const former = FiliTheme.baseParsed, chosen = FiliTheme.accent;
-                FiliTheme.baseParsed = FiliTheme.parseToml('[meta]\naccent = "or"\n[theme.accents]\nor = ["#c8ad7a","#dcc79c","#7d5f2b","#654c21"]\nargent = ["#b8bbbe","#d0d2d4","#5d6166","#4a4e52"]');
-                FiliTheme.accent = "sable";
-                ok(JSON.stringify(FiliTheme.accentNames) === '["or","argent"]' && FiliTheme.accentName === "or" && Qt.colorEqual(FiliTheme.tone[0], "#c8ad7a"),
-                   "accents: only those of the theme in use", JSON.stringify(FiliTheme.accentNames) + " " + FiliTheme.accentName);
-                FiliTheme.baseParsed = former;
-                FiliTheme.accent = chosen;
-                const mine = FiliTheme.parsed;
-                FiliTheme.parsed = ({ theme: { danger: "orange", orange: "#aa5500" } });
-                ok(Qt.colorEqual(FiliTheme.ov("danger", "#000000"), "#aa5500"), "theme: a role may name a hue", String(FiliTheme.ov("danger", "#000000")));
-                FiliTheme.parsed = mine;
-                FiliSettings.close();
-            },
-            // fili-settings appearance, system font and headless apps: the choices run fili-theme (written to theme.toml)
-            () => {
-                FiliSettings.show("appearance");
-                const font = t.find(FiliSettings.loaded, "font");
-                const headers = t.find(FiliSettings.loaded, "headers");
-                ok(font && headers, "fili-settings appearance: font choice and headers switch present", font ? "no switch" : "no font choice");
-                ok(font.currentIndex >= 0 && font.model.some(m => m.value === "Jost"), "fili-settings appearance: current font and Jost (default) are offered", JSON.stringify(font.model));
-                ok(FiliTheme.headers === true && headers.checked, "fili-settings appearance: headers shown by default", String(FiliTheme.headers));
-                FiliTheme.ran = [];
-                font.picked("Inter");
-                headers.toggled();
-                font.picked("Jost");
-                ok(FiliTheme.ran.length === 3 && /\/fili-theme font 'Inter'$/.test(FiliTheme.ran[0]) && /\/fili-theme header off$/.test(FiliTheme.ran[1]) && /\/fili-theme font default$/.test(FiliTheme.ran[2]), "fili-settings appearance: fili-theme font and header run", JSON.stringify(FiliTheme.ran));
-                FiliTheme.parsed = ({ window: { header: "false" } });
-                ok(FiliTheme.headers === false && !headers.checked && FiliTheme.footers === true, "fili-settings appearance: header = false in theme.toml means headless, the footer stays", String(FiliTheme.headers));
-                const footers = t.find(FiliSettings.loaded, "footers");
-                FiliTheme.ran = [];
-                footers.toggled();
-                ok(FiliTheme.ran.length === 1 && /\/fili-theme footer off$/.test(FiliTheme.ran[0]), "fili-settings appearance: fili-theme footer off run", JSON.stringify(FiliTheme.ran));
-                FiliTheme.parsed = ({ window: { footer: "false" } });
-                ok(FiliTheme.footers === false && !footers.checked && FiliTheme.headers === true, "fili-settings appearance: footer = false in theme.toml hides the status bars only", String(FiliTheme.footers));
-                FiliTheme.parsed = ({});
-                FiliSettings.close();
             },
             // Panel open: the action of a module fires on press (a single click), not twice on release
             () => {
@@ -2267,18 +1658,7 @@ ShellRoot {
                 kb.page = "layouts";
                 FiliPanel.close();
             },
-            () => FiliSettings.show("display"),
-            wait(() => {}, () => FiliSettings.loaded && t.find(FiliSettings.loaded, "scale")),
             () => {
-                const chips = t.find(FiliSettings.loaded, "scale");
-                const values = chips.model.filter(c => !c.off);
-                if (values.length > 1) {
-                    chips.cursor = chips.model.indexOf(values[0]);
-                    chips.move(1);
-                    FiliTheme.ran = [];
-                    ok(chips.cursor === chips.model.indexOf(values[1]) && FiliTheme.ran.length === 0, "keyboard: → in a row of choices moves the cursor without applying", chips.cursor);
-                }
-                FiliSettings.close();
                 FiliPanel.summon("display");
                 const d = FiliPanel.loaded;
                 const sl = t.find(d, "screen");
@@ -2378,6 +1758,188 @@ ShellRoot {
                 Niri.setWindows(saved);
                 Niri.setFocused(savedFocus);
             },
+            // Disposition: opens on the current layout with the history, completes names, → / ↓ separate, Tab walks the
+            // matches, and fili-arrange receives windows by id and applications by name
+            () => {
+                const state = { current: "Facteur | Google Chrome", undo: true,
+                    windows: [{ id: 4, name: "Google Chrome", app_id: "google-chrome", title: "Berceuse", icon: "", here: true, minimized: false },
+                        { id: 5, name: "Facteur", app_id: "fili-mail", title: "Inbox", icon: "", here: true, minimized: false },
+                        { id: 6, name: "Google Chrome", app_id: "google-chrome", title: "Docs", icon: "", here: false, minimized: true }],
+                    apps: [{ name: "Google Chrome", icon: "", uses: 9 }, { name: "Aiguillage", icon: "", uses: 3 }, { name: "Facteur", icon: "", uses: 2 }],
+                    history: ["Facteur | Google Chrome", "Aiguillage / Facteur"] };
+                const arrange = FiliTheme.bin + "/fili-arrange -- ";
+                FiliArrange.toggle();
+                FiliArrange.load(state);
+                ok(FiliArrange.open && FiliArrange.untouched && FiliArrange.text === "Facteur | Google Chrome" && !FiliArrange.listing && FiliArrange.matches === null
+                    && FiliArrange.cursor === FiliArrange.text.length
+                    && JSON.stringify(FiliArrange.history) === '["Aiguillage / Facteur"]', "disposition: opens on the windows on screen, cursor at the end");
+                FiliArrange.separate("/");
+                ok(FiliArrange.text === "Facteur | Google Chrome / " && !FiliArrange.untouched, "disposition: ↓ starts below the windows on screen", FiliArrange.text);
+                FiliArrange.setText("");
+                FiliTheme.ran = [];
+                FiliArrange.move(1);
+                FiliArrange.apply();
+                ok(!FiliArrange.open && FiliTheme.ran[0] === arrange + "'Aiguillage / Facteur'", "disposition: empty line, ↓ Enter applies a recent layout", JSON.stringify(FiliTheme.ran));
+
+                FiliArrange.toggle();
+                FiliArrange.load(state);
+                FiliArrange.setText("ch");
+                ok(!FiliArrange.listing && FiliArrange.ghost === "  Google Chrome  ·  Berceuse", "disposition: grey name and title of the best match", FiliArrange.ghost);
+                FiliArrange.separate("|");
+                FiliArrange.setText(FiliArrange.text + "ai");
+                ok(FiliArrange.ghost === "guillage", "disposition: grey rest of a name the text starts", FiliArrange.ghost);
+                FiliArrange.separate("/");
+                FiliArrange.setText(FiliArrange.text + "fct");
+                ok(FiliArrange.text === "Google Chrome | Aiguillage / fct" && FiliArrange.parsed.columns.length === 2
+                    && FiliArrange.resolved.map(r => r.kind).join() === "window,app,window", "disposition: → completes and starts a column, ↓ a row", FiliArrange.text);
+                ok(FiliArrange.submitText() === "Google Chrome#4 | Aiguillage / Facteur#5", "disposition: windows sent by id, applications by name", FiliArrange.submitText());
+
+                FiliArrange.setText("ch | ch");
+                ok(FiliArrange.resolved.map(r => r.id).join() === "4,6", "disposition: each window once, the most recent first");
+                FiliArrange.cycle(1);
+                ok(FiliArrange.resolved[1].kind === "app", "disposition: Tab offers to open a new window", JSON.stringify(FiliArrange.resolved[1]));
+                FiliArrange.cycle(1);
+                ok(FiliArrange.resolved[1].id === 6, "disposition: Tab wraps around");
+                FiliArrange.cycle(1);
+                FiliArrange.separate("|");
+                ok(FiliArrange.text === "ch | Google Chrome | " && FiliArrange.resolved[1].kind === "app", "disposition: the Tab choice survives the completion", JSON.stringify(FiliArrange.resolved));
+                FiliArrange.setText("ch");
+                ok(FiliArrange.matches && FiliArrange.matches.list.map(c => c.id ?? c.kind).join() === "4,6,app" && FiliArrange.matches.at === 0,
+                    "disposition: every window of the name is listed, then a new one", JSON.stringify(FiliArrange.matches));
+                FiliArrange.choose(1);
+                ok(FiliArrange.resolved[0].id === 6 && FiliArrange.matches.at === 1, "disposition: a click in the list chooses the window");
+                FiliArrange.setText("aig");
+                ok(FiliArrange.matches === null, "disposition: no list when there is no choice");
+                FiliArrange.setText('Google Chrome:"docs"');
+                ok(FiliArrange.resolved[0].id === 6, "disposition: a quoted title picks the window");
+
+                FiliArrange.setText("ch | ch");
+                FiliArrange.cycle(1);
+                const before = FiliArrange.resolved.map(r => r.id ?? r.kind);
+                FiliArrange.moveToken(1, { col: 0, row: 0, newCol: true });
+                ok(FiliArrange.text === "Google Chrome | Google Chrome" && FiliArrange.resolved.map(r => r.id ?? r.kind).join() === [before[1], before[0]].join(),
+                    "disposition: a tile dragged to a new column rewrites the line, each keeps its window", FiliArrange.text + " " + JSON.stringify(FiliArrange.resolved));
+                FiliArrange.setText("ch | aig / fa");
+                FiliArrange.moveToken(2, { col: 0, row: 1, newCol: false });
+                ok(FiliArrange.text === "Google Chrome / Facteur | Aiguillage", "disposition: a tile dropped under another stacks with it", FiliArrange.text);
+                FiliArrange.moveToken(0, { col: 2, row: 0, newCol: true });
+                ok(FiliArrange.text === "Facteur | Aiguillage | Google Chrome", "disposition: a tile dropped right of the last column", FiliArrange.text);
+                const d1 = FiliArrange.dropAt(10, 100, 620, 200, 10), d2 = FiliArrange.dropAt(195, 100, 620, 200, 10), d3 = FiliArrange.dropAt(100, 150, 620, 200, 10);
+                ok(d1.newCol && d1.col === 0 && d2.newCol && d2.col === 1 && !d3.newCol && d3.col === 0 && d3.row === 1,
+                    "disposition: column edges make a column, the middle stacks", JSON.stringify([d1, d2, d3]));
+                FiliArrange.focusToken(1);
+                ok(FiliArrange.active === 1, "disposition: a click on a tile edits that name");
+
+                FiliArrange.setText("ch");
+                FiliTheme.ran = [];
+                FiliArrange.enter();
+                ok(FiliArrange.open && FiliArrange.text === "Google Chrome" && FiliArrange.matches === null && FiliTheme.ran.length === 0,
+                    "disposition: the first Enter takes the name and closes its list", FiliArrange.text);
+                FiliArrange.enter();
+                ok(!FiliArrange.open && FiliTheme.ran[0] === arrange + "'Google Chrome#4'", "disposition: the second Enter applies", JSON.stringify(FiliTheme.ran));
+                FiliArrange.toggle();
+                FiliArrange.load(state);
+                FiliArrange.setText("zzz / fa");
+                FiliTheme.ran = [];
+                FiliArrange.apply();
+                ok(FiliArrange.open && FiliTheme.ran.length === 0 && FiliArrange.error.indexOf("zzz") >= 0, "disposition: an unknown name is refused, with a message", FiliArrange.error);
+                FiliArrange.setText("fa");
+                ok(FiliArrange.error === "", "disposition: typing clears the message");
+                FiliArrange.undo();
+                ok(!FiliArrange.open && FiliTheme.ran[0] === FiliTheme.bin + "/fili-arrange --undo", "disposition: Ctrl+Z puts back the last layout", JSON.stringify(FiliTheme.ran));
+
+                FiliArrange.toggle();
+                FiliArrange.load(state);
+                FiliTheme.ran = [];
+                FiliArrange.apply();
+                ok(!FiliArrange.open && FiliTheme.ran.length === 0, "disposition: Enter on the untouched layout changes nothing");
+                FiliArrange.toggle();
+                FiliShell.popupOpened("panel");
+                ok(!FiliArrange.open, "disposition: closed when another panel opens");
+            },
+            // Disposition (A4, A5): views after `:`, tabs with +, widths with Alt+arrows or NN%, saved layouts (@name, Ctrl+S)
+            () => {
+                const views = [{ name: "inbox", label: "Inbox" }, { name: "new", label: "New Message" }];
+                const state = { current: "Facteur | Google Chrome", undo: false,
+                    windows: [{ id: 4, name: "Google Chrome", app_id: "google-chrome", title: "Berceuse", icon: "", here: true, minimized: false, views: [] },
+                        { id: 5, name: "Facteur", app_id: "fili-mail", title: "Inbox", icon: "", here: true, minimized: false, views: views }],
+                    apps: [{ name: "Google Chrome", icon: "", uses: 9, views: [] }, { name: "Facteur", icon: "", uses: 2, views: views }],
+                    history: ["Facteur / Google Chrome"], saved: [{ name: "Mail", layout: "Facteur | Google Chrome 60%" }] };
+                const arrange = FiliTheme.bin + "/fili-arrange -- ";
+                FiliArrange.toggle();
+                FiliArrange.load(state);
+                FiliArrange.setText("fa:");
+                ok(FiliArrange.ghost === "inbox  ·  Inbox" && FiliArrange.matches && FiliArrange.matches.views
+                    && FiliArrange.matches.list.map(v => v.name).join() === "inbox,new", "disposition: after `:` the views are listed, the first one in grey", FiliArrange.ghost);
+                FiliArrange.cycle(1);
+                ok(FiliArrange.text === "fa:new" && FiliArrange.matches.at === 1, "disposition: Tab walks the views", FiliArrange.text);
+                FiliArrange.cycle(1);
+                ok(FiliArrange.text === "fa:inbox", "disposition: Tab wraps around the views", FiliArrange.text);
+                FiliArrange.setText("fa:ne");
+                ok(FiliArrange.ghost === "w  ·  New Message", "disposition: grey rest of a view the text starts", FiliArrange.ghost);
+                FiliArrange.complete();
+                ok(FiliArrange.text === "Facteur:new" && FiliArrange.submitText() === "Facteur:new#5", "disposition: a view completed and sent", FiliArrange.submitText());
+                FiliArrange.setText("fa:zzz");
+                FiliTheme.ran = [];
+                FiliArrange.apply();
+                ok(FiliArrange.open && FiliTheme.ran.length === 0 && FiliArrange.error.indexOf("zzz") >= 0, "disposition: a view the application lacks is refused", FiliArrange.error);
+
+                FiliArrange.setText("fa");
+                FiliArrange.separate("+");
+                FiliArrange.setText(FiliArrange.text + "ch");
+                ok(FiliArrange.text === "Facteur + ch" && FiliArrange.parsed.columns.length === 1 && FiliArrange.parsed.tabbed[0]
+                    && FiliArrange.submitText() === "Facteur#5 + Google Chrome#4", "disposition: + puts the next window in a tab", FiliArrange.submitText());
+
+                FiliArrange.setText("fa | ch");
+                FiliArrange.widen(1);
+                ok(FiliArrange.text === "Facteur | Google Chrome 60%" && FiliArrange.widths.join() === "40,60" && FiliArrange.active === 1,
+                    "disposition: Alt+→ widens the column under the cursor", FiliArrange.text + " " + FiliArrange.widths.join());
+                FiliArrange.widen(-1);
+                FiliArrange.widen(-1);
+                ok(FiliArrange.submitText() === "Facteur#5 | Google Chrome#4 40%", "disposition: Alt+← narrows it, the width is sent", FiliArrange.submitText());
+                FiliArrange.setText("fa | ch 60%");
+                ok(FiliArrange.ghost === "", "disposition: no grey name after a width", FiliArrange.ghost);
+                FiliArrange.separate("/");
+                ok(FiliArrange.text === "fa | Google Chrome 60% / ", "disposition: a name completed keeps its width", FiliArrange.text);
+                FiliArrange.setText("fa 30% + ch | ch");
+                ok(FiliArrange.widths.join() === "30,70" && FiliArrange.parsed.tabbed.join() === "true,false", "disposition: a typed width, the others share the rest", FiliArrange.widths.join());
+                FiliArrange.moveToken(2, { col: 0, row: 2, newCol: false });
+                ok(FiliArrange.text === "Facteur 30% + Google Chrome + Google Chrome", "disposition: a moved tile keeps the width and tabs of the columns", FiliArrange.text);
+                const e = FiliArrange.edges(600, 0);
+                ok(Math.round(e[0].w) === 180, "disposition: the sketch draws the widths", JSON.stringify(e));
+
+                FiliArrange.setText("");
+                ok(FiliArrange.listing && FiliArrange.rows.map(r => r.name + "=" + r.layout).join() === "Mail=Facteur | Google Chrome 60%,=Facteur / Google Chrome",
+                    "disposition: the empty line lists the saved layouts, then the recent ones", JSON.stringify(FiliArrange.rows));
+                FiliArrange.move(1);
+                FiliTheme.ran = [];
+                FiliArrange.apply();
+                ok(!FiliArrange.open && FiliTheme.ran[0] === arrange + "'Facteur | Google Chrome 60%'", "disposition: ↓ Enter applies a saved layout", JSON.stringify(FiliTheme.ran));
+                FiliArrange.toggle();
+                FiliArrange.load(state);
+                FiliArrange.setText("@ma");
+                ok(FiliArrange.savedRef && FiliArrange.ghost === "il  ·  Facteur | Google Chrome 60%" && FiliArrange.parsed.columns.length === 2 && FiliArrange.active === -1,
+                    "disposition: @name shows the saved layout", FiliArrange.ghost);
+                FiliTheme.ran = [];
+                FiliArrange.enter();
+                FiliArrange.enter();
+                ok(!FiliArrange.open && FiliTheme.ran[0] === arrange + "'Facteur | Google Chrome 60%'", "disposition: Enter applies @name", JSON.stringify(FiliTheme.ran));
+                FiliArrange.toggle();
+                FiliArrange.load(state);
+                FiliArrange.setText("@zzz");
+                FiliTheme.ran = [];
+                FiliArrange.apply();
+                ok(FiliArrange.open && FiliTheme.ran.length === 0 && FiliArrange.error.indexOf("zzz") >= 0, "disposition: an unknown @name is refused", FiliArrange.error);
+                FiliArrange.setText("fa:new | ch 60%");
+                FiliArrange.startNaming();
+                ok(FiliArrange.naming, "disposition: Ctrl+S asks a name");
+                ok(!FiliArrange.saveAs("a|b") && FiliArrange.naming && FiliArrange.error !== "", "disposition: a name with a separator is refused", FiliArrange.error);
+                FiliTheme.ran = [];
+                ok(FiliArrange.saveAs("Work") && !FiliArrange.naming && FiliTheme.ran[0] === FiliTheme.bin + "/fili-arrange --save 'Work' -- 'Facteur:new | Google Chrome 60%'"
+                    && FiliArrange.saved.map(s => s.name).join() === "Mail,Work" && FiliArrange.notice.indexOf("@Work") >= 0,
+                    "disposition: the line is saved under the name, applications by name", JSON.stringify(FiliTheme.ran));
+                FiliArrange.close();
+            },
             // fili-audio-switch: answer keeps or switches, the checkbox remembers the choice per device
             () => {
                 const fake = { id: -1, name: "bluez_output.AA", description: "Test headset", properties: { "api.bluez5.address": "AA" } };
@@ -2438,9 +2000,9 @@ ShellRoot {
             () => {
                 const p = FiliTheme.parseToml('[modules]\nleft = ["logo",\n    "workspaces", # comment\n]\nright = ["power", "clock"]\n');
                 ok(JSON.stringify(p.modules.left) === '["logo","workspaces"]' && JSON.stringify(p.modules.right) === '["power","clock"]', "FiliTheme.parseToml: array over several lines", JSON.stringify(p));
-                ok(BarLayout.ready && BarLayout.left.join() === "logo,workspaces,appmenu" && BarLayout.right.indexOf("clock") > 0, "BarLayout: without a file, default modules (manifests)", BarLayout.left.join());
+                ok(BarLayout.ready && BarLayout.left.join() === "logo,appmenu" && BarLayout.right.indexOf("clock") > 0, "BarLayout: without a file, default modules (manifests)", BarLayout.left.join());
                 BarLayout.parsed = FiliTheme.parseToml('[modules.clock]\nside = "left"\norder = 5\n[modules.power]\nenabled = false\n');
-                ok(BarLayout.left.join() === "clock,logo,workspaces,appmenu", "BarLayout: [modules.<name>] changes side and order", BarLayout.left.join());
+                ok(BarLayout.left.join() === "clock,logo,appmenu", "BarLayout: [modules.<name>] changes side and order", BarLayout.left.join());
                 ok(BarLayout.right.indexOf("clock") < 0 && BarLayout.right.indexOf("power") < 0, "BarLayout: enabled = false removes the module", BarLayout.right.join());
                 BarLayout.parsed = ({});
                 BarLayout.parsed = FiliTheme.parseToml('[modules]\nright = ["my-thing", "..."]\n');
@@ -2602,6 +2164,22 @@ ShellRoot {
             },
             wait(() => {}, () => t.find(t.bar.contentItem, "hello") === null, 5000),
             () => ok(BarLayout.right.indexOf("hello") < 0, "fili-bar: script plugin removed"),
+            // fili-guide: tour and tips, pages, "Don't show again"
+            () => {
+                FiliGuide.show("welcome");
+                ok(FiliGuide.open && FiliGuide.never && FiliGuide.page === 0 && FiliGuide.pages === FiliGuide.slides.length, "fili-guide: tour, box ticked");
+                FiliGuide.step(-1);
+                FiliGuide.next();
+                ok(FiliGuide.page === 1, "fili-guide: previous stops at the first page, next goes on", String(FiliGuide.page));
+                FiliTheme.ran = [];
+                FiliGuide.close();
+                ok(!FiliGuide.open && FiliTheme.ran[0]?.endsWith("/filigrane/welcome-off") && FiliTheme.ran[0].indexOf("mkdir") > 0, "fili-guide: closing the ticked tour writes welcome-off", JSON.stringify(FiliTheme.ran));
+                FiliGuide.show("tips", FiliGuide.tips.length);
+                FiliGuide.page = FiliGuide.pages - 1;
+                FiliTheme.ran = [];
+                FiliGuide.next();
+                ok(!FiliGuide.open && FiliTheme.ran[0]?.startsWith("rm -f ") && FiliTheme.ran[0].endsWith("/filigrane/tips-off"), "fili-guide: Close on the last tips, box clear -> they come back", JSON.stringify(FiliTheme.ran));
+            },
         ];
         tick.start();
     }

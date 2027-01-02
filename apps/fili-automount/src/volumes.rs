@@ -43,7 +43,7 @@ pub fn parse(text: &str) -> Vec<Volume> {
     let mut out = Vec::new();
     for line in text.lines() {
         let f: std::collections::HashMap<String, String> = pairs(line).into_iter().collect();
-        let get = |k: &str| f.get(k).map(String::as_str).unwrap_or("");
+        let get = |k: &str| f.get(k).map_or("", String::as_str);
         let fstype = get("FSTYPE");
         // Removable: USB (HOTPLUG), card reader (RM), SD card of the built-in reader (mmcblk), never the system
         let mount_here = get("MOUNTPOINT");

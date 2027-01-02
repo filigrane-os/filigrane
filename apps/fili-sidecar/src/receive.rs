@@ -39,7 +39,7 @@ fn post_offer(host: &str, code: &str, body: &[u8]) -> Result<Vec<u8>, String> {
         "POST /offer?t={code}&cursor=local HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
-    s.write_all(head.as_bytes()).and_then(|_| s.write_all(body)).map_err(|e| e.to_string())?;
+    s.write_all(head.as_bytes()).and_then(|()| s.write_all(body)).map_err(|e| e.to_string())?;
     let mut resp = Vec::new();
     s.read_to_end(&mut resp).map_err(|e| e.to_string())?;
     let split = resp.windows(4).position(|w| w == b"\r\n\r\n").ok_or("bad HTTP reply")?;
@@ -69,7 +69,7 @@ struct Decoder {
 
 impl Decoder {
     /// Draws into `window` (its pointer is handled there), or into `FILI_SIDECAR_SINK` when there is none.
-    fn start(window: Option<(&Window, Arc<Mutex<Shared>>)>) -> Result<Decoder, String> {
+    fn start(window: Option<(&Window, &Arc<Mutex<Shared>>)>) -> Result<Decoder, String> {
         let has = |n: &str| gst::ElementFactory::find(n).is_some();
         let decode = if has("vah264dec") {
             "vah264dec"
@@ -98,13 +98,16 @@ impl Decoder {
         if let (Some((window, shared)), Some(sink)) = (&window, pipeline.by_name("sink")) {
             window.attach(&sink);
             if let Some(pad) = sink.static_pad("sink") {
-                let shared = shared.clone();
+                let shared = Arc::clone(shared);
                 pad.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
                     if let Some(gst::PadProbeData::Event(ev)) = &info.data
                         && let gst::EventView::Caps(c) = ev.view()
                         && let Ok(v) = gstreamer_video::VideoInfo::from_caps(c.caps())
                     {
-                        shared.lock().unwrap().set_video(v.width() as i32, v.height() as i32);
+                        shared.lock().unwrap().set_video(
+                            i32::try_from(v.width()).unwrap_or(i32::MAX),
+                            i32::try_from(v.height()).unwrap_or(i32::MAX),
+                        );
                     }
                     gst::PadProbeReturn::Ok
                 });
@@ -138,8 +141,9 @@ impl Decoder {
     /// "decode A ms (max B)" since the last call.
     fn take_latency(&self) -> Option<String> {
         let mut l = self.lat.lock().ok()?;
-        let line = (l.0 > 0)
-            .then(|| format!("decode {:.1} ms (max {:.1})", l.1.as_secs_f64() * 1000.0 / l.0 as f64, l.2.as_secs_f64() * 1000.0));
+        let line = (l.0 > 0).then(|| {
+            format!("decode {:.1} ms (max {:.1})", l.1.as_secs_f64() * 1000.0 / f64::from(l.0), l.2.as_secs_f64() * 1000.0)
+        });
         *l = (0, Duration::ZERO, Duration::ZERO);
         line
     }
@@ -199,7 +203,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     } else {
         let shared = Shared::new();
         let window = Window::open(!windowed, shared.clone(), closed.clone(), input_tx)?;
-        let decoder = Decoder::start(Some((&window, shared)))?;
+        let decoder = Decoder::start(Some((&window, &shared)))?;
         window.run();
         decoder
     };

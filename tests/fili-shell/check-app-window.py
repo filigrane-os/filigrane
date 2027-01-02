@@ -25,14 +25,15 @@ KIT_ONLY = ["FiliTheme.qml", "FiliScrollBar.qml", "KineticScroll.qml", "WindowGl
 DEBUG_PANEL = {"fili-music": "Ctrl+Shift+L", "fili-recorder": "Ctrl+Shift+L", "fili-im": "Ctrl+Shift+L",
                "fili-term": "Ctrl+Shift+L", "fili-preview": "Ctrl+Shift+L",
                "fili-video": "Ctrl+Shift+L", "fili-branch": "Ctrl+Shift+L", "fili-notes": "Ctrl+Shift+L", "fili-contact": "Ctrl+Shift+L",
-               "fili-stats": "Ctrl+Shift+L", "fili-doctor": "Ctrl+Shift+L", "fili-firewall": "Ctrl+Shift+L"}
+               "fili-stats": "Ctrl+Shift+L", "fili-doctor": "Ctrl+Shift+L", "fili-firewall": "Ctrl+Shift+L",
+               "fili-settings": "Ctrl+Shift+L"}
 # Applications that have the "Ask Lia" header button (app-window.md, "Ask Lia button"), with the first version that has
 # it: a pinned older version (apps/<name>/upstream) is not held to it, and the check starts by itself when the pin reaches
 # that version. An application joins this list when it gets the button; it can never leave it.
 ROB_BUTTON = {"fili-file": (1, 14, 0), "fili-recorder": (0, 1, 0), "fili-music": (0, 1, 1), "fili-im": (0, 1, 5),
               "fili-mail": (1, 5, 0), "fili-term": (3, 2, 0), "fili-preview": (0, 1, 0),
               "fili-video": (0, 1, 0), "fili-branch": (0, 1, 0), "fili-notes": (0, 1, 0), "fili-contact": (0, 1, 0),
-              "fili-stats": (0, 1, 0), "fili-doctor": (0, 1, 0), "fili-firewall": (0, 1, 0)}
+              "fili-stats": (0, 1, 0), "fili-doctor": (0, 1, 0), "fili-firewall": (0, 1, 0), "fili-settings": (0, 1, 0)}
 # Applications whose sidebar folds to a rail (app-window.md, "Folded to a rail"), with the first version that has it, as above
 SIDEBAR_FOLD = {"fili-file": (1, 22, 1), "fili-recorder": (0, 5, 1), "fili-music": (0, 5, 1), "fili-im": (0, 7, 1),
                 "fili-mail": (1, 12, 1), "fili-cal": (0, 3, 1)}
@@ -40,14 +41,15 @@ SIDEBAR_FOLD = {"fili-file": (1, 22, 1), "fili-recorder": (0, 5, 1), "fili-music
 # shell/share/<name>.toml; and those that receive none (opening a file is "Open with"). Every pinned application is in one.
 SHARE = {"fili-mail": (1, 19, 0), "fili-im": (0, 11, 0)}
 NO_SHARE = {"fili-ai", "fili-branch", "fili-cal", "fili-contact", "fili-doctor", "fili-file", "fili-firewall", "fili-music", "fili-notes",
-            "fili-preview", "fili-recorder", "fili-stats", "fili-term", "fili-video"}
+            "fili-preview", "fili-recorder", "fili-settings", "fili-stats", "fili-term", "fili-video"}
 # Applications that declare what their program may send to the network (docs/api.md, "Firewall"), with the first version
 # that ships shell/firewall/*.toml (None: in its next release, not checked yet); and those that declare nothing (a
 # terminal, Douane itself, Lia: Douane marks its agents' sessions, which an inherited "all" would hide). Every pinned
 # application is in one.
 FIREWALL = {"fili-mail": None, "fili-im": None, "fili-cal": None, "fili-contact": None,
             "fili-update": None, "fili-branch": None, "fili-doctor": None, "fili-preview": None, "fili-notes": None,
-            "fili-recorder": None, "fili-music": None, "fili-stats": None, "fili-file": None, "fili-video": None}
+            "fili-recorder": None, "fili-music": None, "fili-stats": None, "fili-file": None, "fili-video": None,
+            "fili-settings": (0, 1, 0)}
 NO_FIREWALL = {"fili-term", "fili-firewall", "fili-ai"}
 ROOT = Path(__file__).resolve().parents[2]
 

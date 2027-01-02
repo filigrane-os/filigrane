@@ -1,0 +1,107 @@
+#!/bin/sh
+# Bluetooth devices (BlueZ, through bluetoothctl): the Bluetooth pane of Réglages, scripts and the assistant. Usage:
+# fili-bt list [--json]          the adapter and the devices it knows. JSON: {"available", "powered", "discovering",
+#                                "devices": [{address, name, icon, paired, trusted, connected, battery}]} (battery in
+#                                percent or null; devices seen by a search come after the paired ones, paired false)
+# fili-bt power on|off           turn the adapter on or off
+# fili-bt connect ADDRESS        connect a paired device
+# fili-bt disconnect ADDRESS
+# fili-bt forget ADDRESS         remove a device (it has to be paired again)
+# fili-bt pair ADDRESS           pair, trust and connect (fili-bt-pair, "just works")
+# fili-bt scan [SECONDS]         search for devices nearby for SECONDS (10 by default, at most 60), then list them
+# $FILI_BTCTL replaces bluetoothctl (tests).
+# Messages in English, translated by lib/i18n/<language>.sh (see lib/i18n.sh)
+FILI_LIB="$(dirname "$(readlink -f "$0")")/../../../../lib"
+# shellcheck source=/dev/null disable=SC2059
+if [ -r "$FILI_LIB/i18n.sh" ]; then . "$FILI_LIB/i18n.sh"; else t() { _t=$1; shift; printf -- "$_t" "$@"; }; fi
+set -u
+BTCTL="${FILI_BTCTL:-bluetoothctl}"
+
+usage() { t 'usage: fili-bt list [--json] | power on|off | connect|disconnect|forget|pair ADDRESS | scan [SECONDS]\n' >&2; exit 2; }
+
+address() {
+    case "${1:-}" in
+    [0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]) ;;
+    *) t 'not a Bluetooth address: %s\n' "${1:-}" >&2; exit 2 ;;
+    esac
+}
+
+# One device as JSON, from `bluetoothctl info ADDRESS` ("Name: ...", "Paired: yes", "Battery Percentage: 0x50 (80)")
+device_json() {
+    $BTCTL info "$1" 2> /dev/null | awk -v a="$1" '
+        function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return s }
+        /^[ \t]+[A-Za-z ]+: / {
+            line = $0; sub(/^[ \t]+/, "", line); key = substr(line, 1, index(line, ": ") - 1); v = substr(line, index(line, ": ") + 2)
+            if (!(key in f)) f[key] = v
+        }
+        END {
+            name = ("Alias" in f) ? f["Alias"] : ("Name" in f) ? f["Name"] : a
+            bat = "null"
+            if (match(f["Battery Percentage"], /\([0-9]+\)/)) bat = substr(f["Battery Percentage"], RSTART + 1, RLENGTH - 2)
+            printf "{\"address\":\"%s\",\"name\":\"%s\",\"icon\":\"%s\",\"paired\":%s,\"trusted\":%s,\"connected\":%s,\"battery\":%s}\n",
+                a, esc(name), esc(f["Icon"]), f["Paired"] == "yes" ? "true" : "false", f["Trusted"] == "yes" ? "true" : "false",
+                f["Connected"] == "yes" ? "true" : "false", bat
+        }'
+}
+
+list_json() {
+    show="$($BTCTL show 2> /dev/null)"
+    case "$show" in
+    *Controller*) ;;
+    *) echo '{"available":false,"powered":false,"discovering":false,"devices":[]}'; return ;;
+    esac
+    yes() { printf '%s\n' "$show" | grep -q "^[[:space:]]*$1: yes" && echo true || echo false; }
+    powered="$(yes Powered)" discovering="$(yes Discovering)"
+    # Paired devices first, then the others the adapter has seen (a search)
+    { $BTCTL devices Paired 2> /dev/null; $BTCTL devices 2> /dev/null; } | awk '$1 == "Device" && !seen[$2]++ { print $2 }' |
+        while read -r a; do device_json "$a"; done |
+        jq -sc --argjson p "$powered" --argjson d "$discovering" \
+            '{available: true, powered: $p, discovering: $d, devices: ([.[] | select(.paired)] + [.[] | select(.paired | not)])}'
+}
+
+# run VERB ADDRESS: bluetoothctl answers 0 even when it fails, its output says whether it worked
+run() {
+    out="$($BTCTL "$@" 2>&1)"
+    case "$out" in
+    *successful* | *Successful* | *"Changing "*" succeeded"* | *"Device has been removed"*) return 0 ;;
+    *) printf '%s\n' "$out" | tail -2 >&2; return 1 ;;
+    esac
+}
+
+case "${1:-list}" in
+list)
+    if [ "${2:-}" = --json ]; then list_json; exit; fi
+    list_json | jq -r 'if .available | not then "no Bluetooth adapter" else
+        "adapter \(if .powered then "on" else "off" end)", (.devices[] | "\(.address)\t\(.name)\t\(if .connected then "connected" elif .paired then "paired" else "nearby" end)\(if .battery then " \(.battery)%" else "" end)") end'
+    ;;
+power)
+    [ $# = 2 ] || usage
+    case "$2" in on | off) ;; *) usage ;; esac
+    run power "$2" || { if [ "$2" = on ]; then t 'could not turn Bluetooth on\n' >&2; else t 'could not turn Bluetooth off\n' >&2; fi; exit 1; }
+    ;;
+connect | disconnect | forget)
+    [ $# = 2 ] || usage
+    address "$2"
+    verb="$1"; [ "$verb" = forget ] && verb=remove
+    run "$verb" "$2" && exit 0
+    case "$1" in
+    connect) t 'could not connect %s\n' "$2" >&2 ;;
+    disconnect) t 'could not disconnect %s\n' "$2" >&2 ;;
+    forget) t 'could not forget %s\n' "$2" >&2 ;;
+    esac
+    exit 1
+    ;;
+pair)
+    [ $# = 2 ] || usage
+    address "$2"
+    exec "${FILI_BT_PAIR:-$(dirname "$(readlink -f "$0")")/fili-bt-pair}" "$2"
+    ;;
+scan)
+    s="${2:-10}"
+    case "$s" in '' | *[!0-9]*) usage ;; esac
+    [ "$s" -ge 1 ] && [ "$s" -le 60 ] || usage
+    $BTCTL --timeout "$s" scan on > /dev/null 2>&1
+    list_json
+    ;;
+*) usage ;;
+esac

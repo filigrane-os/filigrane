@@ -418,7 +418,11 @@ setup_system_files() {
         # dhcpcd missed the disconnection when iwd reconnects quickly (wake from sleep) and kept
         # the old IPv4 lease (IPv6 ok, IPv4 dead). iwd binds the address at each connection.
         $SUDO install -d /etc/iwd
-        $SUDO install -m 644 "$ROOT/system/iwd/main.conf" /etc/iwd/
+        # A machine can add settings (hardware/<machine>/iwd.conf, appended to the generic file)
+        hw_iwd="$ROOT/hardware/$MACHINE/iwd.conf"
+        { cat "$ROOT/system/iwd/main.conf"; [ ! -f "$hw_iwd" ] || cat "$hw_iwd"; } \
+            | $SUDO tee /etc/iwd/main.conf >/dev/null
+        $SUDO chmod 644 /etc/iwd/main.conf
         if [ -f /etc/dhcpcd.conf ] && ! grep -qE '^denyinterfaces.*wl\*' /etc/dhcpcd.conf; then
             printf '\n# filigrane: le Wi-Fi est configuré par iwd\ndenyinterfaces wl*\n' | $SUDO tee -a /etc/dhcpcd.conf >/dev/null
         fi
@@ -796,7 +800,7 @@ setup_dotfiles() {
     run_as_user mkdir -p "$TARGET_HOME/.config/niri"
     run_as_user sh -c 'printf "%s\n" "$1" "input {" "    keyboard {" "        xkb {" \
         "            layout \"$2\"" "            variant \"$3\"" "            options \"$4\"" "        }" "    }" "}" > "$5"' _ \
-        "// Généré par bootstrap.sh depuis config.env (XKB_LAYOUT, XKB_VARIANT, XKB_OPTIONS), ne pas modifier ici" \
+        "// Generated from config.env (XKB_LAYOUT, XKB_VARIANT, XKB_OPTIONS) by bootstrap.sh or fili-keyboard, do not edit here" \
         "$XKB_LAYOUT" "$XKB_VARIANT" "$XKB_OPTIONS" "$TARGET_HOME/.config/niri/keyboard.kdl"
     # Filigrane identity: master files of the logo (brand/) in ~/.local/share/filigrane (logo of the fili-bar),
     # Jost and JetBrains Mono fonts (dotfiles/home/.local/share/fonts, OFL, absent from the Void repositories)

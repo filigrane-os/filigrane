@@ -1,8 +1,7 @@
 pragma Singleton
 // fili-hotkeys: window of the niri keyboard shortcuts, in the middle of the screen, in place of the "Important Hotkeys"
 // of niri (skip-at-startup). Lines of ~/.local/bin/fili-hotkeys (binds with hotkey-overlay-title), keys as
-// pills. Shown once per session at start (marker in $XDG_RUNTIME_DIR), then by
-// `fili-shell hotkeys` (Super+Shift+/) or the keyboard panel. Closing: Escape, click, or 20 s at start.
+// pills. Opened by `fili-shell hotkeys` (Mod+K) or the keyboard panel. Closing: Escape or click.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -14,8 +13,6 @@ Singleton {
     id: hk
     property bool open: false
     property var entries: []
-    // Opened by the start: closes by itself
-    property bool auto: false
     readonly property var caps: ({ Shift: FiliI18n.tr("Shift"), Space: FiliI18n.tr("Space"), Slash: "/", Return: "↵", Tab: "Tab", Print: FiliI18n.tr("Print"), Escape: FiliI18n.tr("Esc") })
 
     function show() {
@@ -33,13 +30,6 @@ Singleton {
     }
     function close() {
         open = false;
-        auto = false;
-    }
-    // Once per session: the marker disappears with $XDG_RUNTIME_DIR (tmpfs)
-    function startup() {
-        if (FiliTheme.testing)
-            return;
-        mark.running = true;
     }
 
     Process {
@@ -55,17 +45,6 @@ Singleton {
             }
         }
     }
-    Process {
-        id: mark
-        command: ["sh", "-c", 'm="${XDG_RUNTIME_DIR:-/tmp}/fili-hotkeys-shown"; [ -e "$m" ] && exit 1; : > "$m"']
-        onExited: code => {
-            if (code === 0) {
-                hk.auto = true;
-                hk.show();
-            }
-        }
-    }
-    Timer { interval: 20000; running: hk.open && hk.auto; onTriggered: hk.close() }
     Connections {
         target: FiliShell
         function onPopupOpened(who) {
@@ -100,6 +79,7 @@ Singleton {
                 color: FiliTheme.nuit
                 border { color: FiliTheme.border; width: FiliTheme.borderWidth }
                 radius: FiliTheme.radiusWindow
+                FiliCardDecor {}
                 MouseArea { anchors.fill: parent }
                 ColumnLayout {
                     id: content
