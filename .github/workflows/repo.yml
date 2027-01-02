@@ -66,7 +66,7 @@ jobs:
           rm -f "$RUNNER_TEMP/key.pem"
           sudo chown -R "$(id -u):$(id -g)" distro/out .cache 2>/dev/null || true
           ls -la distro/out/repo
-      - name: Publication (paquets d'abord, index en dernier, nettoyage ensuite)
+      - name: Publish (packages first, then the index, then the cleanup)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -77,5 +77,9 @@ jobs:
           comm -13 "$RUNNER_TEMP/remote.txt" "$RUNNER_TEMP/local.txt" | grep -v 'repodata' | xargs -r gh release upload "$TAG"
           # 2. index and its signature: the repository switches in one go
           gh release upload "$TAG" --clobber ./*repodata*
-          # 3. anciennes versions
-          comm -23 "$RUNNER_TEMP/remote.txt" "$RUNNER_TEMP/local.txt" | xargs -r -n1 gh release delete-asset "$TAG" --yes
+          # 3. old versions. GitHub sometimes answers 500 to a deletion it did carry out, and the repository is already
+          # complete: what counts is what is left, which the next publication removes
+          comm -23 "$RUNNER_TEMP/remote.txt" "$RUNNER_TEMP/local.txt" | xargs -r -n1 gh release delete-asset "$TAG" --yes || true
+          gh release view "$TAG" --json assets --jq '.assets[].name' | sort > "$RUNNER_TEMP/after.txt"
+          left="$(comm -23 "$RUNNER_TEMP/after.txt" "$RUNNER_TEMP/local.txt" | tr '\n' ' ')"
+          [ -z "$left" ] || echo "::warning::Old files still in $TAG: $left"
