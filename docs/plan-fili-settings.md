@@ -257,7 +257,7 @@ or a P5 manifest.
 | bar › Display panel | Tablet or laptop as a display (fili-sidecar), Android on USB | missing | not here: a connection of the session, not a setting: stays in the panel |
 | Settings › Display | Scale | Displays | done |
 | Settings › Display | Keep the layout for these displays | Displays | done |
-| Settings › Display | Resolution, refresh rate, VRR, rotation, position, on/off | Displays (Arrange…) | not here: a wrong value leaves nothing to see: stays in the bar panel, which takes it back after 15 s |
+| Settings › Display | Resolution, refresh rate, VRR, rotation, position, on/off | Displays | was lost with `SettingsDisplay.qml` (the bar panel never had them); back in the pane: drawing of the screens, one set of rows for the chosen one, a risky change taken back after 15 s unless confirmed |
 | Settings › Display | Profiles: remove, reset | Displays | added: Saved Layouts (remove asks first), Side by Side (`display-save reset`, #99) |
 | Settings › Display | Identify | Displays | added: `fili-shell identify` (#99) |
 | Settings › Display | Workspaces and applications per display | Workspaces | done |

@@ -1,7 +1,7 @@
 // fili-panel display: the frequent, instant and reversible settings of the screen: brightness of the internal display
 // (read by bar-stats, set by brightnessctl), dark or light appearance (fili-theme) and night light. Everything you set
 // once (layout of the outputs, resolution, refresh rate, scale, rotation, VRR, profile, accent colour) lives in the
-// Display page of fili-settings (SettingsDisplay), one click away from the foot of this panel. Extended display:
+// Displays pane of fili-settings, one click away from the foot of this panel. Extended display:
 // fili-sidecar turns a tablet or a laptop into a screen next to this one, or shows it a copy of the screen (QR code to scan, device, Disconnect).
 import QtQuick
 import QtQuick.Layouts
